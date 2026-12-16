@@ -95,7 +95,7 @@
     if (modal === 'title') { const sv = store.get(KEY), b = store.get(BEST) || {}, ok = sv && sv.v === D.SAVE_VERSION; h = `<div class="herald"><img src="assets/ui/crest.svg" alt=""></div>
       <h1><span>Mini</span> Strategy</h1>
       <p>塔を築き、兵を率いて、全${D.WIN_WAVE}波の襲撃をしのげ。</p>
-      <div class="difficulty">難易度</div><div class="seg">${Object.keys(D.DIFF).map(k => `<button data-act="diff" aria-pressed="${k===diff}" data-k="${k}" class="${k === diff ? 'on' : ''}">${D.DIFF[k].name}${b[k] ? `<br><small>最高 ${b[k]}波</small>` : ''}</button>`).join('')}</div><div class="stack">${ok ? `<button class="main" data-act="continue">続きから（第${sv.state.wave}波・${D.DIFF[sv.state.diff].name}）</button>` : ''}<button class="${ok ? '' : 'main'}" data-act="new">新しく始める</button><button data-act="help">遊び方</button></div>`; }
+      <div class="difficulty">難易度</div><div class="seg">${Object.keys(D.DIFF).map(k => `<button data-act="diff" aria-pressed="${k===diff}" data-k="${k}" class="${k === diff ? 'on' : ''}">${D.DIFF[k].name}${b[k] ? `<br><small>最高 ${b[k]}波</small>` : ''}</button>`).join('')}</div><div class="stack">${ok ? `<button class="main" data-act="continue">続きから（第${sv.state.wave}波・${D.DIFF[sv.state.diff].name}）</button>` : ''}<button class="${ok ? '' : 'main'}" data-act="new">新しく始める</button><button data-act="empire">国家と時代（大きな世界で遊ぶ）</button><button data-act="help">遊び方</button></div>`; }
     if (modal === 'menu') h = `<div class="head"><h2>設定</h2><button data-act="resume">戻る</button></div><div class="stack"><button data-act="sound">効果音：${G.sfx.on ? 'オン' : 'オフ'}</button><button data-act="help">遊び方</button><button data-act="quit">保存してタイトルへ</button><button data-act="giveup" class="warn">この戦いを諦める</button></div>`;
     if (modal === 'giveup') h = `<h2>諦めますか？</h2><p>この戦いの保存データは消えます。</p><div class="stack"><button data-act="menu">戻る</button><button class="warn" data-act="giveup2">諦めてタイトルへ</button></div>`;
     if (modal === 'boon') h = `<h2>恩恵を1つ選ぶ</h2><p>第${s.wave}波に到達しました。この戦いの間ずっと続きます。</p><div class="stack">${s.offer.map(k => `<button class="boon" data-act="boon" data-k="${k}"><b>${D.BOON[k].name}</b><span>${D.BOON[k].desc}</span></button>`).join('')}</div>`;
@@ -115,6 +115,7 @@
   function tryBuild() { const g = ui.place; if (!g || !say(sim.build(g.k, g.tx, g.ty))) return; if (g.k === 'wall') panel(true); else { ui.place = null; } }
 
   const ACT = {
+    empire() { location.href = 'empire.html'; },
     early() { const g = sim.callEarly(); if (g) toast(`第${sim.s.wave}波を呼んだ（金 +${g}）`); },
     pause() { paused = !paused; }, speed() { speed = SPEED[(SPEED.indexOf(speed) + 1) % 3]; }, tech() { open('tech'); }, menu() { open('menu'); if (modal === 'menu') drawModal(); },
     army() { const a = sim.s.units.map(u => u.id); if (!a.length) return toast('まだ兵がいません。兵舎で訓練しましょう', true); select(a); }, box() { boxMode = !boxMode; if (boxMode) toast('指でなぞって兵を囲む'); },

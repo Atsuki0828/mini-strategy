@@ -2,11 +2,36 @@
 
 資源を掘り、塔と兵で本拠地を守る、RTS＋タワーディフェンスのブラウザゲームです。スマホとPCで遊べます。ビルドも外部ライブラリも不要です。
 
+遊び方は2つあります。
+
+- **国家と時代**（`empire.html`）：石器時代の部族から始め、入植・外交・戦争で産業時代の大国を目指す。1回およそ2時間、自動保存あり
+- **防衛**（`index.html`）：20波の襲撃から本拠地を守る。1回およそ10分
+
 ## 遊ぶ
 
 `index.html` をブラウザで開くだけです。GitHub Pages で公開する場合は、Settings → Pages → Branch を `main` / `(root)` にして保存します。
 
-## 特徴
+## 国家と時代
+
+- 58地域の世界を毎回自動生成。CPU国家7つが同じルールで発展し、互いに同盟や戦争もする
+- 5つの時代と15の技術。古代と火薬時代に国の文化を選ぶ
+- 資源9種。特産品が地域ごとに違い、足りない分は相場の動く市場で売買できる
+- 通商・不可侵・同盟・属国・参戦要請・割譲つきの講和。申し出の見込みと理由を事前に見られる
+- 自国の戦闘は、戦場で指揮するか自動で任せるかを選べる
+- 勝利条件：領土55%（火薬時代以降）／万国博覧会／西暦1950年の国力1位
+
+数値は `js/empire/data.js` に集めています。技術と文化の `eff` に使える項目：`food wood stone gold`（各産出）、`good`（特産品）、`know` `cap`（人口上限）、`ctl`（統治）、`trade`、`army`（兵力上限）、`upkeep`、`recruit`、`build`、`fort`、`move`、`inf rng cav sie`。
+
+| 場所 | 役割 |
+|---|---|
+| `js/empire/worldgen.js` | 世界地図の生成 |
+| `js/empire/world.js` | 内政・戦争・外交のルール（画面に依存しない） |
+| `js/empire/ai.js` | CPU国家の考え |
+| `js/empire/battle.js` | 指揮する戦闘 |
+| `js/empire/view.js` / `ui.js` / `art.js` | 描画 / 操作と画面 / 絵と国の色 |
+| `assets/empire/` | 追加画像。仕様は [EMPIRE_ART_SPEC.md](EMPIRE_ART_SPEC.md) |
+
+## 防衛モードの特徴
 
 - 64×48マスの地図を毎回自動生成（森・丘・鉱脈・泥・水）
 - 採掘量は「資源マスとの重なり × 密度」で決まる
@@ -29,8 +54,9 @@
 ## テスト
 
 ```
-node --test tests/sim.test.js   # ルールの回帰テスト
-node tests/balance.js 3         # 自動プレイで難易度を測る
+node --test tests/sim.test.js tests/empire.test.js   # ルールの回帰テスト
+node tests/balance.js 3         # 防衛モードの難易度を測る
+node tests/empire-balance.js 3  # CPUだけで世界を進め、時代と戦争の量を測る
 ```
 
 ## 元の企画との違い

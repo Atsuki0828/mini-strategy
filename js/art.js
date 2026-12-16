@@ -61,6 +61,7 @@
 
   A.keys = Object.keys(sp).concat(['pine','rock','vein','forest','hill','ore'].map(k => 'detail/' + k)); A.real = {};
   A.get = k => sp[k];
+  A.put = (k, i) => { sp[k] = i; A.real[k] = 1; };
   A.load = () => { for (const k of A.keys) { const i = new Image(); i.onload = () => { sp[k] = i; A.real[k] = 1; A.onload && A.onload(k); }; i.src = 'assets/' + k + '.png'; } };
   A.icon = (cv, k) => { const x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height); x.imageSmoothingQuality = 'high'; x.drawImage(sp[k], 0, 0, cv.width, cv.height); };
 })(globalThis.MS);
