@@ -3,22 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#1b221e">
+<meta name="theme-color" content="#0b151e">
 <title>Mini Strategy</title>
+<link rel="icon" href="assets/ui/crest.svg">
+<link rel="preload" as="image" href="assets/ui/keep.webp">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <canvas id="cv" aria-label="ゲーム画面"></canvas>
 <header id="top">
-  <div id="res"></div>
-  <div id="wave">
+  <img class="seal" src="assets/ui/crest.svg" alt=""><div id="res"></div>
+  <div id="wave"><i id="clock"></i>
     <div id="waveinfo"><b id="wn"></b><span id="wt"></span></div>
-    <div id="next"></div>
+    <div id="next" aria-label="次の敵"></div>
     <button id="early" data-act="early">今すぐ呼ぶ</button>
   </div>
 </header>
 <canvas id="mini" width="192" height="144" aria-label="ミニマップ"></canvas>
-<nav id="side">
+<nav id="side" aria-label="指令">
   <button data-act="pause" id="bpause" aria-label="一時停止"></button>
   <button data-act="speed" id="bspeed" aria-label="速度"></button>
   <button data-act="tech" id="btech">研究<i id="techbar"></i></button>

@@ -31,12 +31,12 @@
 
 | ファイル | 名前 | 内容 | 状態 |
 |---|---|---|---|
-| `assets/tiles/plain.png` | 平地 | 短い草の平地。最も面積が広いので控えめに | 未 |
-| `assets/tiles/forest.png` | 森 | 針葉樹が密集した森 | 未 |
-| `assets/tiles/hill.png` | 丘 | 岩まじりの丘。淡い土色 | 未 |
-| `assets/tiles/ore.png` | 鉱脈 | 金の結晶がのぞく岩場 | 未 |
-| `assets/tiles/mud.png` | 泥 | ぬかるんだ泥地。歩きにくそうに | 未 |
-| `assets/tiles/water.png` | 水 | 静かな水面 | 未 |
+| `assets/tiles/plain.png` | 平地 | 短い草の平地。最も面積が広いので控えめに | 済 |
+| `assets/tiles/forest.png` | 森 | 針葉樹が密集した森 | 済 |
+| `assets/tiles/hill.png` | 丘 | 岩まじりの丘。淡い土色 | 済 |
+| `assets/tiles/ore.png` | 鉱脈 | 金の結晶がのぞく岩場 | 済 |
+| `assets/tiles/mud.png` | 泥 | ぬかるんだ泥地。歩きにくそうに | 済 |
+| `assets/tiles/water.png` | 水 | 静かな水面 | 済 |
 
 ## 建物 — 128×128 px（壁のみ 64×64 px）
 
@@ -44,16 +44,16 @@
 
 | ファイル | 名前 | 内容 | 状態 |
 |---|---|---|---|
-| `assets/buildings/hq.png` | 本拠地 | 石造りの小さな城。青緑の屋根、中央に金の紋章 | 未 |
-| `assets/buildings/mine.png` | 鉱山 | 岩山に木枠の坑道口。金の結晶 | 未 |
-| `assets/buildings/lumber.png` | 伐採所 | 緑の屋根の小屋と丸太の山 | 未 |
-| `assets/buildings/quarry.png` | 採石場 | 切り出した石と木製クレーン | 未 |
-| `assets/buildings/house.png` | 家 | 赤茶の屋根の小さな民家。煙突あり | 未 |
-| `assets/buildings/barracks.png` | 兵舎 | 横長の兵舎。赤茶の屋根、旗と青緑の盾 | 未 |
-| `assets/buildings/tower.png` | 矢の塔 | 石塔の上に大弓 | 未 |
-| `assets/buildings/cannon.png` | 砲の塔 | 灰色の石塔の上に大砲 | 未 |
-| `assets/buildings/frost.png` | 氷の塔 | 青白い石塔の上に氷の結晶 | 未 |
-| `assets/buildings/wall.png` | 壁 | 石の防壁。上下左右に並べてつながって見えること | 未 |
+| `assets/buildings/hq.png` | 本拠地 | 石造りの小さな城。青緑の屋根、中央に金の紋章 | 済 |
+| `assets/buildings/mine.png` | 鉱山 | 岩山に木枠の坑道口。金の結晶 | 済 |
+| `assets/buildings/lumber.png` | 伐採所 | 緑の屋根の小屋と丸太の山 | 済 |
+| `assets/buildings/quarry.png` | 採石場 | 切り出した石と木製クレーン | 済 |
+| `assets/buildings/house.png` | 家 | 赤茶の屋根の小さな民家。煙突あり | 済 |
+| `assets/buildings/barracks.png` | 兵舎 | 横長の兵舎。赤茶の屋根、旗と青緑の盾 | 済 |
+| `assets/buildings/tower.png` | 矢の塔 | 石塔の上に大弓 | 済 |
+| `assets/buildings/cannon.png` | 砲の塔 | 灰色の石塔の上に大砲 | 済 |
+| `assets/buildings/frost.png` | 氷の塔 | 青白い石塔の上に氷の結晶 | 済 |
+| `assets/buildings/wall.png` | 壁 | 石の防壁。上下左右に並べてつながって見えること | 済 |
 
 ## 味方の兵 — 96×96 px
 
@@ -61,11 +61,11 @@
 
 | ファイル | 名前 | 内容 | 状態 |
 |---|---|---|---|
-| `assets/units/soldier.png` | 剣士 | 剣と丸い金の盾、青緑の服 | 未 |
-| `assets/units/archer.png` | 弓兵 | 弓を構えた緑の服とフード | 未 |
-| `assets/units/knight.png` | 騎士 | 全身鎧に大剣、青緑の盾、赤い羽飾り | 未 |
-| `assets/units/gunner.png` | 銃兵 | 紺の軍服、つば広帽、長銃 | 未 |
-| `assets/units/cannon.png` | 砲兵 | 車輪付きの大砲と砲手 | 未 |
+| `assets/units/soldier.png` | 剣士 | 剣と丸い金の盾、青緑の服 | 済 |
+| `assets/units/archer.png` | 弓兵 | 弓を構えた緑の服とフード | 済 |
+| `assets/units/knight.png` | 騎士 | 全身鎧に大剣、青緑の盾、赤い羽飾り | 済 |
+| `assets/units/gunner.png` | 銃兵 | 紺の軍服、つば広帽、長銃 | 済 |
+| `assets/units/cannon.png` | 砲兵 | 車輪付きの大砲と砲手 | 済 |
 
 ## 敵 — 96×96 px（将軍は 192×192 px）
 
@@ -73,12 +73,12 @@
 
 | ファイル | 名前 | 内容 | 状態 |
 |---|---|---|---|
-| `assets/enemies/grunt.png` | 歩兵 | 赤茶の服、角付き兜、剣 | 未 |
-| `assets/enemies/runner.png` | 走狗 | 赤茶の毛の猟犬。走る姿 | 未 |
-| `assets/enemies/shaman.png` | 射手 | 紫の服とフード、弓 | 未 |
-| `assets/enemies/brute.png` | 重装 | 大柄で黒鉄の鎧、戦槌 | 未 |
-| `assets/enemies/ram.png` | 破城槌 | 赤茶の屋根付きの破城槌。車輪あり | 未 |
-| `assets/enemies/boss.png` | 将軍 | 黒い鎧、金の冠、深紅のマント、巨大な剣 | 未 |
+| `assets/enemies/grunt.png` | 歩兵 | 赤茶の服、角付き兜、剣 | 済 |
+| `assets/enemies/runner.png` | 走狗 | 赤茶の毛の猟犬。走る姿 | 済 |
+| `assets/enemies/shaman.png` | 射手 | 紫の服とフード、弓 | 済 |
+| `assets/enemies/brute.png` | 重装 | 大柄で黒鉄の鎧、戦槌 | 済 |
+| `assets/enemies/ram.png` | 破城槌 | 赤茶の屋根付きの破城槌。車輪あり | 済 |
+| `assets/enemies/boss.png` | 将軍 | 黒い鎧、金の冠、深紅のマント、巨大な剣 | 済 |
 
 ## 確認方法
 

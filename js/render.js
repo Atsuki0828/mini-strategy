@@ -12,15 +12,115 @@
     zoomAt(x, y, k) { const a = this.toWorld(x, y); this.cam.z *= k; this.clampCam(); const b = this.toWorld(x, y); this.cam.x += a.x - b.x; this.cam.y += a.y - b.y; this.clampCam(); }
 
     drawGround(sim) {
-      const g = this.ground.getContext('2d'), m = this.miniG.getContext('2d'), r = G.rng(sim.s.seed); g.imageSmoothingEnabled = true;
-      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-        const t = sim.map[y * W + x]; const f = !G.art.real['tiles/' + t] && t !== 'hill' && t !== 'forest' && r() < .5; g.save(); g.translate(x * T + T / 2, y * T + T / 2); if (f) g.scale(-1, 1); g.drawImage(G.art.get('tiles/' + t), -T / 2, -T / 2, T, T); g.restore();
-        m.fillStyle = D.TERRAIN[t].color; m.fillRect(x, y, 1, 1);
+      const g = this.ground.getContext('2d'), m = this.miniG.getContext('2d');
+      const r = G.rng(sim.s.seed), props = [], details = { forest: 'pine', hill: 'rock', ore: 'vein' };
+      const at = (x, y) => x < 0 || y < 0 || x >= W || y >= H ? null : sim.map[y * W + x];
+      // Blend textures only at the edge. Resource coverage still uses the exact grid.
+      const ground = {};
+      for (const t in D.TERRAIN) {
+        const layered = G.art.get('detail/' + t) && G.art.get('detail/' + details[t]);
+        ground[t] = G.art.get((layered ? 'detail/' : 'tiles/') + t);
       }
-      // 水ぎわの縁取り
-      g.strokeStyle = 'rgba(235,225,180,.5)'; g.lineWidth = 3; g.beginPath();
-      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (sim.map[y * W + x] === 'water') { const w = (a, b) => a < 0 || b < 0 || a >= W || b >= H || sim.map[b * W + a] === 'water', X = x * T, Y = y * T; if (!w(x, y - 1)) { g.moveTo(X, Y); g.lineTo(X + T, Y); } if (!w(x, y + 1)) { g.moveTo(X, Y + T); g.lineTo(X + T, Y + T); } if (!w(x - 1, y)) { g.moveTo(X, Y); g.lineTo(X, Y + T); } if (!w(x + 1, y)) { g.moveTo(X + T, Y); g.lineTo(X + T, Y + T); } }
-      g.stroke();
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const t = at(x, y), X = x * T, Y = y * T;
+        m.fillStyle = D.TERRAIN[t].color;
+        m.fillRect(x, y, 1, 1);
+        g.save();
+        g.translate(X + T/2, Y + T/2);
+        if (r() < .5) g.scale(-1, 1);
+        if (r() < .5 && t !== 'plain') g.scale(1, -1);
+        g.drawImage(ground[t], -T/2, -T/2, T, T);
+        g.restore();
+        if (details[t] && ground[t] === G.art.get('detail/' + t)) {
+          const trees = t === 'forest';
+          const count = trees ? 3 + Math.floor(r()*2) : 1 + Math.floor(r()*1.65);
+          for (let i = 0; i < count; i++) {
+            const size = trees ? 22+r()*23 : 11+r()*19;
+            const px = X + (count === 1 ? 7+r()*18 : (i%2)*14+1+r()*16);
+            const py = Y + (trees ? 8 + 14*(i>>1) : 8 + i*10) + r()*15;
+            props.push({ px, py, size, t });
+          }
+        }
+      }
+      // Break up the square coastline with small irregular banks and shallow water.
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const t = at(x, y), X = x*T, Y = y*T;
+        if (t === 'plain') continue;
+        for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+          const other = at(x+dx,y+dy);
+          if (!other || other === t || other === 'water') continue;
+          g.save();
+          g.translate(X + T*(1+dx)/2, Y + T*(1+dy)/2);
+          g.rotate(Math.atan2(dy,dx));
+          g.beginPath();
+          g.moveTo(0,-T/2);
+          for (let i = 1; i <= 7; i++) g.lineTo((r()-.5)*5,i*4-T/2);
+          g.lineTo(0,T/2);
+          g.lineJoin = 'round';
+          const coast = t === 'water';
+          g.lineWidth = 9;
+          g.strokeStyle = coast ? '#93b6a480' : '#75804488';
+          g.stroke();
+          g.lineWidth = coast ? 3 : 4;
+          g.strokeStyle = coast ? '#e0d5aeaa' : '#63532d47';
+          g.stroke();
+          for (let i = 0; i < 12; i++) {
+            const u = r()*10-5, v = r()*T - T/2;
+            g.fillStyle = coast ? (u<0 ? '#d2eee779' : '#bcab8377') : (r()<.5 ? '#82613266' : '#bfbb7966');
+            g.fillRect(u,v,r()*3+.6,r()*3+.6);
+          }
+          g.restore();
+        }
+      }
+      // Broad mottling keeps open areas readable without an obvious repeating tile.
+      for (let i = 0; i < W*H*.7; i++) {
+        const x = r()*W*T, y = r()*H*T, size = 24+r()*65;
+        const shade = g.createRadialGradient(x,y,0,x,y,size);
+        const col = r()<.5 ? '#ffdb71' : '#122e1e';
+        shade.addColorStop(0,col+'22');
+        shade.addColorStop(1,col+'00');
+        g.fillStyle = shade;
+        g.fillRect(x-size,y-size,2*size,2*size);
+      }
+      // Scatter dry grass, gravel and tiny wildflowers between resource patches.
+      for (let i = 0; i < W*H*1.65; i++) {
+        const x = r()*W*T, y = r()*H*T;
+        if (at(Math.floor(x/T),Math.floor(y/T)) !== 'plain') continue;
+        const flower = r()<.1;
+        for (let j = 0; j < 5; j++) {
+          const px = x+r()*11, py = y+r()*6;
+          g.fillStyle = '#38421e60'; g.fillRect(px,py,2,1.4);
+          g.fillStyle = flower ? (j%2 ? '#f1d592' : '#ffefd1') : (j%2 ? '#dbcb7570' : '#43532975');
+          g.fillRect(px,py-r()*2,1+r(),1.5);
+        }
+      }
+      props.sort((a,b) => a.py-b.py);
+      for (const {px,py,size,t} of props) {
+        g.save();
+        g.translate(px,py);
+        g.scale(r()<.5 ? -1 : 1,1);
+        g.globalAlpha = .8 + .2*r();
+        const width = size * (.8 + .35*r());
+        g.drawImage(G.art.get('detail/' + details[t]),-width/2,-size*.84,width,size);
+        g.restore();
+      }
+      // The stone apron is scenery. The keep still occupies its original four cells.
+      const cx = (D.HQ.x+1)*T, cy = (D.HQ.y+1)*T;
+      g.save();
+      g.translate(cx,cy+9);
+      g.scale(1,.76);
+      const dirt = g.createRadialGradient(0,0,14,0,0,57);
+      dirt.addColorStop(0,'#443a29'); dirt.addColorStop(.6,'#735d3fd9'); dirt.addColorStop(1,'#92734b00');
+      g.fillStyle = dirt;
+      g.fillRect(-58,-58,116,116);
+      for (let y = -6; y <= 6; y++) for (let x = -5; x <= 5; x++) {
+        const px = x*8+(y%2)*4, py = y*6;
+        if (Math.hypot(px,py) > 34+r()*10) continue;
+        g.fillStyle = ['#91846a','#9e8f75','#b7a585','#796c56'][Math.floor(r()*4)];
+        g.fillRect(px-3,py-2,7,5);
+        g.fillStyle = '#e1c89888'; g.fillRect(px-3,py-2,6,1);
+      }
+      g.restore();
     }
     event(e) {
       const p = (n, c, v, l, s) => { if (this.fx.length < 260) for (let i = 0; i < n; i++) { const a = Math.random() * TAU, q = v * (.4 + Math.random() * .6); this.fx.push({ t: 0, l: l * (.6 + Math.random() * .5), x: e.x, y: e.y, vx: Math.cos(a) * q, vy: Math.sin(a) * q - v * .3, c, s }); } };
@@ -39,8 +139,17 @@
       const lx = e => e.px + (e.x - e.px) * a, ly = e => e.py + (e.y - e.py) * a;
       // 次の敵の進路
       if (!sim.finalWave() || s.foes.length) {
-        c.strokeStyle = '#f2e3bd'; c.fillStyle = '#f2e3bd'; c.lineWidth = 3; c.setLineDash([3, 13]); c.lineCap = 'round'; c.lineDashOffset = -performance.now() / 45; c.globalAlpha = .55;
-        for (const l of ui.lanes(sim)) { const p = ui.route(sim, l); c.beginPath(); p.forEach((q, i) => c[i ? 'lineTo' : 'moveTo']((q[0] + .5) * T, (q[1] + .5) * T)); c.stroke(); }
+        c.strokeStyle = '#f2e3bd'; c.fillStyle = '#f2e3bd'; c.lineWidth = 3; c.setLineDash([3, 13]); c.lineCap = 'round'; c.lineDashOffset = performance.now() / 45; c.globalAlpha = .95;
+        // Anchor dashes at the keep so merged lanes share a single moving pattern.
+        c.beginPath();
+        for (const l of ui.lanes(sim)) {
+          const p = ui.route(sim,l);
+          for (let i = p.length-1; i >= 0; i--) {
+            const x = (p[i][0]+.5)*T, y = (p[i][1]+.5)*T;
+            if (i === p.length-1) c.moveTo(x,y); else c.lineTo(x,y);
+          }
+        }
+        c.save(); c.lineWidth = 5; c.strokeStyle = '#3f2a17ad'; c.stroke(); c.restore(); c.stroke();
         c.setLineDash([]); c.globalAlpha = 1;
         for (const l of ui.lanes(sim)) { const q = D.LANES[l], k = 16 + Math.sin(performance.now() / 250) * 3; c.fillStyle = 'rgba(217,84,43,.35)'; c.strokeStyle = '#d9542b'; c.beginPath(); c.arc((q.x + .5) * T, (q.y + .5) * T, k, 0, TAU); c.fill(); c.stroke(); }
       }
@@ -53,11 +162,14 @@
         if (t === 0) {
           const n = D.BUILD[e.k].size * T, f = e.hit === s.t || s.t - e.hit < .08;
           if (sel.has(e.id)) { c.strokeStyle = '#f3d06a'; c.lineWidth = 2.5; c.strokeRect(e.x - n / 2 - 2, e.y - n / 2 - 2, n + 4, n + 4); }
-          c.globalAlpha = e.build > 0 ? .45 : 1; c.drawImage(G.art.get('buildings/' + e.k), e.x - n / 2, e.y - n / 2, n, n); c.globalAlpha = 1;
+          const height = e.k === 'hq' ? n*1.18 : n;
+          c.globalAlpha = e.build > 0 ? .45 : 1;
+          c.drawImage(G.art.get('buildings/' + e.k), e.x-n/2, e.y+n/2-height, n, height);
+          c.globalAlpha = 1;
           if (f) { c.fillStyle = 'rgba(255,90,60,.28)'; c.fillRect(e.x - n / 2 + 4, e.y - n / 2 + 6, n - 8, n - 10); }
           for (let i = 1; i < e.lv; i++) { c.fillStyle = '#f3d06a'; c.strokeStyle = '#1b1f1c'; c.lineWidth = 1.2; c.beginPath(); c.arc(e.x - n / 2 + 8 + (i - 1) * 10, e.y + n / 2 - 5, 3.6, 0, TAU); c.fill(); c.stroke(); }
           if (e.build > 0) this.bar(e.x, e.y + 4, n * .7, 1 - e.build / D.BUILD[e.k].time, '#f3d06a'); else if (e.queue && e.queue.length) this.bar(e.x, e.y + n / 2 + 4, n * .7, e.prog / D.UNIT[e.queue[0]].time, '#7fd0d6');
-          const m = sim.maxHp(e); if (e.hp < m - .5 && e.build <= 0) this.bar(e.x, e.y - n / 2 - 5, n * .8, e.hp / m);
+          const m = sim.maxHp(e); if (e.hp < m - .5 && e.build <= 0) this.bar(e.x, e.y + n/2 - height - 5, n * .8, e.hp / m);
           if (sel.has(e.id) && e.rally) { c.strokeStyle = '#7fd0d6'; c.lineWidth = 2; c.beginPath(); c.moveTo(e.x, e.y); c.lineTo(e.rally.x, e.rally.y); c.stroke(); c.fillStyle = '#7fd0d6'; c.beginPath(); c.moveTo(e.rally.x, e.rally.y); c.lineTo(e.rally.x, e.rally.y - 20); c.lineTo(e.rally.x + 13, e.rally.y - 15); c.lineTo(e.rally.x, e.rally.y - 10); c.fill(); }
         } else {
           const d = t === 1 ? D.UNIT[e.k] : D.ENEMY[e.k], n = d.r * 4.4, x = lx(e), y = ly(e), mv = Math.hypot(e.x - e.px, e.y - e.py) > .15, bob = mv ? Math.abs(Math.sin(s.t * 11 + e.id)) * 2.4 : 0;
@@ -75,6 +187,10 @@
     bar(x, y, w, k, col) { const c = this.c; k = Math.max(0, Math.min(1, k)); c.fillStyle = 'rgba(18,22,18,.85)'; c.fillRect(x - w / 2 - 1, y - 1, w + 2, 6); c.fillStyle = col || (k > .5 ? '#8fcf6a' : k > .25 ? '#f0b945' : '#e2533a'); c.fillRect(x - w / 2, y, w * k, 4); }
     drawPlacing(sim, ui, x0, x1, y0, y1) {
       const c = this.c, d = D.BUILD[ui.place.k], g = ui.place;
+      // The construction grid reveals the true footprint underneath the foliage.
+      c.fillStyle = 'rgba(20,28,20,.22)';
+      for (let x = Math.max(0, Math.ceil(x0/T)); x <= Math.min(W,x1/T); x++) c.fillRect(x*T,0,1,H*T);
+      for (let y = Math.max(0, Math.ceil(y0/T)); y <= Math.min(H,y1/T); y++) c.fillRect(0,y*T,W*T,1);
       if (d.prod) for (let y = Math.max(0, y0 / T | 0); y < Math.min(H, y1 / T); y++) for (let x = Math.max(0, x0 / T | 0); x < Math.min(W, x1 / T); x++) { const v = D.TERRAIN[sim.map[y * W + x]].d[d.prod]; if (v >= .5) { c.fillStyle = `rgba(255,226,120,${.16 + v * .17})`; c.fillRect(x * T + 1, y * T + 1, T - 2, T - 2); } }
       const z = T * d.size, X = g.tx * T, Y = g.ty * T, err = sim.placeError(g.k, g.tx, g.ty), ok = !err && sim.can(sim.buildCost(g.k));
       if (d.dmg) { const st = sim.towerStat({ k: g.k, lv: 1, tx: g.tx, ty: g.ty }); c.beginPath(); c.arc(X + z / 2, Y + z / 2, st.range, 0, TAU); c.fillStyle = 'rgba(240,225,170,.16)'; c.fill(); c.strokeStyle = 'rgba(250,235,180,.8)'; c.lineWidth = 1.5; c.stroke(); }
@@ -84,7 +200,7 @@
       const m = this.mini, c = m.getContext('2d'), k = m.width / W; c.imageSmoothingEnabled = false; c.drawImage(this.miniG, 0, 0, m.width, m.height); c.imageSmoothingEnabled = true;
       for (const b of sim.s.blds) { c.fillStyle = b.k === 'hq' ? '#fff' : '#f3d06a'; const n = D.BUILD[b.k].size * k; c.fillRect(b.tx * k, b.ty * k, n, n); }
       c.fillStyle = '#7fe3ea'; for (const u of sim.s.units) c.fillRect(u.x / T * k - 1.5, u.y / T * k - 1.5, 3, 3); c.fillStyle = '#ff4b2b'; for (const e of sim.s.foes) c.fillRect(e.x / T * k - 2, e.y / T * k - 2, 4, 4);
-      const z = this.cam.z * T / k; c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.strokeRect(this.cam.x / T * k - this.w / 2 / z, this.cam.y / T * k - this.h / 2 / z, this.w / z, this.h / z);
+      const z = this.cam.z * T / k; c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.strokeRect(this.cam.x / T * k - this.w / 2 / z, this.cam.y / T * k - (this.h / 2 - this.pad.top) / z, this.w / z, (this.h - this.pad.top - this.pad.bottom) / z);
     }
   }
   G.View = View;

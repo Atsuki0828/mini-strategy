@@ -2,10 +2,11 @@
 (function (G) {
   const D = G.D, T = D.TILE, $ = s => document.querySelector(s), KEY = 'mini-strategy-save', BEST = 'mini-strategy-best', OPT = 'mini-strategy-opt';
   const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }, del(k) { try { localStorage.removeItem(k); } catch (e) { /* 保存できない環境 */ } } };
-  const COL = { gold: '#f0c454', wood: '#b98552', stone: '#b9bdb8' }, SPEED = [1, 2, 3];
+  const resource = r => `<i class="res-${r}" role="img" aria-label="${D.RES_NAME[r] || '人口'}"></i>`;
+  const SPEED = [1, 2, 3];
   let sim, view, speed = 1, paused = true, modal = 'title', acc = 0, last = 0, sig = '', hold = false, diff = 'normal', techSel = 'forge', rallyFor = 0, forced = false, boxMode = false, toastT = 0, hudT = 0, waveSig = '', lastTap = { t: 0 };
   const ui = { sel: [], place: null, box: null, _r: {}, lanes: s => { const a = s.s.spawn.length ? [...new Set(s.s.spawn.map(q => q.lane))] : []; return s.finalWave() ? a : [...new Set([...a, ...s.waveDef(s.s.wave + 1).lanes])]; }, route(s, l) { const f = s.foeField(); if (this._f !== f) { this._f = f; this._r = {}; } return this._r[l] || (this._r[l] = s.route(l)); } };
-  const cost = c => '<span class="cost">' + D.RES.map((r, i) => c[i] ? `<span><i style="background:${COL[r]}"></i>${c[i]}</span>` : '').join('') + '</span>';
+  const cost = c => '<span class="cost">' + D.RES.map((r, i) => c[i] ? `<span>${resource(r)}${c[i]}</span>` : '').join('') + '</span>';
   const icon = (k, n = 96) => `<canvas width="${n}" height="${n}" data-icon="${k}"></canvas>`;
   const icons = root => root.querySelectorAll('[data-icon]').forEach(c => G.art.icon(c, c.dataset.icon));
   const toast = (s, bad) => { const t = $('#toast'); t.textContent = s; t.className = 'show' + (bad ? ' bad' : ''); toastT = 2.4; if (bad) G.sfx.play('bad'); };
@@ -16,10 +17,10 @@
   const save = () => { if (sim && !sim.s.over && modal !== 'title') return store.set(KEY, sim.save()); };
 
   // ---- 開始 ----
-  function start(opt) { sim = new G.Sim(opt); view.drawGround(sim); view.fx = []; select([]); sig = waveSig = ''; ui._f = null; speed = 1; acc = 0; }
+  function start(opt, preview = false) { sim = new G.Sim(opt); if (!preview) view.drawGround(sim); view.fx = []; select([]); sig = waveSig = ''; ui._f = null; speed = 1; acc = 0; }
   function play(opt) { start(opt); modal = null; paused = false; document.body.classList.remove('title'); drawModal(); panel(true); layout(); view.cam.z = view.w < 600 ? .85 : 1.1; view.look((D.HQ.x + 1) * T + 60, (D.HQ.y + 1) * T); }
-  function title() { modal = 'title'; paused = true; start({ seed: 777 }); document.body.classList.add('title'); view.cam.z = .8; view.look((D.HQ.x + 4) * T, D.HQ.y * T); drawModal(); }
-  function layout() { const t = $('#top').offsetHeight, p = $('#panel').offsetHeight; view.pad.top = t; view.pad.bottom = p; view.resize(); }
+  function title() { modal = 'title'; paused = true; start({ seed: 777 }, true); document.body.classList.add('title'); view.cam.z = .8; view.look((D.HQ.x + 4) * T, D.HQ.y * T); drawModal(); }
+  function layout() { const t = $('#top').offsetHeight, p = $('#panel').offsetHeight; view.pad.top = t; view.pad.bottom = p; view.resize(); $('#panel .row')?._updateScroll?.(); }
 
   // ---- パネル ----
   function panelSig() {
@@ -31,6 +32,25 @@
     return ['c', D.BUILD_ORDER.map(k => sim.buildCost(k).join('/') + afford(sim.buildCost(k)) + sim.has(D.BUILD[k].need)).join()].join();
   }
   const close = '<button data-act="close" aria-label="閉じる">閉じる</button>';
+  // Keep the existing touch scroll and expose hidden options to mouse users.
+  function scrollControls(row) {
+    const buttons = [-1, 1].map(dir => {
+      const btn = document.createElement('button');
+      btn.textContent = '›';
+      btn.className = 'row-scroll' + (dir < 0 ? ' left' : '');
+      btn.setAttribute('aria-label', dir < 0 ? '前の建物' : '次の建物');
+      btn.onclick = () => row.scrollBy({left: dir * (row.clientWidth - 75)});
+      row.after(btn);
+      return btn;
+    });
+    const update = () => {
+      buttons[0].hidden = row.scrollLeft <= 1;
+      buttons[1].hidden = row.scrollLeft + row.clientWidth >= row.scrollWidth - 1;
+    };
+    row.addEventListener('scroll', update);
+    row._updateScroll = update;
+    update();
+  }
   function panel(force) {
     const g = panelSig(); if (!force && (g === sig || hold)) return; const same = g[0] === sig[0]; sig = g;
     const el = $('#panel'), old = el.querySelector('.row'), sx = same && old ? old.scrollLeft : 0, e = one(); let h = '';
@@ -50,18 +70,20 @@
       if (e.k === 'hq') h += `<p style="margin:0 0 6px;font-size:12px;color:var(--dim)">交易所：${D.TRADE[0]}を${D.TRADE[1]}に交換</p><div class="acts">${D.RES.flatMap(a => D.RES.filter(b => b !== a).map(b => `<button data-act="trade" data-a="${a}" data-b="${b}" style="flex:1 1 30%;min-height:40px" ${sim.s.res[a] < D.TRADE[0] ? 'disabled' : ''}>${D.RES_NAME[a]} → ${D.RES_NAME[b]}</button>`)).join('')}</div>`;
       else { h += '<div class="acts">'; if (e.queue) h += `<button data-act="rally" class="${rallyFor ? 'main' : ''}">${rallyFor ? '地図をタップ' : '集合場所'}</button><button data-act="untrain" ${e.queue.length ? '' : 'disabled'}>待ち${e.queue.length}/5 取消</button>`; if (c) h += `<button data-act="up" ${e.build > 0 ? 'disabled' : ''} class="${sim.can(c) && !e.build > 0 ? 'main' : 'off'}">Lv${e.lv + 1}に強化${cost(c).replace('class="cost"', 'class="cost" style="color:inherit"')}</button>`; h += '<button data-act="sell" class="warn">解体</button></div>'; }
     } else if (e) { const d = D.ENEMY[e.k]; h = `<div class="info">${icon('enemies/' + e.k)}<div><b>${d.name}</b><p>攻撃 ${d.dmg}${d.heavy ? '・重装（銃兵が有効）' : ''}${d.siege ? '・兵を無視して建物へ向かう' : ''}</p><p data-hp></p></div>${close}</div>`; }
-    else h = `<div class="row">${D.BUILD_ORDER.map(k => { const d = D.BUILD[k], o = sim.has(d.need), c = sim.buildCost(k); return `<button class="card ${o ? sim.can(c) ? '' : 'poor' : 'off'}" data-act="build" data-k="${k}">${icon('buildings/' + k)}<span>${d.name}</span>${o ? cost(c) : '<span class="cost">要研究</span>'}</button>`; }).join('')}</div>`;
-    const ph = el.offsetHeight; el.innerHTML = h; icons(el); const n = el.querySelector('.row'); if (n) n.scrollLeft = sx; if (el.offsetHeight !== ph) { view.pad.bottom = el.offsetHeight; view.clampCam(); }
+    else h = `<div class="row">${D.BUILD_ORDER.map((k, i) => { const d = D.BUILD[k], o = sim.has(d.need), c = sim.buildCost(k); return `<button class="card ${o ? sim.can(c) ? '' : 'poor' : 'off'}" data-act="build" data-k="${k}" title="${d.desc}"><kbd>${i+1}</kbd>${icon('buildings/' + k)}<span>${d.name}</span>${o ? cost(c) : '<span class="cost">要研究</span>'}</button>`; }).join('')}</div>`;
+    const ph = el.offsetHeight; el.innerHTML = h; icons(el); const n = el.querySelector('.row'); if (n) n.scrollLeft = sx; if (n && n.querySelector('[data-act=build]')) scrollControls(n); if (el.offsetHeight !== ph) { view.pad.bottom = el.offsetHeight; view.clampCam(); }
   }
 
   // ---- 上部表示 ----
   function hud() {
-    const s = sim.s, inc = sim.income(); $('#res').innerHTML = D.RES.map(r => `<div><i style="background:${COL[r]}"></i><b>${Math.floor(s.res[r])}</b><small>+${inc[r].toFixed(0)}</small></div>`).join('') + `<div><i style="background:#7fd0d6;border-radius:50%"></i><b>${sim.popUsed()}</b><small>/${sim.popCap()}人</small></div>`;
-    const f = sim.finalWave(); $('#wn').textContent = s.endless ? `第${s.wave}波` : `第${s.wave}/${D.WIN_WAVE}波`; $('#wt').textContent = f ? `残り ${s.foes.length + s.spawn.length}体` : `次まで ${Math.ceil(s.timer)}秒`;
-    const ws = s.wave + '|' + f; if (ws !== waveSig) { waveSig = ws; const w = sim.waveDef(s.wave + 1); $('#next').innerHTML = f ? '<span>最後の波を守りきれば勝利</span>' : Object.keys(w.foes).sort((a, b) => D.ENEMY[b].pt - D.ENEMY[a].pt).slice(0, 5).map(k => `<span>${icon('enemies/' + k, 64)}${w.foes[k]}</span>`).join(''); icons($('#next')); $('#early').hidden = f; }
-    if (!f) $('#early').textContent = `呼ぶ 金+${Math.round(Math.min(s.timer, D.WAVE_GAP) * 3)}`;
+    const s = sim.s, inc = sim.income(); $('#res').innerHTML = D.RES.map(r => `<div>${resource(r)}<b class="${s.res[r]>=10000?'long':''}">${Math.floor(s.res[r])}</b><small title="毎秒の産出量">+${inc[r].toFixed(0)}</small></div>`).join('') + `<div>${resource('pop')}<b>${sim.popUsed()}</b><small>/${sim.popCap()}人</small></div>`;
+    const f = sim.finalWave(); $('#wn').textContent = !s.wave ? '防衛準備' : s.endless ? `第${s.wave}波` : `第${s.wave}波 / ${D.WIN_WAVE}`; $('#wt').textContent = f ? `残り ${s.foes.length + s.spawn.length}体` : `次の襲撃まで ${Math.ceil(s.timer)}秒`;
+    $('#clock').style.width = (f ? 0 : 100 * s.timer / (s.wave ? D.WAVE_GAP : D.FIRST_WAVE)) + '%';
+    $('#wave').classList.toggle('urgent', !f && s.timer <= 5);
+    const ws = s.wave + '|' + f; if (ws !== waveSig) { waveSig = ws; const w = sim.waveDef(s.wave + 1); $('#next').innerHTML = f ? '<span>最後の波を守りきれば勝利</span>' : Object.keys(w.foes).sort((a, b) => D.ENEMY[b].pt - D.ENEMY[a].pt).slice(0, 5).map(k => `<span title="${D.ENEMY[k].name}" aria-label="${D.ENEMY[k].name} ${w.foes[k]}体">${icon('enemies/' + k, 64)}${w.foes[k]}</span>`).join(''); icons($('#next')); $('#early').hidden = f; }
+    if (!f) $('#early').textContent = `今すぐ呼ぶ 金+${Math.round(Math.min(s.timer, D.WAVE_GAP) * 3)}`;
     const q = s.tech.queue[0]; $('#techbar').style.width = q ? 100 * s.tech.prog / D.TECH[q].time + '%' : 0; $('#btech').classList.toggle('on', !q && Object.keys(D.TECH).some(k => sim.techState(k) === 'open' && sim.can(D.TECH[k].cost)));
-    $('#bpause').textContent = paused ? '再開' : '停止'; $('#bpause').classList.toggle('on', paused); $('#bspeed').textContent = speed + '倍'; $('#bspeed').classList.toggle('on', speed > 1); $('#bbox').classList.toggle('on', boxMode); $('#barmy').textContent = '全軍' + (s.units.length || '');
+    $('#bpause').textContent = paused ? '再開' : '停止'; $('#bpause').classList.toggle('on', paused); $('#bpause').setAttribute('aria-label', paused ? '再開' : '一時停止'); $('#bspeed').textContent = speed + '倍'; $('#bspeed').classList.toggle('on', speed > 1); $('#bbox').classList.toggle('on', boxMode); $('#barmy').textContent = '全軍' + (s.units.length || '');
     const hp = $('[data-hp]'), e = one(); if (hp && e) hp.textContent = `耐久 ${Math.ceil(e.hp)} / ${Math.round(e.tx !== undefined ? sim.maxHp(e) : e.max || sim.unitMaxHp(e))}`;
     view.drawMini(sim);
   }
@@ -69,7 +91,11 @@
   // ---- 重ねて出す画面 ----
   function drawModal() {
     const m = $('#modal'); m.hidden = !modal; if (!modal) return; const s = sim.s; let h = '';
-    if (modal === 'title') { const sv = store.get(KEY), b = store.get(BEST) || {}, ok = sv && sv.v === D.SAVE_VERSION; h = `<h1>Mini Strategy</h1><p>資源を掘り、塔と兵で本拠地を守る。20波を耐えれば勝利。</p><div class="seg">${Object.keys(D.DIFF).map(k => `<button data-act="diff" data-k="${k}" class="${k === diff ? 'on' : ''}">${D.DIFF[k].name}${b[k] ? `<br><small>最高 ${b[k]}波</small>` : ''}</button>`).join('')}</div><div class="stack">${ok ? `<button class="main" data-act="continue">続きから（第${sv.state.wave}波・${D.DIFF[sv.state.diff].name}）</button>` : ''}<button class="${ok ? '' : 'main'}" data-act="new">新しく始める</button><button data-act="help">遊び方</button></div>`; }
+    m.dataset.screen = modal;
+    if (modal === 'title') { const sv = store.get(KEY), b = store.get(BEST) || {}, ok = sv && sv.v === D.SAVE_VERSION; h = `<div class="herald"><img src="assets/ui/crest.svg" alt=""></div>
+      <h1><span>Mini</span> Strategy</h1>
+      <p>塔を築き、兵を率いて、全${D.WIN_WAVE}波の襲撃をしのげ。</p>
+      <div class="difficulty">難易度</div><div class="seg">${Object.keys(D.DIFF).map(k => `<button data-act="diff" aria-pressed="${k===diff}" data-k="${k}" class="${k === diff ? 'on' : ''}">${D.DIFF[k].name}${b[k] ? `<br><small>最高 ${b[k]}波</small>` : ''}</button>`).join('')}</div><div class="stack">${ok ? `<button class="main" data-act="continue">続きから（第${sv.state.wave}波・${D.DIFF[sv.state.diff].name}）</button>` : ''}<button class="${ok ? '' : 'main'}" data-act="new">新しく始める</button><button data-act="help">遊び方</button></div>`; }
     if (modal === 'menu') h = `<div class="head"><h2>設定</h2><button data-act="resume">戻る</button></div><div class="stack"><button data-act="sound">効果音：${G.sfx.on ? 'オン' : 'オフ'}</button><button data-act="help">遊び方</button><button data-act="quit">保存してタイトルへ</button><button data-act="giveup" class="warn">この戦いを諦める</button></div>`;
     if (modal === 'giveup') h = `<h2>諦めますか？</h2><p>この戦いの保存データは消えます。</p><div class="stack"><button data-act="menu">戻る</button><button class="warn" data-act="giveup2">諦めてタイトルへ</button></div>`;
     if (modal === 'boon') h = `<h2>恩恵を1つ選ぶ</h2><p>第${s.wave}波に到達しました。この戦いの間ずっと続きます。</p><div class="stack">${s.offer.map(k => `<button class="boon" data-act="boon" data-k="${k}"><b>${D.BOON[k].name}</b><span>${D.BOON[k].desc}</span></button>`).join('')}</div>`;
@@ -173,9 +199,9 @@
     const v = 700 * dt / view.cam.z; if (keys.size && !modal) { if (keys.has('a') || keys.has('arrowleft')) view.cam.x -= v; if (keys.has('d') || keys.has('arrowright')) view.cam.x += v; if (keys.has('w') || keys.has('arrowup')) view.cam.y -= v; if (keys.has('s') || keys.has('arrowdown')) view.cam.y += v; view.clampCam(); }
     if (!paused) { acc += dt * speed; let n = 0; while (acc >= D.DT && n++ < 10 && !sim.s.over && !sim.s.offer) { sim.tick(); acc -= D.DT; } if (acc > D.DT) acc = D.DT; events(); if (sim.s.over) finish(); else if (sim.s.offer) open('boon'); } else if (!modal && sim.events.length) events();
     if (ui.sel.length) ui.sel = ui.sel.filter(i => sim.byId.has(i));
-    view.draw(sim, ui, paused ? 1 : Math.min(1, acc / D.DT), dt);
-    if ((hudT -= dt) <= 0 && modal !== 'title') { hudT = .15; hud(); panel(); } if (toastT > 0 && (toastT -= dt) <= 0) $('#toast').className = '';
+    if (!document.body.classList.contains('title')) view.draw(sim, ui, paused ? 1 : Math.min(1, acc / D.DT), dt);
+    if ((hudT -= dt) <= 0 && !document.body.classList.contains('title')) { hudT = .15; hud(); panel(); } if (toastT > 0 && (toastT -= dt) <= 0) $('#toast').className = '';
   }
-  view = new G.View($('#cv'), $('#mini')); const o = store.get(OPT); if (o) G.sfx.on = o.sound !== false; view.resize(); bind($('#cv')); let redraw = 0; G.art.onload = k => { if (k.startsWith('tiles/')) { clearTimeout(redraw); redraw = setTimeout(() => view.drawGround(sim), 60); } sig = waveSig = ''; }; title(); G.art.load(); requestAnimationFrame(frame);
+  view = new G.View($('#cv'), $('#mini')); const o = store.get(OPT); if (o) G.sfx.on = o.sound !== false; view.resize(); bind($('#cv')); let redraw = 0; G.art.onload = k => { if (/^(tiles|detail)\//.test(k)) { clearTimeout(redraw); redraw = setTimeout(() => { if (!document.body.classList.contains('title')) view.drawGround(sim); }, 60); } sig = waveSig = ''; }; title(); G.art.load(); requestAnimationFrame(frame);
   G.debug = { get sim() { return sim; }, view, ui };
 })(globalThis.MS);
