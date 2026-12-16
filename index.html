@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1b221e">
+<title>Mini Strategy</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="cv" aria-label="ゲーム画面"></canvas>
+<header id="top">
+  <div id="res"></div>
+  <div id="wave">
+    <div id="waveinfo"><b id="wn"></b><span id="wt"></span></div>
+    <div id="next"></div>
+    <button id="early" data-act="early">今すぐ呼ぶ</button>
+  </div>
+</header>
+<canvas id="mini" width="192" height="144" aria-label="ミニマップ"></canvas>
+<nav id="side">
+  <button data-act="pause" id="bpause" aria-label="一時停止"></button>
+  <button data-act="speed" id="bspeed" aria-label="速度"></button>
+  <button data-act="tech" id="btech">研究<i id="techbar"></i></button>
+  <button data-act="army" id="barmy">全軍</button>
+  <button data-act="box" id="bbox">囲む</button>
+  <button data-act="menu" aria-label="メニュー">設定</button>
+</nav>
+<div id="toast" role="status"></div>
+<section id="panel"></section>
+<div id="modal" hidden></div>
+<script src="js/data.js"></script>
+<script src="js/map.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/art.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
