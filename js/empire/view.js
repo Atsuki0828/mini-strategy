@@ -26,17 +26,17 @@
       this.mini.width = 192; this.mini.height = 128; const q = this.mini.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(this.ground, 0, 0, 192, 128); this.paint(w);
     }
     key(w, r) { // 塗り分けの区分。同じ値どうしの間には国境を引かない
-      const g = w.s.reg[r]; if (this.mode === 'good') return 0; if (this.mode === 'land') return 0; return g.own < 0 ? -1 : g.own;
+      const g = w.s.reg[r]; if (this.mode === 'good') return 0; return g.own < 0 ? -1 : g.own;
     }
     color(w, r) {
-      const g = w.s.reg[r], me = Math.max(0, w.s.me); if (this.mode === 'good') { const k = w.map.regs[r].good; return w.unlocked(me, k) ? [E.GOOD[k].color, .62] : ['#30363a', .5]; } if (this.mode === 'land') return ['#000000', 0];
+      const g = w.s.reg[r], me = Math.max(0, w.s.me); if (this.mode === 'good') { const k = w.map.regs[r].good; return w.unlocked(me, k) ? [E.GOOD[k].color, .62] : ['#30363a', .5]; } if (this.mode === 'calm') { if (g.own < 0) return ['#e8dcc0', .05]; if (g.own !== me) return ['#3a4248', .5]; const u = g.reb ? 100 : g.un; return [u > 70 ? '#c5301f' : u > 40 ? '#d9772e' : u > 18 ? '#d8bb45' : '#4fa565', .62]; }
       if (g.own < 0) return ['#e8dcc0', this.mode === 'dip' ? .1 : .06]; if (this.mode === 'dip') { if (g.own === me) return ['#eac37d', .6]; const n = w.s.nat[me]; if (w.hos[me]?.[g.own]) return ['#c5301f', .68]; if (w.friendly(me, g.own)) return ['#3d82d0', .62]; if (n.truce[g.own] > w.s.t) return ['#8c7aa8', .5]; const v = n.rel[g.own]; return v >= 25 ? ['#4fa565', .55] : v > -25 ? ['#9aa19a', .5] : ['#cf7a35', .58]; } return [w.s.nat[g.own].color, .42];
     }
     paint(w) { // 国の色と国境
       const N = PW * PH, im = new ImageData(PW, PH), p = im.data, R = w.s.reg.map((g, r) => { const [c, a] = this.color(w, r); return { c: hex(c), a, k: this.key(w, r), occ: g.occ >= 0 && this.mode === 'pol' ? hex(w.s.nat[g.occ].color) : null }; });
       for (let i = 0; i < N; i++) {
         const a = this.id[i]; if (a === 255) continue; const A = R[a], b = this.id2[i], d = this.id3[i]; let e = 99; if (b !== 255 && R[b].k !== A.k) e = this.e1[i]; else if (d !== 255 && R[d].k !== A.k) e = this.e2[i]; const x = i % PW, y = i / PW | 0; if (x > 1 && x < PW - 2 && y > 1 && y < PH - 2 && A.k !== -1 && (this.id[i - 2] === 255 || this.id[i + 2] === 255 || this.id[i - PW * 2] === 255 || this.id[i + PW * 2] === 255)) e = Math.min(e, 2.2);
-        let c = A.c, al = A.a; if (A.k !== -1 && al) al = Math.min(.92, al + .42 * Math.exp(-e / 4.5)); if (A.occ && ((x + y) % 9 < 4)) { c = A.occ; al = .72; } if (e < .75 && (A.k !== -1 || this.mode === 'pol')) { c = A.k === -1 ? [60, 48, 30] : c.map(v => v * .35); al = A.k === -1 ? .35 : .95; } else if (b !== 255 && this.e1[i] < .5) { c = [30, 24, 16]; al = this.mode === 'land' || this.mode === 'good' ? .6 : Math.max(al, .42); }
+        let c = A.c, al = A.a; if (A.k !== -1 && al) al = Math.min(.92, al + .42 * Math.exp(-e / 4.5)); if (A.occ && ((x + y) % 9 < 4)) { c = A.occ; al = .72; } if (e < .75 && (A.k !== -1 || this.mode === 'pol')) { c = A.k === -1 ? [60, 48, 30] : c.map(v => v * .35); al = A.k === -1 ? .35 : .95; } else if (b !== 255 && this.e1[i] < .5) { c = [30, 24, 16]; al = this.mode === 'good' ? .6 : Math.max(al, .42); }
         const j = i * 4; p[j] = c[0]; p[j + 1] = c[1]; p[j + 2] = c[2]; p[j + 3] = al * 255;
       }
       this.pol.getContext('2d').putImageData(im, 0, 0);
@@ -56,6 +56,7 @@
       for (const i of city) {
         const g = M[i], q = s.reg[i], o = q.own; if (o >= 0) { const n = s.nat[o], cap = n.cap === i, v = cap ? 58 : 30 + Math.min(12, q.pop * .6); const im = cap ? G.eart.city(Math.max(0, n.era), n.color) : G.eart.city(q.pop > 9 && n.era > 0 ? 1 : 0, n.color); c.fillStyle = 'rgba(20,18,10,.28)'; c.beginPath(); c.ellipse(g.x, g.y + v * .3, v * .5, v * .16, 0, 0, TAU); c.fill(); if (im) c.drawImage(im, g.x - v / 2, g.y - v * .62, v, v); if (q.bld.fort) { const f = G.art.get('buildings/tower'); if (f) c.drawImage(f, g.x + v * .28, g.y - 14, 24, 24); } }
         else if (q.wild) { const t = G.eart.unit('inf', 0, '#8a7a5c'); c.drawImage(t, g.x - 15, g.y - 20, 30, 30); }
+        if (q.reb) { const b = 5 + Math.abs(Math.sin(now * 5 + i)) * 3; c.fillStyle = '#e2502b'; c.beginPath(); c.moveTo(g.x + 14, g.y - 16); c.quadraticCurveTo(g.x + 12, g.y - 30 - b, g.x + 21, g.y - 36 - b); c.quadraticCurveTo(g.x + 31, g.y - 26, g.x + 27, g.y - 16); c.fill(); c.fillStyle = '#ffd36b'; c.beginPath(); c.ellipse(g.x + 21, g.y - 19, 3.6, 5, 0, 0, TAU); c.fill(); }
         if (q.set) this.ring(g.x, g.y, 24, 1 - q.set.left / q.set.tot, s.nat[q.set.by].color); if (q.siege) this.ring(g.x, g.y, 30, q.siege.p, '#ff6b3d');
         if (this.mode === 'good') { const k = M[i].good, kn = w.unlocked(Math.max(0, me), k); c.fillStyle = 'rgba(14,22,28,.82)'; c.beginPath(); c.arc(g.x, g.y - 6, 19 * inv, 0, TAU); c.fill(); if (kn) c.drawImage(G.eart.good(k), g.x - 15 * inv, g.y - 6 - 15 * inv, 30 * inv, 30 * inv); else { c.fillStyle = '#cfc6ab'; c.font = `700 ${18 * inv}px Georgia,serif`; c.fillText('?', g.x, g.y); } }
       }

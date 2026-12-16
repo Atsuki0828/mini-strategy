@@ -14,19 +14,22 @@
 ## 国家と時代
 
 - 58地域の世界を毎回自動生成。CPU国家7つが同じルールで発展し、互いに同盟や戦争もする
-- 5つの時代と15の技術。古代と火薬時代に国の文化を選ぶ
+- 5つの時代。技術は二択が10組で、選ばなかった方は学べない。古代と火薬時代に国の文化を選ぶ
+- 領土は入植（穏やか・資源と人口を使う）か征服（速い・不満が残る）で広げる。統治力を超えると不満が増え、反乱が起きる
+- 地域ごとに農業・産業・軍事・学問の方針を選ぶ
 - 資源9種。特産品が地域ごとに違い、足りない分は相場の動く市場で売買できる
 - 通商・不可侵・同盟・属国・参戦要請・割譲つきの講和。申し出の見込みと理由を事前に見られる
 - 自国の戦闘は、戦場で指揮するか自動で任せるかを選べる
-- 勝利条件：領土55%（火薬時代以降）／万国博覧会／西暦1950年の国力1位
+- 勝利条件：覇権（領土50%を300刻）／万国博覧会（4段階）／世界会議（支持68%を900刻）／西暦1950年の国力1位
 
-数値は `js/empire/data.js` に集めています。技術と文化の `eff` に使える項目：`food wood stone gold`（各産出）、`good`（特産品）、`know` `cap`（人口上限）、`ctl`（統治）、`trade`、`army`（兵力上限）、`upkeep`、`recruit`、`build`、`fort`、`move`、`inf rng cav sie`。
+数値は `js/empire/data.js` に集めています。技術と文化の `eff` に使える項目：`food wood stone gold`（各産出）、`good`（特産品）、`know` `cap`（人口上限）、`adm`（統治力）、`calm`（不満。小さいほど良い）、`dip`（友好）、`trade`、`army`（兵力上限）、`upkeep`、`recruit`、`build`、`fort`、`move`、`inf rng cav sie`。
 
 | 場所 | 役割 |
 |---|---|
 | `js/empire/worldgen.js` | 世界地図の生成 |
 | `js/empire/world.js` | 内政・戦争・外交のルール（画面に依存しない） |
-| `js/empire/ai.js` | CPU国家の考え |
+| `js/empire/rule.js` | 統治力・治安・方針・補給・勝利条件 |
+| `js/empire/ai.js` | CPU国家の考え（開拓・征服・交易・学問の4つの型） |
 | `js/empire/battle.js` | 指揮する戦闘 |
 | `js/empire/view.js` / `ui.js` / `art.js` | 描画 / 操作と画面 / 絵と国の色 |
 | `assets/empire/` | 追加画像。仕様は [EMPIRE_ART_SPEC.md](EMPIRE_ART_SPEC.md) |
@@ -56,7 +59,7 @@
 ```
 node --test tests/sim.test.js tests/empire.test.js   # ルールの回帰テスト
 node tests/balance.js 3         # 防衛モードの難易度を測る
-node tests/empire-balance.js 3  # CPUだけで世界を進め、時代と戦争の量を測る
+node tests/empire-balance.js 12 # 4つの型を戦わせ、勝率と勝ち方の偏りを測る
 ```
 
 ## 元の企画との違い
@@ -68,3 +71,10 @@ Python版「Mini Strategy」の引き継ぎ資料を参考に、Web版として�
 - 採掘場は同じ種類を建てるほど値上がりする
 - 訓練費・敵の強さ・研究の効果は資料に無いため新規に設定
 - 霧（視界）、農場、市場の隣接効果は未実装
+
+## 偏りの基準（国家と時代）
+
+ルールや数値を変えたら `tests/empire-balance.js` を24世界以上で回し、次を満たすことを確かめます。
+
+- 開拓・征服・交易・学問のどの型も勝率15〜35%
+- どの勝ち方も全体の半分以下

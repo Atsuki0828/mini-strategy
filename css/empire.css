@@ -32,6 +32,8 @@
 .gc{display:inline-flex;gap:5px;align-items:center;font-size:11.5px;font-variant-numeric:tabular-nums;color:var(--dim);flex-wrap:wrap;justify-content:center}.gc span{display:inline-flex;align-items:center;gap:1px;white-space:nowrap}.gc canvas,.card .gc canvas{width:15px;height:15px;filter:none}.gc .no{color:#ff9f82}
 button.main .gc,button.main .gc .no{color:inherit}
 .card .gc{font-size:11px;gap:3px;flex-wrap:nowrap}.card .gc canvas{width:13px;height:13px}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:6px}.duo button{display:flex;flex-direction:column;gap:3px;text-align:left;padding:9px 10px;line-height:1.35}.duo b{font-size:15px}.duo small{color:var(--dim);font-size:12px;flex:1}.duo span{font-size:12.5px;font-variant-numeric:tabular-nums}
+.pols{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:5px}@media(min-width:821px){.pols{grid-template-columns:repeat(4,1fr)}}.empire #epanel .card.pol{height:auto;min-height:56px;justify-content:center;gap:2px;padding:6px}.empire #epanel .card.on{border-color:var(--gold);background:linear-gradient(#4f4632,#302922);opacity:1}.card.pol b{font:700 15px var(--serif);color:var(--gold)}.card.pol .gc{flex-wrap:wrap;white-space:normal;text-align:center;font-size:11.5px}
 .mini2{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;margin-top:7px}.mini2 button{min-height:38px;padding:4px}.mini2 button.on{border-color:var(--gold);color:#ffe7ad;background:linear-gradient(#4f4632,#302922)}
 .empire #modal{z-index:10}.empire .box{width:min(100%,560px);max-height:calc(100dvh - 24px - var(--st) - var(--sb));overflow:auto;padding:18px;touch-action:pan-y}
 .box h3{font:700 15px var(--serif);color:var(--gold);margin:16px 0 6px}.box p{font-size:14px;line-height:1.6}
