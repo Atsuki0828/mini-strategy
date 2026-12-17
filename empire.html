@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0b151e">
 <title>国家と時代 — Mini Strategy</title>
+<link rel="preload" as="image" href="assets/empire/valley.webp">
 <link rel="icon" href="assets/ui/crest.svg">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/empire.css">
@@ -17,7 +18,8 @@
   <div id="eres"></div>
   <div id="time"><button data-act="pause" id="bp"></button><button data-act="speed" id="bs"></button><button data-act="sheet" data-k="menu" aria-label="設定">設定</button></div>
 </header>
-<aside id="left"><canvas id="emini" width="192" height="128" aria-label="ミニマップ"></canvas><div id="news"></div></aside>
+<aside id="left"><canvas id="emini" width="192" height="128" aria-label="ミニマップ"></canvas><button id="admin" data-act="sheet" data-k="nation" title="統治負荷と統治力"></button>
+  <div id="legend" hidden></div><div id="news"></div></aside>
 <nav id="modes" aria-label="地図の表示"></nav>
 <div id="toast" role="status"></div>
 <footer id="foot"><section id="epanel"></section><nav id="tabs"></nav></footer>

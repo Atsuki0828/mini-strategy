@@ -280,3 +280,10 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0 0 14px}dt{c
   #early{white-space:normal;width:67px;font-size:10px;padding:0 3px}
   #next span{line-height:1.2}
 }
+
+[data-screen="title"] [data-act="empire"]{
+  min-height:54px;background:linear-gradient(90deg,#071622f7,#0c182599),url(../assets/empire/valley.webp) 75% 54%/cover;
+  font:700 17px var(--serif);border-color:var(--brass);color:#fff0cc
+}
+[data-act="empire"] small{font:500 12px system-ui,sans-serif;color:#f0dab4;margin-left:12px}
+@media(max-height:480px){[data-screen="title"] [data-act="empire"]{min-height:38px;font-size:14px}}

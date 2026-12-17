@@ -22,24 +22,24 @@
 
 | ファイル | 名前 | 内容 | 優先 | 状態 |
 |---|---|---|---|---|
-| `assets/empire/units/inf0.png` | 戦士（石器） | 毛皮と青緑の腰布、石斧と木の盾 | A | 未 |
-| `assets/empire/units/rng0.png` | 投石兵（石器） | 毛皮、青緑の帯、投石ひも | A | 未 |
-| `assets/empire/units/cav1.png` | 騎兵（古代） | 茶色の馬、青緑のマント、短い槍 | A | 未 |
-| `assets/empire/units/cav2.png` | 騎士（中世） | 鎧の馬に青緑の布、長い槍 | A | 未 |
-| `assets/empire/units/cav3.png` | 竜騎兵（火薬） | 黒い馬、青緑の軍服、短銃 | A | 未 |
-| `assets/empire/units/cav4.png` | 戦車（産業） | 初期の戦車。鉄色の車体、青緑の帯と紋章 | A | 未 |
-| `assets/empire/units/sie1.png` | 破城槌（古代） | 青緑の屋根、車輪、丸太の先に金具 | A | 未 |
-| `assets/empire/units/sie2.png` | 投石機（中世） | 木製、青緑の旗 | A | 未 |
-| `assets/empire/units/inf4.png` | ライフル兵（産業） | 鉄帽、青緑の軍服、長銃 | A | 未 |
-| `assets/empire/units/rng4.png` | 機関銃兵（産業） | 三脚の機関銃と兵士1人 | A | 未 |
-| `assets/empire/units/sie4.png` | 野砲（産業） | 防盾と大きな車輪の近代砲 | A | 未 |
-| `assets/empire/units/inf1.png` | 剣士（古代） | 青銅の胸当て、丸盾、羽根飾り | B | 未 |
-| `assets/empire/units/rng1.png` | 弓兵（古代） | 青緑の短衣、短弓 | B | 未 |
-| `assets/empire/units/inf2.png` | 重装歩兵（中世） | 鎖かたびら、青緑の盾、槍 | B | 未 |
-| `assets/empire/units/rng2.png` | 弩兵（中世） | 青緑の上着、クロスボウ | B | 未 |
-| `assets/empire/units/inf3.png` | 銃兵（火薬） | つば広帽、青緑の軍服、火縄銃 | B | 未 |
-| `assets/empire/units/rng3.png` | 散兵（火薬） | 軽装、短い銃、かがんだ姿勢 | B | 未 |
-| `assets/empire/units/sie3.png` | 大砲（火薬） | 木の砲架、青緑の帯 | B | 未 |
+| `assets/empire/units/inf0.png` | 戦士（石器） | 毛皮と青緑の腰布、石斧と木の盾 | A | 済 |
+| `assets/empire/units/rng0.png` | 投石兵（石器） | 毛皮、青緑の帯、投石ひも | A | 済 |
+| `assets/empire/units/cav1.png` | 騎兵（古代） | 茶色の馬、青緑のマント、短い槍 | A | 済 |
+| `assets/empire/units/cav2.png` | 騎士（中世） | 鎧の馬に青緑の布、長い槍 | A | 済 |
+| `assets/empire/units/cav3.png` | 竜騎兵（火薬） | 黒い馬、青緑の軍服、短銃 | A | 済 |
+| `assets/empire/units/cav4.png` | 戦車（産業） | 初期の戦車。鉄色の車体、青緑の帯と紋章 | A | 済 |
+| `assets/empire/units/sie1.png` | 破城槌（古代） | 青緑の屋根、車輪、丸太の先に金具 | A | 済 |
+| `assets/empire/units/sie2.png` | 投石機（中世） | 木製、青緑の旗 | A | 済 |
+| `assets/empire/units/inf4.png` | ライフル兵（産業） | 鉄帽、青緑の軍服、長銃 | A | 済 |
+| `assets/empire/units/rng4.png` | 機関銃兵（産業） | 三脚の機関銃と兵士1人 | A | 済 |
+| `assets/empire/units/sie4.png` | 野砲（産業） | 防盾と大きな車輪の近代砲 | A | 済 |
+| `assets/empire/units/inf1.png` | 剣士（古代） | 青銅の胸当て、丸盾、羽根飾り | B | 済 |
+| `assets/empire/units/rng1.png` | 弓兵（古代） | 青緑の短衣、短弓 | B | 済 |
+| `assets/empire/units/inf2.png` | 重装歩兵（中世） | 鎖かたびら、青緑の盾、槍 | B | 済 |
+| `assets/empire/units/rng2.png` | 弩兵（中世） | 青緑の上着、クロスボウ | B | 済 |
+| `assets/empire/units/inf3.png` | 銃兵（火薬） | つば広帽、青緑の軍服、火縄銃 | B | 済 |
+| `assets/empire/units/rng3.png` | 散兵（火薬） | 軽装、短い銃、かがんだ姿勢 | B | 済 |
+| `assets/empire/units/sie3.png` | 大砲（火薬） | 木の砲架、青緑の帯 | B | 済 |
 
 ## 都市 — 128×128 px、背景透過
 
@@ -47,20 +47,20 @@
 
 | ファイル | 名前 | 内容 | 優先 | 状態 |
 |---|---|---|---|---|
-| `assets/empire/city/era0.png` | 石器の集落 | 毛皮のテントと焚き火 | A | 未 |
-| `assets/empire/city/era1.png` | 古代の都市 | 日干しれんがの家と列柱の神殿 | A | 未 |
-| `assets/empire/city/era2.png` | 中世の城 | 石の城と青緑の屋根 | B | 未 |
-| `assets/empire/city/era3.png` | 火薬時代の宮殿 | 左右対称の宮殿と星形の塁壁 | A | 未 |
-| `assets/empire/city/era4.png` | 産業の都市 | れんがの工場、煙突、ガラス屋根の駅 | A | 未 |
+| `assets/empire/city/era0.png` | 石器の集落 | 毛皮のテントと焚き火 | A | 済 |
+| `assets/empire/city/era1.png` | 古代の都市 | 日干しれんがの家と列柱の神殿 | A | 済 |
+| `assets/empire/city/era2.png` | 中世の城 | 石の城と青緑の屋根 | B | 済 |
+| `assets/empire/city/era3.png` | 火薬時代の宮殿 | 左右対称の宮殿と星形の塁壁 | A | 済 |
+| `assets/empire/city/era4.png` | 産業の都市 | れんがの工場、煙突、ガラス屋根の駅 | A | 済 |
 
 ## 建物 — 128×128 px、背景透過
 
 | ファイル | 名前 | 内容 | 優先 | 状態 |
 |---|---|---|---|---|
-| `assets/empire/bld/farm.png` | 農場 | 麦畑と納屋 | A | 未 |
-| `assets/empire/bld/school.png` | 学び舎 | 円柱の小さな学堂、石板と巻物 | A | 未 |
-| `assets/empire/bld/market.png` | 市場 | 布屋根の露店、木箱と樽 | B | 未 |
-| `assets/empire/bld/work.png` | 採取場 | 荷車、つるはし、資材の山 | B | 未 |
+| `assets/empire/bld/farm.png` | 農場 | 麦畑と納屋 | A | 済 |
+| `assets/empire/bld/school.png` | 学び舎 | 円柱の小さな学堂、石板と巻物 | A | 済 |
+| `assets/empire/bld/market.png` | 市場 | 布屋根の露店、木箱と樽 | B | 済 |
+| `assets/empire/bld/work.png` | 採取場 | 荷車、つるはし、資材の山 | B | 済 |
 
 ## 資源アイコン — 64×64 px、背景透過
 
@@ -68,12 +68,12 @@
 
 | ファイル | 内容 | 優先 | 状態 |
 |---|---|---|---|
-| `assets/empire/goods/food.png` | 麦の束 | B | 未 |
-| `assets/empire/goods/copper.png` | 赤茶の銅の延べ棒 | B | 未 |
-| `assets/empire/goods/horse.png` | 茶色の馬の頭 | A | 未 |
-| `assets/empire/goods/iron.png` | 青灰色の鉄の延べ棒 | B | 未 |
-| `assets/empire/goods/spice.png` | 赤い粉の入った壺 | A | 未 |
-| `assets/empire/goods/coal.png` | 黒い石炭の塊 | B | 未 |
+| `assets/empire/goods/food.png` | 麦の束 | B | 済 |
+| `assets/empire/goods/copper.png` | 赤茶の銅の延べ棒 | B | 済 |
+| `assets/empire/goods/horse.png` | 茶色の馬の頭 | A | 済 |
+| `assets/empire/goods/iron.png` | 青灰色の鉄の延べ棒 | B | 済 |
+| `assets/empire/goods/spice.png` | 赤い粉の入った壺 | A | 済 |
+| `assets/empire/goods/coal.png` | 黒い石炭の塊 | B | 済 |
 
 ## そのまま使える依頼文
 
