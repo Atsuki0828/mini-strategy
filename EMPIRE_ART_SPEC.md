@@ -81,13 +81,13 @@
 
 | ファイル | 名前 | 内容 | 優先 | 状態 |
 |---|---|---|---|---|
-| `assets/empire/fac/lumber.png` | 伐採所 | 切り株と丸太の山、のこぎり小屋 | A | 未 |
-| `assets/empire/fac/quarry.png` | 採石場 | 切り出した石と木のクレーン | A | 未 |
-| `assets/empire/fac/brewery.png` | 醸造所 | 樽と大きな釜のある小屋 | A | 未 |
-| `assets/empire/fac/store.png` | 倉庫 | 大きな扉の木造倉庫、積まれた袋と木箱 | A | 未 |
-| `assets/empire/fac/camp.png` | 兵営 | 柵に囲まれた練兵場と青緑の旗 | B | 未 |
-| `assets/empire/fac/fort.png` | 砦 | 石の塔と短い城壁 | B | 未 |
-| `assets/empire/fac/spec.png` | 採掘場 | 坑道の入口とトロッコ（鉱山・農園どちらにも見える程度に） | B | 未 |
+| `assets/empire/fac/lumber.png` | 伐採所 | 切り株と丸太の山、のこぎり小屋 | A | 済 |
+| `assets/empire/fac/quarry.png` | 採石場 | 切り出した石と木のクレーン | A | 済 |
+| `assets/empire/fac/brewery.png` | 醸造所 | 樽と大きな釜のある小屋 | A | 済 |
+| `assets/empire/fac/store.png` | 倉庫 | 大きな扉の木造倉庫、積まれた袋と木箱 | A | 済 |
+| `assets/empire/fac/camp.png` | 兵営 | 柵に囲まれた練兵場と青緑の旗 | B | 済 |
+| `assets/empire/fac/fort.png` | 砦 | 石の塔と短い城壁 | B | 済 |
+| `assets/empire/fac/spec.png` | 採掘場 | 坑道の入口とトロッコ（鉱山・農園どちらにも見える程度に） | B | 済 |
 
 ## 区画のマス — 64×64 px、背景あり（新規・任意）
 
@@ -95,22 +95,22 @@
 
 | ファイル | 内容 | 優先 | 状態 |
 |---|---|---|---|
-| `assets/empire/tile/plain.png` | 草地 | B | 未 |
-| `assets/empire/tile/forest.png` | 木が2〜3本生えた森 | B | 未 |
-| `assets/empire/tile/hill.png` | なだらかな丘と岩肌 | B | 未 |
-| `assets/empire/tile/mud.png` | 水たまりと葦の湿地 | C | 未 |
-| `assets/empire/tile/sand.png` | 砂地と小石 | C | 未 |
-| `assets/empire/tile/water.png` | 浅い水辺 | C | 未 |
-| `assets/empire/tile/rock.png` | 建てられない岩山 | C | 未 |
-| `assets/empire/tile/dep.png` | 光る鉱脈・豊かな農地（特産品のマス。上に特産品のアイコンが重なる） | B | 未 |
+| `assets/empire/tile/plain.png` | 草地 | B | 済 |
+| `assets/empire/tile/forest.png` | 木が2〜3本生えた森 | B | 済 |
+| `assets/empire/tile/hill.png` | なだらかな丘と岩肌 | B | 済 |
+| `assets/empire/tile/mud.png` | 水たまりと葦の湿地 | C | 済 |
+| `assets/empire/tile/sand.png` | 砂地と小石 | C | 済 |
+| `assets/empire/tile/water.png` | 浅い水辺 | C | 済 |
+| `assets/empire/tile/rock.png` | 建てられない岩山 | C | 済 |
+| `assets/empire/tile/dep.png` | 光る鉱脈・豊かな農地（特産品のマス。上に特産品のアイコンが重なる） | B | 済 |
 
 ## 娯楽品のアイコン — 64×64 px、背景透過（新規）
 
 | ファイル | 内容 | 優先 | 状態 |
 |---|---|---|---|
-| `assets/empire/goods/ale.png` | 泡の立つ木のジョッキ | A | 未 |
-| `assets/empire/goods/sugar.png` | 白い砂糖の山と麻袋 | A | 未 |
-| `assets/empire/goods/tea.png` | 茶葉と小さな茶壺 | A | 未 |
+| `assets/empire/goods/ale.png` | 泡の立つ木のジョッキ | A | 済 |
+| `assets/empire/goods/sugar.png` | 白い砂糖の山と麻袋 | A | 済 |
+| `assets/empire/goods/tea.png` | 茶葉と小さな茶壺 | A | 済 |
 
 ## そのまま使える依頼文
 

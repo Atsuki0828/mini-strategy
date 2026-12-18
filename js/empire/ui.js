@@ -123,7 +123,9 @@
       const q = w.grid(r), cap = n.cap === r, out = w.output(r), idle = w.jobs(r) - w.busy(r), pct = v => Math.round(v * 100) + '%';
       let h = `${back(m.name + 'の区画', '閉じる')}<dl class="rstat"><dt>人口</dt><dd>${g.pop.toFixed(1)} / ${w.popCap(r).toFixed(0)}</dd><dt>働き手</dt><dd class="${idle > 0 ? 'ng' : ''}">${w.busy(r)} / ${w.jobs(r)}${w.staff(r) ? `（倉庫番${w.staff(r)}）` : ''}</dd><dt>地域の効率</dt><dd>${pct(w.eff(r))}<small>　統治${pct(g.ctl)}・首都から${w.hop(r)}地域${cap ? '' : ` ${pct(w.decay(r))}`}${w.governed(r) ? `・代官${pct(E.GOV_EFF)}` : ''}</small></dd><dt>毎刻の産出</dt><dd class="outs">${Object.keys(out).filter(k => Math.abs(out[k]) >= .01).sort((a, b) => out[b] - out[a]).map(k => `<span class="${out[k] < 0 ? 'ng' : ''}">${ico('good|' + k, 32)}${net(out[k])}</span>`).join('')}</dd></dl>`;
       h += `<div class="seg gov">${cap ? '<button class="on" disabled>首都は自分で治めます</button>' : [['me', '自分で'], ...Object.entries(E.GOV)].map(([k, t]) => `<button data-act="gov" data-k="${k}" class="${(g.gov || 'me') === k ? 'on' : ''}" aria-pressed="${(g.gov || 'me') === k}">${k === 'me' ? t : '代官・' + t}</button>`).join('')}</div>`;
-      h += `<div class="rgwrap"><canvas id="rgrid" width="${q.W * 40}" height="${q.H * 40}" style="aspect-ratio:${q.W}/${q.H}" aria-label="区画のマス目"></canvas></div><p class="rkey">${['plain', 'forest', 'hill', 'mud', 'sand', 'dep', 'water', 'rock'].map(k => `<span><i class="t-${k}"></i>${k === 'dep' ? (E.SPEC_NAME[m.good] && w.specOut(r) ? E.SPEC_NAME[m.good] : '特産') : k === 'rock' ? '岩山' : E.TILE[k]}</span>`).join('')}<span><i class="t-far"></i>町・倉庫から遠い</span></p>`;
+      h += `<div class="rgzoom" role="group" aria-label="区画の表示倍率">区画の倍率
+        ${[1,1.5,2,3].map(z => `<button data-act="gridZoom" data-k="${z}" aria-pressed="${gridZoom === z}">${z}倍</button>`).join('')}
+      </div><div class="rgwrap"><canvas id="rgrid" width="${q.W * 80}" height="${q.H * 80}" style="width:${gridZoom*100}%;aspect-ratio:${q.W}/${q.H}" aria-label="区画のマス目"></canvas></div><p class="rkey">${['plain', 'forest', 'hill', 'mud', 'sand', 'dep', 'water', 'rock'].map(k => `<span><i class="t-${k}"></i>${k === 'dep' ? (E.SPEC_NAME[m.good] && w.specOut(r) ? E.SPEC_NAME[m.good] : '特産') : k === 'rock' ? '岩山' : E.TILE[k]}</span>`).join('')}<span><i class="t-far"></i>町・倉庫から遠い</span></p>`;
       const sel = regSel;
       if (sel && sel.f !== undefined && g.f[sel.f]) {
         const f = g.f[sel.f], D = E.FAC[f.k], o = w.facOut(r, sel.f), a = w.aff(r, f.k, f.x, f.y), nr = w.near(r, f.x, f.y);
@@ -179,11 +181,21 @@
   let was = false;
   function open(k, a) { if (!modal) was = paused; modal = k; if (a !== undefined) arg = a; paused = true; draw(); }
   function shut() { if (document.body.classList.contains('start')) { modal = 'start'; return draw(); } if (modal === 'help' || (modal === 'nat1')) { modal = modal === 'help' ? 'menu' : 'dip'; return draw(); } modal = null; paused = was; draw(); prompts(); }
-  let lastM = null; function draw() { const m = $('#modal'); m.dataset.sheet = modal || ''; m.hidden = !modal; if (!modal) return; const b0 = m.querySelector('.box'), keep = lastM === modal && b0 ? b0.scrollTop : 0, od = [...m.querySelectorAll('details[open]')].map(d => d.dataset.d); m.innerHTML = `<div class="box">${SHEET[modal]()}</div>`; if (lastM === modal) od.forEach(d => { const q = m.querySelector(`details[data-d="${d}"]`); if (q) q.open = true; }); lastM = modal; if (w || modal === 'start') G.eart.all(m); m.querySelector('.box').scrollTop = keep; m.querySelectorAll('[data-fac]').forEach(c => { const q = G.eart.fac(c.dataset.fac); if (q) c.getContext('2d').drawImage(q, 0, 0, c.width, c.height); }); regDraw(); }
+  let gridZoom = 1, lastM = null;
+  function draw() {
+    const prev = document.querySelector('.rgwrap');
+    const anchor = prev && modal === 'reg' && gridZoom > 1 ?
+      [prev.scrollLeft, prev.scrollTop] : null;
+    if (modal !== 'reg') gridZoom = 1;
+    const m = $('#modal'); m.dataset.sheet = modal || ''; m.hidden = !modal; if (!modal) return; const b0 = m.querySelector('.box'), keep = lastM === modal && b0 ? b0.scrollTop : 0, od = [...m.querySelectorAll('details[open]')].map(d => d.dataset.d); m.innerHTML = `<div class="box">${SHEET[modal]()}</div>`; if (lastM === modal) od.forEach(d => { const q = m.querySelector(`details[data-d="${d}"]`); if (q) q.open = true; }); lastM = modal; if (w || modal === 'start') G.eart.all(m); m.querySelector('.box').scrollTop = keep; m.querySelectorAll('[data-fac]').forEach(c => { const q = G.eart.fac(c.dataset.fac); if (q) c.getContext('2d').drawImage(q, 0, 0, c.width, c.height); }); regDraw();
+    if (anchor) m.querySelector('.rgwrap')?.scrollTo(...anchor);
+  }
   /* 区画のマス目を描く */
   const TCOL = { plain: '#a8b36a', forest: '#5b8646', hill: '#b39868', mud: '#6c8c71', water: '#4b86a1', sand: '#dbc48d', dep: '#d6a440', rock: '#7a7269', town: '#c8b388' };
   function regDraw() {
     const cv = $('#rgrid'); if (!cv || modal !== 'reg') return; const r = arg, q = w.grid(r), g = w.s.reg[r], n = me(), C = 40, x = cv.getContext('2d'), m = w.map.regs[r], spec = w.specOut(r), rnd = G.rng(r * 31 + 7);
+    x.setTransform(2,0,0,2,0,0);
+    x.imageSmoothingQuality = 'high';
     for (let ty = 0; ty < q.H; ty++) for (let tx = 0; tx < q.W; tx++) { const k = G.TILES[q.t[ty * q.W + tx]], X = tx * C, Y = ty * C, im = G.eart.tile(k); if (im) x.drawImage(im, X, Y, C, C); else { x.fillStyle = TCOL[k]; x.fillRect(X, Y, C, C); x.fillStyle = 'rgba(0,0,0,.18)'; x.strokeStyle = 'rgba(0,0,0,.25)'; x.lineWidth = 2;
         if (k === 'forest') for (let j = 0; j < 3; j++) { x.beginPath(); x.arc(X + 8 + rnd() * 24, Y + 10 + rnd() * 22, 6 + rnd() * 3, 0, 7); x.fillStyle = j % 2 ? '#3f6c34' : '#4a7a3c'; x.fill(); }
         else if (k === 'hill') { x.beginPath(); x.arc(X + C / 2, Y + C * .8, C * .35, Math.PI, 0); x.stroke(); }
@@ -191,7 +203,8 @@
         else if (k === 'water') { x.strokeStyle = 'rgba(220,240,255,.35)'; x.beginPath(); x.moveTo(X + 6, Y + 20); x.quadraticCurveTo(X + 13, Y + 14, X + 20, Y + 20); x.quadraticCurveTo(X + 27, Y + 26, X + 34, Y + 20); x.stroke(); }
         else if (k === 'rock') { x.beginPath(); x.moveTo(X + 6, Y + 34); x.lineTo(X + 20, Y + 8); x.lineTo(X + 34, Y + 34); x.closePath(); x.fillStyle = '#5c554e'; x.fill(); }
         else if (k === 'sand') { x.fillStyle = 'rgba(150,120,60,.25)'; for (let j = 0; j < 4; j++) x.fillRect(X + rnd() * 34, Y + rnd() * 34, 3, 2); }
-        else if (k === 'dep') { const gi = spec && G.eart.good(m.good); if (gi) { x.globalAlpha = .85; x.drawImage(gi, X + 6, Y + 6, 28, 28); x.globalAlpha = 1; } } }
+      }
+      if (k === 'dep') { const gi = spec && G.eart.good(m.good); if (gi) { x.globalAlpha = .85; x.drawImage(gi, X + 6, Y + 6, 28, 28); x.globalAlpha = 1; } }
       if (k !== 'town' && k !== 'water') { const v = w.near(r, Math.min(tx, q.W - 2), Math.min(ty, q.H - 2)); if (v < 1) { x.fillStyle = `rgba(10,14,20,${(1 - v) * .55})`; x.fillRect(X, Y, C, C); } } }
     x.strokeStyle = 'rgba(20,20,10,.14)'; x.lineWidth = 1; x.beginPath(); for (let tx = 1; tx < q.W; tx++) { x.moveTo(tx * C, 0); x.lineTo(tx * C, q.H * C); } for (let ty = 1; ty < q.H; ty++) { x.moveTo(0, ty * C); x.lineTo(q.W * C, ty * C); } x.stroke();
     const city = G.eart.city(n.era, n.color); if (city) x.drawImage(city, q.cx * C - 8, q.cy * C - 14, 2 * C + 16, 2 * C + 16);
@@ -228,6 +241,15 @@
     sheet(d) { open(d.k); }, shut, nation(d) { terms = { regs: [], gold: 0, give: [] }; open('nat1', +d.k); }, pause() { paused = !paused; }, speed() { speed = { 1: 2, 2: 5, 5: 1 }[speed]; }, mode(d) { view.mode = d.k; view.paint(w); }, close() { ui.sel = -1; ui.arm = 0; },
     jump(d) { const r = +(d.r ?? d.k); if (r < 0) return; ui.sel = r; ui.arm = 0; view.look(w.map.regs[r].x, w.map.regs[r].y); }, ptab(d) { tab = d.k; }, regopen(d) { const r = +(d.r ?? d.k); ui.sel = r; regSel = null; open('reg', r); }, sabotage() { say(w.sabotage(i0(), arg), '妨害工作を行いました'); draw(); }, tvassal() { terms.vassal = !terms.vassal; draw(); }, pickarm(d) { ui.arm = +d.k; }, goarm(d) { const a = w.arm(+d.k); if (!a) return; ui.arm = a.id; modal = null; paused = was; draw(); view.look(w.map.regs[a.r].x, w.map.regs[a.r].y); },
     settle() { say(w.settle(i0(), ui.sel), '入植団が出発しました'); }, fbuild(d) { if (!regSel || regSel.f !== undefined) return; if (say(w.build(i0(), arg, d.k, regSel.x, regSel.y), `${E.FAC[d.k].name}を建て始めました`)) { G.sfx.play('build'); const j = w.s.reg[arg].f.length - 1; regSel = { f: j }; } draw(); },
+    gridZoom(d) {
+      const box = $('.rgwrap'), cv = $('#rgrid');
+      const cx = (box.scrollLeft + box.clientWidth/2) / cv.clientWidth;
+      const cy = (box.scrollTop + box.clientHeight/2) / cv.clientHeight;
+      gridZoom = +d.k;
+      cv.style.width = gridZoom*100 + '%';
+      box.scrollTo(cx*cv.clientWidth - box.clientWidth/2, cy*cv.clientHeight - box.clientHeight/2);
+      document.querySelectorAll('.rgzoom button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.k === gridZoom));
+    },
     fwork(d) { if (regSel?.f === undefined) return; say(w.work(i0(), arg, regSel.f, +d.k)); draw(); }, fdemo() { const f = w.s.reg[arg]?.f[regSel?.f]; if (!f) return; if (!sure(`demo${arg}:${f.k}:${f.x}:${f.y}`, `もう一度押すと${E.FAC[f.k].name}を取り壊します`)) return; if (say(w.demolish(i0(), arg, regSel.f), '取り壊しました')) regSel = null; draw(); },
     gov(d) { say(w.setGov(i0(), arg, d.k === 'me' ? null : d.k), d.k === 'me' ? '自分で治めます' : `代官に任せました（重点：${E.GOV[d.k]}）`); draw(); }, fauto() { say(w.assign(arg), '働き手を割り振り直しました'); draw(); }, regsel() { regSel = null; draw(); }, ffill() { const g = w.s.reg[arg]; g.fill = g.fill === false; draw(); }, recruit(d) { say(w.recruit(i0(), ui.sel, d.k)); },
     merge() { say(w.merge(arm().r, i0())); ui.arm = w.at(arm()?.r ?? ui.sel).find(a => a.own === i0())?.id || ui.arm; }, split() { say(w.split(ui.arm), '部隊を2つに分けました'); }, disband() { if (!sure('dis' + ui.arm, 'もう一度押すとこの部隊を解散します')) return; if (say(w.disband(ui.arm))) ui.arm = 0; }, halt() { const a = arm(); if (a.go) a.path = a.path.slice(0, 1); else a.path = []; toast('次の地域で止まります'); }, assault() { const a = arm(); if (say(w.assault(i0(), a.r))) drain(); }, flee() { say(w.flee(ui.arm), '退却しました'); },

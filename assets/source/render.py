@@ -500,7 +500,7 @@ export('detail/rock',80,lambda:rocks(False))
 export('detail/vein',80,lambda:rocks(True))
 
 # Map both texture axes around circles in 4D noise space for seamless repetition.
-def soil(k,colors):
+def soil(k,colors,regional=False):
     if targets and k not in targets: return
     bpy.ops.mesh.primitive_plane_add(size=2)
     plane = bpy.context.object
@@ -543,13 +543,31 @@ def soil(k,colors):
     scene.render.resolution_x = scene.render.resolution_y = 64
     scene.cycles.samples = 4
     obj = {'forest':'pine','hill':'rock','ore':'vein'}.get(k)
-    out = root/'tiles'/(k+'.png')
-    base = root/'detail'/(k+'.png') if obj else out
+    out = root/('empire/tile' if regional else 'tiles')/(k+'.png')
+    base = root/'detail'/(k+'.png') if obj and not regional else out
     scene.render.filepath = str(base)
     bpy.ops.render.render(write_still=True)
     bpy.data.meshes.remove(plane.data,do_unlink=True)
     cmd = ['magick',str(base),'-alpha','off','-fill','none']
-    if obj:
+    if regional:
+        scenes = {
+            'forest': [('pine',38,2,1), ('oak',40,24,6), ('pine',39,10,25)],
+            'hill': [('rock',30,5,11), ('rock',23,26,28)],
+            'rock': [('ridge',59,1,0), ('rock',23,36,37)],
+            'dep': [('vein',48,6,8)],
+        }
+        for name,size,x,y in scenes.get(k,[]):
+            cmd += ['(',str(root/'detail'/(name+'.png')),'-resize',str(size),')','-geometry',f'+{x}+{y}','-composite']
+        if k=='mud':
+            for x,y in [(13,24),(36,42),(54,17)]:
+                cmd += ['-fill','#416869','-draw',f'ellipse {x},{y} 10,4 0,360']
+                for dx in [-3,0,4]:
+                    cmd += ['-stroke','#b7b56b','-draw',f'line {x+dx},{y} {x+dx*2},{y-10}']
+        if k=='water':
+            cmd += ['-stroke','#95cdc7','-draw','line 14,16 29,15 line 24,19 32,19 line 45,42 56,41']
+        if k=='sand':
+            cmd += ['-fill','#917450','-draw','ellipse 24,35 3,2 0,360 ellipse 30,34 2,1 0,360']
+    elif obj:
         for s,x,y in [(31,5,3),(26,35,9),(32,19,29)]:
             cmd += ['(',str(root/'detail'/(obj+'.png')),'-resize',str(s),')','-geometry',f'+{x}+{y}','-composite']
     else:
