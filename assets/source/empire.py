@@ -329,3 +329,99 @@ for k in ('food','copper','iron','spice','horse','coal','know','army'):
     s.export('goods/'+k,64,lambda:goods(k))
 for k in ('farm','school','market','work'):
     s.export('bld/'+k,128,lambda:building(k))
+
+# Regional crafts and small landscape elements
+def cask(x,y,z,r):
+    for height,width,col in [(.95,1,wood[2]),(.32,1.04,iron),(1.55,1.04,iron)]:
+        cyl((x,y,z+r*height),r*width,r*(1.9 if col==wood[2] else .15),col,14)
+
+def facility(k):
+    if k=='fort':
+        part(s.wall,(0,0,0),.88)
+        for d in [-1,1]: s.turret(1.39*d,0,.63,2.23)
+        s.flag(-1.37,0,2.37)
+    elif k=='camp':
+        part(lambda:s.cottage('barracks'),(0,.47,0),.75)
+        for i in range(14):
+            if i in (6,7): continue
+            cyl(((i-6.5)*.26,-1.38,.36),.125,.72,wood[i%3],7)
+        s.flag(1.45,-.87,0,2.7)
+    elif k=='spec':
+        part(s.mine,(0,.3,0),.88)
+        box((.89,-1.85,.44),(1.23,.85,.54),wood[2])
+        for x in [.5,1.28]: wheel(x,-2.3,.24,.25)
+    elif k=='quarry': s.quarry()
+    else:
+        part(lambda:s.cottage('lumber' if k=='lumber' else 'house'),(-.42,.32,0),.86)
+        if k=='lumber':
+            for i in range(3):
+                cyl((1.29,-.88,.29+i*.033),.41-i*.04,.58+i*.09,wood[i])
+            cyl((1.29,-.88,.68),.31,.04,'edbe80')
+        if k=='brewery':
+            for i in range(2): cask(-1.15+i*.76,-1.08,0,.39)
+            lump((1.16,-.86,.69),(.75,.75,.72),'bf6430')
+            cyl((1.16,-.86,1.18),.59,.15,gold)
+            cyl((1.16,-.86,1.32),.55,.23,bronze,18,.18)
+            rod((1.16,-.86,1.4),(1.16,-.86,2.2),.126,bronze)
+        if k=='store':
+            for i in range(7): box((-.97+i*.187,-.57,.64),(.18,.09,1.29),wood[i%3])
+            for z in [.27,1.02]: box((-.42,-.66,z),(1.42,.1,.095),iron)
+            for x,z in [(.66,.37),(1.42,.37),(1.02,1.12)]:
+                box((x,-1,z),(.74,.74,.74),wood[2])
+                box((x,-1.39,z),(.91,.05,.085),wood[0],(0,.79,0))
+            for i in range(2): lump((-1.36+i*.5,-1.1,.31),(.29,.33,.4),'d8bd90',.13)
+
+def luxury(k):
+    if k=='ale':
+        cask(0,0,0,.83)
+        for a,b in [((.6,0,1.34),(1.42,0,1.34)),((1.42,0,1.34),(1.39,0,.33)),((1.39,0,.33),(.7,0,.33))]: rod(a,b,.115,gold)
+        for i in range(16): lump((sin(i*2)*.65,cos(i*2)*.65,1.61+s.rand(-.16,.13)),(.32,.32,.27),'ffefbd')
+        lump((0,0,1.69),(.58,.56,.42),'fff8dc')
+    if k=='sugar':
+        lump((-.25,.33,.77),(.88,.86,.96),'af814f',.12)
+        cyl((-.25,.33,1.44),.74,.46,'d7b47b',16,.62)
+        for x,y,z,r in [(-.25,.33,1.86,.68),(.59,-.69,.51,.98)]:
+            cyl((x,y,z),r,.87,'fff6ea',15,.08)
+            for i in range(27):
+                a=i*2.4
+                box((x+r*.8*cos(a),y+r*.8*sin(a),z-.28),(.21,.24,.2),'fafafa',(a,a,0))
+    if k=='tea':
+        lump((0,.24,.83),(.96,.92,.88),'2e6060')
+        for h,r,c in [(1.47,.65,gold),(1.6,.52,'164333'),(1.77,.16,gold)]: cyl((0,.24,h),r,.18,c)
+        for i in range(13):
+            a=i*.58
+            rod((-.23,-.85,.14),(-.23+1.36*cos(a),-.85+.61*sin(a),s.rand(.13,.39)),.21,s.pick(['365d26','64832d','9eb638']),.012)
+
+def oak():
+    cyl((0,0,.75),.16,1.5,wood[0],9,.09)
+    for i in range(18):
+        a=i*2.4
+        h=1.24+i*.08
+        r=1.13-i*.053
+        p=(cos(a)*r,sin(a)*r,h)
+        rod((0,0,.58),p,.085,wood[1],.04)
+        lump(p,(.63,.64,.59),s.pick(['284924','496e2f','385826','62833e','537538']),.28)
+
+def ridge():
+    for x,y,h in [(-.87,.32,2.26),(.5,.38,3.28),(1.56,0,1.94),(-.17,-.43,1.84)]:
+        for j in range(7):
+            a=j*2.4
+            v=h*(1-j*.093)
+            p=(x+.106*j*cos(a),y+.106*j*sin(a))
+            cyl((*p,v/2),.77,v,s.pick(stone),6,.06,rot=(.11*sin(a),.14*cos(a),a))
+            if v>2.03: cyl((*p,v*.893),.255,v*.255,'e3e7df',6,.035,rot=(.11*sin(a),.14*cos(a),a))
+
+(s.root/'fac').mkdir(exist_ok=True)
+for k in ('lumber','quarry','camp','fort','store','brewery','spec'):
+    s.export('fac/'+k,128,lambda:facility(k))
+for k in ('ale','sugar','tea'):
+    s.export('goods/'+k,64,lambda:luxury(k))
+s.root=s.root.parent
+s.export('detail/oak',128,oak)
+s.export('detail/ridge',160,ridge)
+
+(s.root/'empire/tile').mkdir(exist_ok=True)
+for k,colors in dict(plain=('748349','b1b96d'),forest=('304929','658a48'),hill=('86724c','dfbf85'),
+                     rock=('4f4949','998975'),mud=('4a6051','8c9559'),water=('146377','58a6a6'),
+                     sand=('b28c55','f9d593'),dep=('a86b20','ffd25e')).items():
+    s.soil(k,colors,regional=True)

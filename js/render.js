@@ -2,10 +2,10 @@
 (function (G) {
   const D = G.D, T = D.TILE, W = D.W, H = D.H, TAU = Math.PI * 2;
   class View {
-    constructor(cv, mini) { this.cv = cv; this.c = cv.getContext('2d'); this.mini = mini; this.cam = { x: 0, y: 0, z: 1 }; this.fx = []; this.ground = document.createElement('canvas'); this.ground.width = W * T; this.ground.height = H * T; this.miniG = document.createElement('canvas'); this.miniG.width = W; this.miniG.height = H; this.shake = 0; this.pad = { top: 0, bottom: 0 }; }
+    constructor(cv, mini) { this.cv = cv; this.c = cv.getContext('2d'); this.mini = mini; this.cam = { x: 0, y: 0, z: 1 }; this.fx = []; this.ground = document.createElement('canvas'); this.ground.width = W * T * 2; this.ground.height = H * T * 2; this.miniG = document.createElement('canvas'); this.miniG.width = W; this.miniG.height = H; this.shake = 0; this.pad = { top: 0, bottom: 0 }; }
     resize() { const r = Math.min(2, devicePixelRatio || 1), w = this.cv.clientWidth, h = this.cv.clientHeight; this.r = r; this.w = w; this.h = h; this.cv.width = w * r; this.cv.height = h * r; this.clampCam(); }
     minZ() { return Math.max(this.w / (W * T), this.h / (H * T), .38); }
-    clampCam() { const c = this.cam; c.z = Math.min(2.2, Math.max(this.minZ(), c.z)); const hw = this.w / 2 / c.z, hh = this.h / 2 / c.z, pt = this.pad.top / c.z, pb = this.pad.bottom / c.z; c.x = Math.min(W * T - hw, Math.max(hw, c.x)); c.y = Math.min(H * T - hh + pb, Math.max(hh - pt, c.y)); }
+    clampCam() { const c = this.cam; c.z = Math.min(5, Math.max(this.minZ(), c.z)); const hw = this.w / 2 / c.z, hh = this.h / 2 / c.z, pt = this.pad.top / c.z, pb = this.pad.bottom / c.z; c.x = Math.min(W * T - hw, Math.max(hw, c.x)); c.y = Math.min(H * T - hh + pb, Math.max(hh - pt, c.y)); }
     toWorld(x, y) { return { x: (x - this.w / 2) / this.cam.z + this.cam.x, y: (y - this.h / 2) / this.cam.z + this.cam.y }; }
     /* HUDに隠れていない範囲の中央へ寄せる */
     look(x, y) { this.cam.x = x; this.cam.y = y + (this.pad.bottom - this.pad.top) / 2 / this.cam.z; this.clampCam(); }
@@ -13,6 +13,8 @@
 
     drawGround(sim) {
       const g = this.ground.getContext('2d'), m = this.miniG.getContext('2d');
+      g.setTransform(2,0,0,2,0,0);
+      g.imageSmoothingQuality = 'high';
       const r = G.rng(sim.s.seed), props = [], details = { forest: 'pine', hill: 'rock', ore: 'vein' };
       const at = (x, y) => x < 0 || y < 0 || x >= W || y >= H ? null : sim.map[y * W + x];
       // Blend textures only at the edge. Resource coverage still uses the exact grid.
@@ -101,7 +103,8 @@
         g.scale(r()<.5 ? -1 : 1,1);
         g.globalAlpha = .8 + .2*r();
         const width = size * (.8 + .35*r());
-        g.drawImage(G.art.get('detail/' + details[t]),-width/2,-size*.84,width,size);
+        const oak = t === 'forest' && Math.sin(px*53+py*77) > .34 && G.art.get('detail/oak');
+        g.drawImage(oak || G.art.get('detail/' + details[t]),-width/2,-size*.84,width,size);
         g.restore();
       }
       // The stone apron is scenery. The keep still occupies its original four cells.
@@ -134,7 +137,7 @@
       const c = this.c, cam = this.cam, s = sim.s, z = cam.z; this.shake = Math.max(0, this.shake - dt); const sh = this.shake * 12, r = this.r;
       c.setTransform(r, 0, 0, r, 0, 0); c.fillStyle = '#141a17'; c.fillRect(0, 0, this.w, this.h);
       c.setTransform(r * z, 0, 0, r * z, r * (this.w / 2 - cam.x * z + (Math.random() - .5) * sh), r * (this.h / 2 - cam.y * z + (Math.random() - .5) * sh));
-      c.drawImage(this.ground, 0, 0);
+      c.drawImage(this.ground, 0, 0, W*T, H*T);
       const x0 = cam.x - this.w / 2 / z - 50, x1 = cam.x + this.w / 2 / z + 50, y0 = cam.y - this.h / 2 / z - 50, y1 = cam.y + this.h / 2 / z + 50, vis = e => e.x > x0 && e.x < x1 && e.y > y0 && e.y < y1;
       const lx = e => e.px + (e.x - e.px) * a, ly = e => e.py + (e.y - e.py) * a;
       // 次の敵の進路
