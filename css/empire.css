@@ -241,3 +241,23 @@ details{border:1px solid #33414a;border-radius:3px;background:#13202a}summary{di
 @media(max-width:410px){
   #bfoot .g:last-child button{min-width:0;padding-inline:1px;font-size:12px}
 }
+
+/* 地域の区画 */
+.fsum{margin:4px 0 0;font-size:12.5px;color:var(--dim)}.fsum b{color:var(--paper)}
+.rstat{grid-template-columns:auto 1fr}.rstat small{color:var(--dim);font-size:11.5px}
+.outs{display:flex;flex-wrap:wrap;gap:4px 10px}.outs span{display:inline-flex;align-items:center;gap:2px;font-size:13px}.outs canvas{width:20px;height:20px}
+.seg.gov{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 8px}.seg.gov button{flex:1 0 auto;min-height:36px;padding:4px 8px;font-size:12.5px}
+.rgwrap{overflow:auto;max-height:min(58vh,560px);border:2px solid var(--ink);outline:1px solid var(--brass);background:#16303f;touch-action:pan-x pan-y}
+#rgrid{display:block;width:100%;min-width:min(100%,520px);height:auto;cursor:pointer;image-rendering:auto}
+.rkey{display:flex;flex-wrap:wrap;gap:3px 10px;margin:6px 0;font-size:11.5px;color:var(--dim)}.rkey i{display:inline-block;width:11px;height:11px;margin-right:3px;vertical-align:-1px;border:1px solid #0006}
+.t-plain{background:#a8b36a}.t-forest{background:#5b8646}.t-hill{background:#b39868}.t-mud{background:#6c8c71}.t-sand{background:#dbc48d}.t-dep{background:#d6a440}.t-water{background:#4b86a1}.t-rock{background:#7a7269}.t-far{background:#2b3440}
+.hint{font-size:12.5px;color:var(--dim);margin:6px 0}
+.fsel{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;margin:8px 0;padding:8px;background:#13202a;border:1px solid #33414a;border-radius:3px}.fsel canvas{width:52px;height:52px}.fsel small{display:block;color:var(--dim);font-size:12px;margin-top:2px}
+.wk{display:grid;grid-template-columns:40px auto 40px;gap:6px;align-items:center;text-align:center}.wk button{min-height:40px;font-size:20px;padding:0}.wk b{min-width:36px;font-size:16px}
+.row.facs{padding-bottom:4px}.row.facs .card{flex:0 0 104px;height:118px}.row.facs .card canvas.p{width:44px;height:44px}.card small.ok{color:#9fd07a}.card small.ng{color:#ee804f}
+/* 開始画面：保存枠と文明 */
+[data-sheet=start] h3{font:600 14px var(--serif);letter-spacing:.15em;margin:16px auto 6px;width:90%;text-align:left;color:#ecd7b6}
+[data-sheet=start] .list{width:90%;margin-inline:auto}.slots .li,.civs .li{background:#0e1b25e6;border:1px solid #ac906260}.slots .li.cur,.civs .li.cur{border-color:var(--gold);background:#2c2a22}
+.civs{max-height:38vh;overflow:auto}.civs small{font-size:11.5px}.stars{font-style:normal;color:var(--gold);margin-left:8px;font-size:12px;letter-spacing:.05em}
+[data-sheet=start] .seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}[data-sheet=start] .seg button{flex:1 0 auto}[data-sheet=start] .seg small{display:block;font-size:10.5px;color:var(--dim)}
+#emini{height:auto}

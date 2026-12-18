@@ -20,6 +20,9 @@
     food: x => { for (const [a, r] of [[14, -.25], [24, 0], [34, .25]]) { x.save(); x.translate(24, 44); x.rotate(r); L(x, [[0, 0], [0, -24]], ink, 4.5); L(x, [[0, 0], [0, -24]], '#c99332', 2.5); for (let i = 0; i < 4; i++) { O(x, -3.6, -20 - i * 5, 3.4, 4, '#ecc04e', 1.3); O(x, 3.6, -20 - i * 5, 3.4, 4, '#f5d778', 1.3); } O(x, 0, -40, 3, 4.4, '#f5d778', 1.3); x.restore(); } P(x, [[17, 35], [31, 35], [32, 40], [16, 40]], '#b8452f', 1.4); },
     horse: x => { P(x, [[12, 44], [14, 26], [20, 12], [22, 5], [27, 11], [37, 18], [42, 28], [37, 33], [30, 28], [29, 36], [33, 44]], '#a4683c'); P(x, [[12, 44], [14, 26], [20, 12], [16, 14], [8, 28], [7, 42]], '#4a2d1c', 1.4); O(x, 28, 18, 1.6, 1.6, ink, 0); },
     spice: x => { P(x, [[10, 40], [8, 24], [15, 17], [33, 17], [40, 24], [38, 40], [32, 44], [16, 44]], '#b86b3c'); O(x, 24, 18, 11, 5, '#d9432f'); P(x, [[15, 17], [24, 6], [33, 17], [24, 21]], '#e8573a', 1.4); P(x, [[12, 28], [36, 28], [36, 33], [12, 33]], '#ecaa38', 1.2); },
+    ale: x => { P(x, [[11, 14], [31, 14], [31, 42], [11, 42]], '#b9793a'); P(x, [[11, 14], [31, 14], [31, 19], [11, 19]], '#f4ead2', 1.4); for (const y of [24, 33]) L(x, [[11, y], [31, y]], '#6b4422', 2); x.beginPath(); x.arc(35, 28, 7, -1.4, 1.4); x.strokeStyle = ink; x.lineWidth = 5; x.stroke(); x.strokeStyle = '#b9793a'; x.lineWidth = 2.6; x.stroke(); O(x, 14, 11, 5, 4, '#fff8e6', 1.2); O(x, 22, 10, 6, 5, '#fff8e6', 1.2); O(x, 29, 12, 4, 3.5, '#fff8e6', 1.2); },
+    sugar: x => { P(x, [[8, 22], [22, 15], [36, 22], [22, 29]], '#ffffff'); P(x, [[8, 22], [22, 29], [22, 43], [8, 36]], '#e6ddd0'); P(x, [[36, 22], [22, 29], [22, 43], [36, 36]], '#d0c5b4'); P(x, [[26, 9], [34, 5], [42, 9], [34, 13]], '#fffdf6', 1.2); },
+    tea: x => { P(x, [[24, 44], [10, 30], [12, 14], [24, 5], [36, 14], [38, 30]], '#5f9a3e'); L(x, [[24, 44], [24, 9]], '#2f5a24', 2.4); for (const y of [17, 25, 33]) { L(x, [[24, y + 4], [15, y]], '#2f5a24', 1.6); L(x, [[24, y + 4], [33, y]], '#2f5a24', 1.6); } },
     know: x => { P(x, [[6, 12], [23, 15], [23, 40], [6, 36]], '#f3e6c6'); P(x, [[42, 12], [25, 15], [25, 40], [42, 36]], '#fff3d9'); L(x, [[24, 15], [24, 41]], '#8a5f34', 3); for (const y of [20, 25, 30]) { L(x, [[10, y - 1], [19, y + 1]], '#a08a66', 1.6); L(x, [[38, y - 1], [29, y + 1]], '#a08a66', 1.6); } },
     army: x => { L(x, [[10, 40], [38, 9]], ink, 6.5); L(x, [[10, 40], [38, 9]], '#d7e0e4', 3.6); L(x, [[38, 40], [10, 9]], ink, 6.5); L(x, [[38, 40], [10, 9]], '#d7e0e4', 3.6); L(x, [[8, 31], [18, 41]], '#ecaa38', 4.4); L(x, [[40, 31], [30, 41]], '#ecaa38', 4.4); },
   };
@@ -34,7 +37,10 @@
     unit(role, era, color) { const k = role + era; return memo('u' + k + color, () => tint(real['units/' + k] || cv(96, 48, UNIT[k] || UNIT.inf0), color || '#777777')); },
     good(g) { return memo('g' + g, () => real['goods/' + g] || (g === 'copper' ? metal(im('../assets/ui/gold'), 20, .62, .88) : g === 'iron' ? metal(im('../assets/ui/gold'), 212, .16, .95) : g === 'coal' ? metal(im('../assets/ui/stone'), 225, .12, .38) : cv(96, 48, GOODS[g]))); },
     city(era, color) { return memo('c' + era + color, () => tint(real['city/era' + era] || cv(128, 64, x => S(x, 'buildings/' + ['house', 'barracks', 'hq', 'hq', 'hq'][era], 0, 0, 64)), color)); },
-    bld(k) { return real['bld/' + k] || im('buildings/' + E.BLD[k].icon); },
+    /* 地域の施設。fac/ の絵がなければ、近い既存の絵を使う */
+    fac(k) { return real['fac/' + k] || real[{ farm: 'bld/farm', spec: 'bld/work', market: 'bld/market', school: 'bld/school' }[k]] || im('buildings/' + (E.FAC[k]?.icon || 'house')); },
+    bld(k) { return X.fac(k); },
+    tile(k) { return real['tile/' + k] || null; },
     crest(color) { return memo('s' + color, () => cv(96, 48, x => { P(x, [[8, 6], [40, 6], [40, 26], [24, 44], [8, 26]], color, 2.4); P(x, [[24, 6], [40, 6], [40, 26], [24, 44]], 'rgba(255,255,255,.16)', 0); L(x, [[8, 6], [40, 6], [40, 26], [24, 44], [8, 26], [8, 6]], '#eac37d', 2); P(x, [[24, 13], [28, 22], [24, 31], [20, 22]], '#fff3d9', 1.2); })); },
     paint(el) { const [t, a, b, c] = el.dataset.art.split('|'), i = X[t](a, t === 'unit' ? +b : b, c), x = el.getContext('2d'); x.clearRect(0, 0, el.width, el.height); x.imageSmoothingQuality = 'high'; if (i) x.drawImage(i, 0, 0, el.width, el.height); },
     all(root) { root.querySelectorAll('[data-art]').forEach(X.paint); },
