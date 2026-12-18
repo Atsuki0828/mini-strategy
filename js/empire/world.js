@@ -6,9 +6,9 @@
 
   class World {
     constructor(o = {}) {
-      const v = o.save; this.seed = v ? v.state.seed : o.seed ?? (Math.random() * 1e9 | 0); const mk = v ? v.state.mapk : o.map || 'rand', size = v ? v.state.size : o.size || 'm'; this.map = mk === 'earth' ? G.makeEarth() : G.makeWorld(this.seed, size); this.P = this.map.pace; this.KP = this.map.know || this.P; this.ev = [];
+      const v = o.save; this.seed = v ? v.state.seed : o.seed ?? (Math.random() * 1e9 | 0); const mk = v ? v.state.mapk : o.map || 'rand', size = v ? v.state.size : o.size || 'm', wrap = v ? !!v.state.wrap : !!o.wrap; this.map = mk === 'earth' ? G.makeEarth() : G.makeWorld(this.seed, size, wrap); this.P = this.map.pace; this.KP = this.map.know || this.P; this.ev = [];
       if (v) { this.s = JSON.parse(JSON.stringify(v.state)); } else {
-        const r = G.rng(this.seed ^ 77), N = this.map.nations, s = this.s = { v: E.VERSION, seed: this.seed, mapk: mk, size, rs: this.seed ^ 0x9e37, diff: o.diff || 'normal', me: o.spectate ? -1 : o.civ || 0, t: 0, over: null, id: 1, nat: [], reg: [], arm: [], war: [], bat: [], offer: [], price: {}, log: [], event: null, nextEvent: 260, stat: { battles: 0, taken: 0 }, autoBattle: false };
+        const r = G.rng(this.seed ^ 77), N = this.map.nations, s = this.s = { v: E.VERSION, seed: this.seed, mapk: mk, size, wrap: mk === 'earth' || wrap, rs: this.seed ^ 0x9e37, diff: o.diff || 'normal', me: o.spectate ? -1 : o.civ || 0, t: 0, over: null, id: 1, nat: [], reg: [], arm: [], war: [], bat: [], offer: [], price: {}, log: [], event: null, nextEvent: 260, stat: { battles: 0, taken: 0 }, autoBattle: false };
         for (const g of E.GOODS) s.price[g] = E.GOOD[g].price;
         this.map.regs.forEach(g => s.reg.push({ own: -1, occ: -1, pop: 1.5 + r() * 1.5, ctl: 0, f: [], gov: null, rq: [], rp: 0, set: null, wild: g.newWorld ? G.EARTH.wildNew[0] + r() * (G.EARTH.wildNew[1] - G.EARTH.wildNew[0]) | 0 : r() < .45 ? 2 + r() * 4 | 0 : 0, siege: null, un: 0, ut: 0, reb: 0 }));
         N.forEach((d, i) => { const cap = this.map.caps[i], n = { type: o.types ? o.types[i] : d.type, ww: 0, gifts: {}, since: {}, expo: { stage: 0, left: 0, on: 0 }, vote: 0, vf: 0, hege: 0, sab: 0, name: d.name, color: d.color, cap, era: 0, adv: 0, know: 0, stock: Object.fromEntries(E.GOODS.map(k => [k, { gold: 60, food: 120, wood: 110, stone: 60, ale: 20 }[k] || 0])), lux: 1, tech: {}, cult: [], rel: N.map((_, j) => i === j ? 100 : Math.round(r() * 20 - 8)), trust: 70, truce: {}, nap: {}, trade: {}, ally: {}, lord: -1, threat: 0, keep: {}, dead: false, net: {}, hungry: 0 }; s.nat.push(n);
@@ -27,6 +27,8 @@
     get END() { return Math.round(E.END * this.P); }
     cross(i, a) { const e = this.s.nat[i].era; return (!a.sea || e >= 1) && (!a.ocean || e >= 3); }
     save() { return { v: E.VERSION, state: JSON.parse(JSON.stringify(this.s)) }; }
+    /* 2地域の距離。東西がつながる地図では短い方を測る */
+    rdist(a, b) { return this.map.dist(this.map.regs[a], this.map.regs[b]); }
     rnd() { this.s.rs = this.s.rs + 0x6D2B79F5 | 0; let a = this.s.rs, t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
     note(text, o = {}) { const m = { t: this.s.t, text, ...o }; this.s.log.push(m); if (this.s.log.length > 120) this.s.log.shift(); this.ev.push({ type: 'note', ...m }); }
     year(t = this.s.t) { t /= this.P; const Y = E.YEARS; for (let i = 1; i < Y.length; i++) if (t <= Y[i][0]) { const a = Y[i - 1], b = Y[i]; return Math.round(a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0])); } return Y.at(-1)[1]; }
@@ -259,7 +261,7 @@
     /* 講和や参戦のあと、居場所のなくなった部隊と戦闘を整理する */
     tidy() {
       const s = this.s; for (const b of [...s.bat]) { const [A, D] = this.sides(b); if (A.length && D.length && (A[0].own < 0 || D[0].own < 0 || this.hos[A[0].own][D[0].own])) continue; for (const x of [...A, ...D]) { x.bat = 0; for (const k of E.ROLES) x.u[k] = Math.round(x.u[k]); } s.bat.splice(s.bat.indexOf(b), 1); } s.arm = s.arm.filter(a => sum(a.u) > 0);
-      for (const a of s.arm) if (a.own >= 0 && !this.canEnter(a.own, a.r)) { a.path = []; a.go = 0; const l = this.regsOf[a.own].filter(r => s.reg[r].occ < 0).sort((x, y) => Math.hypot(this.map.regs[x].x - this.map.regs[a.r].x, this.map.regs[x].y - this.map.regs[a.r].y) - Math.hypot(this.map.regs[y].x - this.map.regs[a.r].x, this.map.regs[y].y - this.map.regs[a.r].y)); if (l.length) a.r = l[0]; else a.r = s.nat[a.own].cap; }
+      for (const a of s.arm) if (a.own >= 0 && !this.canEnter(a.own, a.r)) { a.path = []; a.go = 0; const l = this.regsOf[a.own].filter(r => s.reg[r].occ < 0).sort((x, y) => this.rdist(x, a.r) - this.rdist(y, a.r)); if (l.length) a.r = l[0]; else a.r = s.nat[a.own].cap; }
       for (const g of s.reg) if (g.siege && !this.hos[g.siege.by]?.[g.occ >= 0 ? g.occ : g.own]) g.siege = null;
     }
     checkDead() {

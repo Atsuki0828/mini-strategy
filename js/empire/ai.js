@@ -47,7 +47,7 @@
       const wr = room > reach && a.mor > .85 ? wilds.filter(r => !s.reg[r].set && w.strength(a) > s.reg[r].wild * 1.45 * .8 * E.LAND[w.map.regs[r].land].def * (kind === 'war' ? 1.2 : 1.6)).sort((x, y) => s.reg[x].wild - s.reg[y].wild || dist(w, x, a.r) - dist(w, y, a.r))[0] : undefined; if (wr !== undefined && net.food > -.6) { w.march(a.id, wr); continue; }
       const hot = R.filter(r => s.reg[r].un > 46 && r !== n.cap && !w.at(r).some(q => q.own === i)).sort((x, y) => s.reg[y].un - s.reg[x].un)[0]; if (hot !== undefined && s.reg[a.r].un < 30) { w.march(a.id, hot); continue; } if (sum(a.u) < 4 && a.r !== n.cap) { w.march(a.id, n.cap); continue; } if (s.t % 60 === 0) { const b = R.filter(r => adj(r).some(x => { const o = s.reg[x.id].own; return o >= 0 && !w.friendly(i, o); })); if (b.length) w.march(a.id, b[w.rnd() * b.length | 0]); } }
   };
-  const dist = (w, a, b) => Math.hypot(w.map.regs[a].x - w.map.regs[b].x, w.map.regs[a].y - w.map.regs[b].y);
+  const dist = (w, a, b) => w.rdist(a, b);
 
   function diplomacy(w, i, dw) {
     const s = w.s, n = s.nat[i], P = w.type(i), kind = n.type, L = s.nat.map((m, j) => j).filter(j => j !== i && !s.nat[j].dead && w.known(i, j)), ask = (j, t, o) => { if (j !== s.me) return w.judge(i, j, t, o).v >= 0 && !w.propose(i, j, t, o); if (n.cool?.[j + t] > s.t) return false; return !w.propose(i, j, t, o); };
