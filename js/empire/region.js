@@ -136,6 +136,12 @@
       // 1人ずつ、いま一番値打ちのある所へ。同じ品物ばかりにならないよう、人が増えるほど値打ちを下げる
       for (let left = this.jobs(r); left > 0; left--) { let b = null, bv = 0; for (const c of l) { if (g.f[c.j].w >= E.FAC[g.f[c.j].k].slots) continue; const v = c.v / (1 + .12 * (cnt[c.o] || 0)); if (v > bv) { bv = v; b = c; } } if (!b) break; g.f[b.j].w++; cnt[b.o] = (cnt[b.o] || 0) + 1; } return null;
     },
+    /* 自分で治める地域：増えた住民を、今の割り振りは変えずに空いている枠へ入れる */
+    fill(r) {
+      const g = this.s.reg[r]; let left = this.jobs(r) - this.busy(r); if (left <= 0) return; const V = this.want(g.own, 'bal'), F = this.fm(r);
+      const l = g.f.map((f, j) => [f, j]).filter(([f]) => !f.b && E.FAC[f.k].out && f.w < E.FAC[f.k].slots).map(([f, j]) => [this.jobValue(r, f.k, F[j], V), f]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]);
+      for (const [, f] of l) { const t = Math.min(left, E.FAC[f.k].slots - f.w); f.w += t; left -= t; if (!left) break; }
+    },
     /* 新しく手に入れた地域に最初の畑を置く */
     seedFarm(r) { const g = this.s.reg[r]; if (g.f.some(f => f.k === 'farm')) return; const p = this.bestSpot(r, 'farm'); if (p) { g.f.push({ k: 'farm', x: p.x, y: p.y, w: 0, b: 0 }); this.refit(r); } },
   });

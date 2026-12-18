@@ -86,7 +86,7 @@
       atlas(g,hs,id,m,w.seed);
       const pr = []; for (let k = 0; k < 5200 * MW * MH / 2457600; k++) { const X = r() * MW, Y = r() * MH, i = pix(X, Y); if (hs[i] < .05 || id[i] === 255) continue; const L = m.regs[id[i]].land, R = m.regs[id[i]]; if (Math.hypot(R.x - X, R.y - Y - 4) < 30) continue; const q = r(), tree = L === 'forest' ? .95 : L === 'marsh' ? .3 : L === 'plain' ? .13 : L === 'hill' ? .16 : .04, rock = L === 'mountain' ? .7 : L === 'hill' ? .3 : L === 'desert' ? .12 : .02; if (q < tree) pr.push([X, Y, 'pine', 15 + r() * 13]); else if (q < tree + rock) pr.push([X, Y, 'rock', (L === 'mountain' ? 20 : 12) + r() * 14]); }
       pr.sort((a, b) => a[1] - b[1]); for (const [X, Y, k, s] of pr) { const i = G.art.get('detail/' + k); if (i) { g.globalAlpha = .92; g.drawImage(i, X - s / 2, Y - s * .85, s, s); } } g.globalAlpha = 1;
-      this.mini.width = 192; this.mini.height = Math.round(192 * MH / MW); const q = this.mini.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(this.ground, 0, 0, 192, 128); this.paint(w);
+      this.mini.width = 192; this.mini.height = Math.round(192 * MH / MW); const q = this.mini.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(this.ground, 0, 0, this.mini.width, this.mini.height); this.paint(w);
     }
     key(w, r) { // 塗り分けの区分。同じ値どうしの間には国境を引かない
       const g = w.s.reg[r]; if (this.mode === 'good') return 0; return g.own < 0 ? -1 : g.own;

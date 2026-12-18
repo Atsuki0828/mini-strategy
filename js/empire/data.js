@@ -129,7 +129,7 @@
     /* 国の気質。war: 好戦性 gold: 商売 know: 学問 grow: 内政。cult: 好む文化 */
     TYPE: {
       settle: { name: '開拓の国', trait: '人口上限 +6%', eff: [['cap', 1.06]], war: .8, gold: 1, know: 1, grow: 1.4, cult: [['river'], ['craft', 'crown']] },
-      war:    { name: '征服の国', trait: '兵の強さ +25%・維持費 -20%', eff: [['inf', 1.25], ['rng', 1.25], ['cav', 1.25], ['sie', 1.25], ['upkeep', .8]], war: 1.8, gold: 1.1, know: 1.15, grow: 1.1, cult: [['steppe', 'legion'], ['crown', 'levee']] },
+      war:    { name: '征服の国', trait: '兵の強さ +35%・維持費 -20%', eff: [['inf', 1.35], ['rng', 1.35], ['cav', 1.35], ['sie', 1.35], ['upkeep', .8]], war: 1.8, gold: 1.1, know: 1.15, grow: 1.1, cult: [['steppe', 'legion'], ['crown', 'levee']] },
       trade:  { name: '交易の国', trait: '交易 +25%', eff: [['trade', 1.25]], war: .7, gold: 1.5, know: 1, grow: 1, cult: [['sea'], ['parl', 'craft']] },
       sage:   { name: '学問の国', trait: '不満 -10%', eff: [['calm', .9]], war: .65, gold: 1, know: 1.4, grow: 1.05, cult: [['river', 'sea'], ['parl']] },
     },

@@ -18,8 +18,8 @@
       }
       this.recalc();
     }
-    /* 首都の最初の施設：畑2・伐採所・採石場・兵営 */
-    starter(r, i) { const g = this.s.reg[r]; for (const k of ['farm', 'farm', 'lumber', 'quarry', 'camp']) { const p = this.bestSpot(r, k); if (p) { g.f.push({ k, x: p.x, y: p.y, w: 0, b: 0 }); this.refit(r); } } if (i !== this.s.me) g.gov = this.focus(i); this.govern(r); }
+    /* 首都の最初の施設：畑2・伐採所・採石場・醸造所・兵営 */
+    starter(r, i) { const g = this.s.reg[r]; for (const k of ['farm', 'farm', 'lumber', 'quarry', 'brewery', 'camp']) { const p = this.bestSpot(r, k); if (p) { g.f.push({ k, x: p.x, y: p.y, w: 0, b: 0 }); this.refit(r); } } if (i !== this.s.me) g.gov = this.focus(i); this.govern(r); }
     focus(i) { return { settle: 'food', war: 'bal', trade: 'gold', sage: 'bal' }[this.s.nat[i].type] || 'bal'; }
     /* 時代と技術の重さ。大きな地図ほど長く遊ぶので、必要な知識と期限が伸びる */
     eraCost(e) { const x = E.ERA[e], o = { know: Math.round(x.know * this.KP) }, q = Math.sqrt(this.P); for (const k in x.cost) o[k] = Math.round(x.cost[k] * q); return o; }
@@ -81,7 +81,7 @@
     unitCost(i, role) { const c = E.ROLE[role].cost[this.s.nat[i].era], o = {}; for (const k in c) o[k] = Math.round(c[k] * this.m(i, 'recruit')); return o; }
     recruit(i, r, role) {
       const g = this.s.reg[r], n = this.s.nat[i]; if (g.own !== i || g.occ >= 0) return 'ここでは徴兵できません'; if (!this.count(r, 'camp')) return '兵営が必要です'; if ((E.ROLE[role].era || 0) > n.era) return '古代になると訓練できます'; if (g.rq.length >= 6) return '訓練待ちがいっぱいです'; if (this.army(i) >= this.cap(i)) return `兵力上限です（${this.cap(i)}）。兵営か領土を増やしましょう`; if (g.pop < 2) return '人口が足りません';
-      const c = this.unitCost(i, role); if (!this.pay(i, c)) return this.lack(i, c); g.pop -= .25; g.rq.push(role); return null;
+      const c = this.unitCost(i, role); if (!this.pay(i, c)) return this.lack(i, c); g.pop -= .25; this.fitPop(r); g.rq.push(role); return null;
     }
     settleCost(i, r) { const k = this.regsOf[i].length - 1 + this.s.reg.filter(g => g.set && g.set.by === i).length, f = (1 + .3 * k) * (1 + .12 * this.s.reg[r].wild); return { food: Math.round(42 * f), wood: Math.round(32 * f), gold: Math.round(11 * f) }; }
     settle(i, r) {
@@ -191,7 +191,7 @@
     }
     /* 占領したときに持ち去れる物資 */
     loot(r) { const g = this.s.reg[r], q = 1 + this.s.nat[g.own].era * .6; return { gold: Math.round(g.pop * 3.2 * q), food: Math.round(g.pop * 4 * q) }; }
-    capture(r, by) { const g = this.s.reg[r]; g.siege = null; g.f = g.f.filter(f => !f.b); this.refit(r); g.rq = []; const was = this.ctrl(r); if (this.friendly(g.own, by)) { g.occ = -1; if (g.own === this.s.me || by === this.s.me) this.note(`${this.rname(r)}を奪い返しました`, { good: 1, r }); } else { g.occ = by; g.ctl *= .5; const lt = this.loot(r); this.give(by, lt); g.pop *= .94; this.s.stat.taken++; this.supply(); if (by === this.s.me) this.note(`${this.rname(r)}を占領しました（戦利品 金${lt.gold}・食料${lt.food}）`, { good: 1, r }); if (was === this.s.me || g.own === this.s.me) this.note(`${this.rname(r)}が${this.s.nat[by].name}に占領されました`, { bad: 1, r }); } this.ev.push({ type: 'land', r }); }
+    capture(r, by) { const g = this.s.reg[r]; g.siege = null; g.f = g.f.filter(f => !f.b); this.refit(r); g.rq = []; const was = this.ctrl(r); if (this.friendly(g.own, by)) { g.occ = -1; if (g.own === this.s.me || by === this.s.me) this.note(`${this.rname(r)}を奪い返しました`, { good: 1, r }); } else { g.occ = by; g.ctl *= .5; const lt = this.loot(r); this.give(by, lt); g.pop *= .94; this.fitPop(r); this.s.stat.taken++; this.supply(); if (by === this.s.me) this.note(`${this.rname(r)}を占領しました（戦利品 金${lt.gold}・食料${lt.food}）`, { good: 1, r }); if (was === this.s.me || g.own === this.s.me) this.note(`${this.rname(r)}が${this.s.nat[by].name}に占領されました`, { bad: 1, r }); } this.ev.push({ type: 'land', r }); }
 
     // ---- 外交 ---------------------------------------------------------
     rel(i, j, d) { if (i === j) return; const a = this.s.nat[i], b = this.s.nat[j]; a.rel[j] = b.rel[i] = clamp(a.rel[j] + d, -100, 100); }
@@ -289,11 +289,12 @@
       if (this.s.t % 25 === 0) n.rel.forEach((v, j) => { if (j > i && !this.s.nat[j].dead) { let t = 0; const b = this.s.nat[j]; if (n.trade[j]) t += 18; if (this.border(i, j)) t -= 16; t -= (this.type(i).war + this.type(j).war - 1.9) * 7; if (n.since[j] !== undefined) t += Math.min(12, this.bond(i, j) / 70); t += (this.m(i, 'dip') + this.m(j, 'dip') - 2) * 9; if (n.nap[j] > this.s.t) t += 8; if (n.ally[j]) t += 45; if (n.lord === j || b.lord === i) t += 25; t -= Math.min(45, n.threat * .6 + b.threat * .6); if (this.hos[i][j]) t = -90; const mn = Math.max(this.menace(i), this.menace(j)); if (mn > .7 && !this.friendly(i, j)) t -= Math.min(36, (mn - .6) * 60); this.rel(i, j, Math.sign(t - v) * Math.min(1.5, Math.abs(t - v))); } });
     }
     tickRegion(r) {
-      const g = this.s.reg[r]; if (g.set) { const i = g.set.by; if (this.s.nat[i].dead || g.own >= 0) g.set = null; else if (--g.set.left <= 0) { g.pop = Math.max(g.pop, 2.5); this.take(r, i, .6, 5); if (i === this.s.me) this.note(`${this.rname(r)}への入植が完了しました`, { good: 1, r }); } } if (g.own < 0) return; const i = g.own, n = this.s.nat[i]; if (g.occ >= 0) return;
-      const c = this.popCap(r), lx = n.lux ?? 1, p0 = Math.floor(g.pop); g.pop += n.hungry ? -g.pop * .004 : g.pop * .0042 * (1 - g.pop / c) * (g.pop < c ? clamp((lx - .35) / .65, 0, 1) : 1); g.pop = Math.max(.8, g.pop); if (Math.floor(g.pop) < p0) this.fitPop(r);
+      const g = this.s.reg[r]; if (g.set) { const i = g.set.by; if (this.s.nat[i].dead || g.own >= 0) g.set = null; else if (--g.set.left <= 0) { g.pop = Math.max(g.pop, 2.5); this.take(r, i, .6, 5); if (i === this.s.me) this.note(`${this.rname(r)}への入植が完了しました`, { good: 1, r }); } } if (g.own < 0) return; const i = g.own, n = this.s.nat[i]; if (this.busy(r) > this.jobs(r)) this.fitPop(r); if (g.occ >= 0) return;
+      const c = this.popCap(r), lx = n.lux ?? 1, p0 = Math.floor(g.pop); g.pop += n.hungry ? -g.pop * .004 : g.pop * .0042 * (1 - g.pop / c) * (g.pop < c ? clamp((lx - .35) / .65, 0, 1) : 1); g.pop = Math.max(.8, g.pop); if (Math.floor(g.pop) < p0 || this.busy(r) > this.jobs(r)) this.fitPop(r);
       const ov = this.over(i) * E.ADM.ctl, far = n.cap === r ? Math.max(.6, 1 - ov * .6) : clamp(1 - ov, .35, 1); if (g.ctl < far) g.ctl = Math.min(far, g.ctl + .0016 * this.m(i, 'ctl')); else g.ctl = Math.max(far, g.ctl - .0012); this.tickUnrest(r); if (g.own < 0) return;
-      for (const f of g.f) if (f.b > 0 && --f.b <= 0) { f.b = 0; if (f.k === 'store') this.refit(r); if (i === this.s.me) { this.note(`${this.rname(r)}の${E.FAC[f.k].name}が完成しました`, { r }); this.ev.push({ type: 'done', r }); } if (g.gov || i !== this.s.me) this.govern(r); }
+      for (const f of g.f) if (f.b > 0 && --f.b <= 0) { f.b = 0; if (f.k === 'store') { this.refit(r); this.fitPop(r); } if (i === this.s.me) { this.note(`${this.rname(r)}の${E.FAC[f.k].name}が完成しました`, { r }); this.ev.push({ type: 'done', r }); } if (g.gov || i !== this.s.me) this.govern(r); }
       if ((g.gov || i !== this.s.me) && (this.s.t + r * 7) % 30 === 0) this.govern(r);
+      else if (!g.gov && i === this.s.me && g.fill !== false && (this.s.t + r) % 10 === 0) this.fill(r);
       const camp = this.count(r, 'camp'), cw = g.f.reduce((a, f) => a + (f.k === 'camp' ? f.w : 0), 0);
       if (g.rq.length && camp && ++g.rp >= E.TRAIN / (1 + .25 * (camp - 1) + .3 * cw)) { g.rp = 0; const k = g.rq.shift(); let a = this.at(r).find(a => a.own === i && !a.bat && !a.path.length); if (!a) a = this.addArmy(i, r, none()); const t = sum(a.u); a.mor = (a.mor * t + .8) / (t + 1); a.u[k]++; }
     }
