@@ -236,3 +236,8 @@ details{border:1px solid #33414a;border-radius:3px;background:#13202a}summary{di
   #tabs button{flex-direction:column;gap:1px;padding:2px;white-space:nowrap}
   #tabs canvas{width:20px;height:20px}
 }
+#btop .s{min-width:0}
+#bfoot [data-act=formation]{color:var(--gold);border-color:var(--brass)}
+@media(max-width:410px){
+  #bfoot .g:last-child button{min-width:0;padding-inline:1px;font-size:12px}
+}

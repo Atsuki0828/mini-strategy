@@ -12,7 +12,7 @@
   class Battle extends G.Sim {
     constructor(world, b, me) {
       const seed = world.seed ^ b.r * 991; super({ save: { state: { seed, diff: 'normal', t: 0, wave: 0, timer: 0, res: {}, blds: [], units: [], foes: [], spawn: [], tech: { done: {}, queue: [], prog: 0 }, boons: [], id: 1, over: null, stat: {} } } });
-      this.world = world; this.b = b; this.me = me; const S = world.sides(b); this.mySide = S[0].some(a => a.own === me) ? 0 : 1; this.attacker = this.mySide === 0; this.land = world.map.regs[b.r].land; this.shape(seed);
+      this.formation = 'line'; this.world = world; this.b = b; this.me = me; const S = world.sides(b); this.mySide = S[0].some(a => a.own === me) ? 0 : 1; this.attacker = this.mySide === 0; this.land = world.map.regs[b.r].land; this.shape(seed);
       this.own = [S[this.mySide].some(a => a.own === me) ? me : S[this.mySide][0].own, S[1 - this.mySide][0].own]; const g = world.s.reg[b.r]; this.fort = b.fort ? g.bld.fort : 0; this.count = [{}, {}]; this.full = [{}, {}];
       const camp = { x: (D.HQ.x + 1) * T, y: (D.HQ.y + 1) * T }; this.camp = camp; this.spots = this.attacker ? [{ x: 30 * T, y: camp.y }, { x: camp.x + (b.fort ? 130 : 90), y: camp.y }] : [{ x: camp.x + (b.fort ? 130 : 90), y: camp.y }, { x: 30 * T, y: camp.y }];
       [0, 1].forEach(sd => this.deploy(sd, S[sd === 0 ? this.mySide : 1 - this.mySide]));
@@ -43,7 +43,16 @@
     command(ids, x, y, attack = true) {
       const us = ids.map(i => this.byId.get(i)).filter(Boolean); if (!us.length) return; const cx = us.reduce((a, u) => a + u.x, 0) / us.length, cy = us.reduce((a, u) => a + u.y, 0) / us.length, l = Math.hypot(x - cx, y - cy) || 1, dx = (x - cx) / l, dy = (y - cy) / l; const ord = { inf: 0, cav: 1, rng: 2, sie: 3 }; us.sort((a, b) => ord[a.k] - ord[b.k]);
       // 進む向きに対して横列を組む。近接が前、射手と攻城が後ろ
-      const n = Math.max(3, Math.ceil(Math.sqrt(us.length * 2.2))); us.forEach((u, i) => { const row = i / n | 0, inRow = Math.min(n, us.length - row * n), s = (i % n - (inRow - 1) / 2) * 25, p = this.freeSpot(Math.max(8, Math.min(W * T - 8, x - dx * row * 25 - dy * s)), Math.max(8, Math.min(H * T - 8, y - dy * row * 25 + dx * s))); u.order = { ...p, attack }; u.post = p; u.focus = 0; u.hold = false; u.stuck = 0; });
+      const form = E.FORMATION[us[0].side ? 'line' : this.formation];
+      const n = Math.max(2, Math.ceil(Math.sqrt(us.length * form.width)));
+      us.forEach((u, i) => {
+        const row = Math.floor(i / n), count = Math.min(n, us.length - row * n);
+        const side = (i % n - (count - 1) / 2) * form.gap, back = row * form.gap;
+        const p = this.freeSpot(
+          Math.max(8, Math.min(W * T - 8, x - dx * back - dy * side)),
+          Math.max(8, Math.min(H * T - 8, y - dy * back + dx * side)));
+        u.order = { ...p, attack }; u.post = p; u.focus = 0; u.hold = false; u.stuck = 0;
+      });
     }
     tick() {
       const s = this.s; if (s.over) return; s.t += DT; for (const l of [s.units, s.foes, this.shots]) for (const e of l) { e.px = e.x; e.py = e.y; }
@@ -51,7 +60,8 @@
       for (const u of s.units) this.step(u, s.foes); for (const u of s.foes) this.step(u, s.units); for (const b of s.blds) this.tower(b); this.separate();
       for (const p of this.shots) { const t = this.byId.get(p.id); if (t && t.hp > 0) { p.tx = t.x; p.ty = t.y; } const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy), v = p.v * DT; if (d <= v + 4) { p.dead = true; this.land2(p); } else { p.x += dx / d * v; p.y += dy / d * v; } } this.shots = this.shots.filter(p => !p.dead);
       const live = e => e.hp > 0 || (this.byId.delete(e.id), false); s.units = s.units.filter(live); s.foes = s.foes.filter(live); const a = this.ratio(0), b = this.ratio(1);
-      if (a < .2 || !s.units.length) this.end(1); else if (b < .2 || !s.foes.length) this.end(0); else if (s.t > LIMIT) this.end(this.attacker ? 1 : 0);
+      if (this.hqb && this.hqb.hp <= 0) this.end(this.attacker ? 0 : 1);
+      else if (a < .2 || !s.units.length) this.end(1); else if (b < .2 || !s.foes.length) this.end(0); else if (s.t > LIMIT) this.end(this.attacker ? 1 : 0);
     }
     end(win) { this.s.over = win === 0 ? 'win' : 'lose'; this.events.push({ type: 'over' }); }
     left() { return Math.max(0, LIMIT - this.s.t); }

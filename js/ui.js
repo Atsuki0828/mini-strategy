@@ -27,7 +27,7 @@
     const s = sim.s, e = one(), r = s.res, afford = c => sim.can(c) ? 1 : 0;
     if (ui.place) return ['p', ui.place.k, ui.place.tx, ui.place.ty, afford(sim.buildCost(ui.place.k)), sim.placeError(ui.place.k, ui.place.tx, ui.place.ty)].join();
     if (units().length) return ['u', units().map(u => u.k).join(''), forced, units().every(u => u.hold)].join();
-    if (e && e.tx !== undefined) { const c = sim.upCost(e); return ['b', e.id, e.lv, e.build > 0, rallyFor, c && afford(c), e.queue && e.queue.join(), e.queue && D.UNIT_ORDER.map(k => afford(D.UNIT[k].cost) + (sim.has(D.UNIT[k].need) ? 'o' : 'x')).join(), e.k === 'hq' && D.RES.map(k => r[k] >= D.TRADE[0]).join()].join(); }
+    if (e && e.tx !== undefined) { const c = sim.upCost(e); return ['b', e.id, e.lv, e.priority, sim.active('assault'), e.build > 0, rallyFor, c && afford(c), e.queue && e.queue.join(), e.queue && D.UNIT_ORDER.map(k => afford(D.UNIT[k].cost) + (sim.has(D.UNIT[k].need) ? 'o' : 'x')).join(), e.k === 'hq' && D.RES.map(k => r[k] >= D.TRADE[0]).join()].join(); }
     if (e) return 'e' + e.id;
     return ['c', D.BUILD_ORDER.map(k => sim.buildCost(k).join('/') + afford(sim.buildCost(k)) + sim.has(D.BUILD[k].need)).join()].join();
   }
@@ -68,7 +68,7 @@
       h = `<div class="info">${icon('buildings/' + e.k)}<div><b>${d.name}${d.size > 1 && e.k !== 'hq' ? ' Lv' + e.lv : ''}</b><p>${t}</p><p data-hp></p></div>${close}</div>`;
       if (e.queue) h += `<div class="row" style="margin-bottom:6px">${D.UNIT_ORDER.map(k => { const u = D.UNIT[k], o = sim.has(u.need); return `<button class="card ${o ? sim.can(u.cost) ? '' : 'poor' : 'off'}" data-act="train" data-k="${k}">${icon('units/' + k)}<span>${u.name}</span>${o ? cost(u.cost) : '<span class="cost">要研究</span>'}</button>`; }).join('')}</div>`;
       if (e.k === 'hq') h += `<p style="margin:0 0 6px;font-size:12px;color:var(--dim)">交易所：${D.TRADE[0]}を${D.TRADE[1]}に交換</p><div class="acts">${D.RES.flatMap(a => D.RES.filter(b => b !== a).map(b => `<button data-act="trade" data-a="${a}" data-b="${b}" style="flex:1 1 30%;min-height:40px" ${sim.s.res[a] < D.TRADE[0] ? 'disabled' : ''}>${D.RES_NAME[a]} → ${D.RES_NAME[b]}</button>`)).join('')}</div>`;
-      else { h += '<div class="acts">'; if (e.queue) h += `<button data-act="rally" class="${rallyFor ? 'main' : ''}">${rallyFor ? '地図をタップ' : '集合場所'}</button><button data-act="untrain" ${e.queue.length ? '' : 'disabled'}>待ち${e.queue.length}/5 取消</button>`; if (c) h += `<button data-act="up" ${e.build > 0 ? 'disabled' : ''} class="${sim.can(c) && !e.build > 0 ? 'main' : 'off'}">Lv${e.lv + 1}に強化${cost(c).replace('class="cost"', 'class="cost" style="color:inherit"')}</button>`; h += '<button data-act="sell" class="warn">解体</button></div>'; }
+      else { h += '<div class="acts">'; if (e.queue) h += `<button data-act="rally" class="${rallyFor ? 'main' : ''}">${rallyFor ? '地図をタップ' : '集合場所'}</button><button data-act="untrain" ${e.queue.length ? '' : 'disabled'}>待ち${e.queue.length}/5 取消</button>`; if (d.dmg) h += `<button data-act="priority">優先：${D.PRIORITY[e.priority || 'front']}</button>`; if (c) h += `<button data-act="up" ${e.build > 0 ? 'disabled' : ''} class="${sim.can(c) && !e.build > 0 ? 'main' : 'off'}">Lv${e.lv + 1}に強化${cost(c).replace('class="cost"', 'class="cost" style="color:inherit"')}</button>`; h += '<button data-act="sell" class="warn">解体</button></div>'; }
     } else if (e) { const d = D.ENEMY[e.k]; h = `<div class="info">${icon('enemies/' + e.k)}<div><b>${d.name}</b><p>攻撃 ${d.dmg}${d.heavy ? '・重装（銃兵が有効）' : ''}${d.siege ? '・兵を無視して建物へ向かう' : ''}</p><p data-hp></p></div>${close}</div>`; }
     else h = `<div class="row">${D.BUILD_ORDER.map((k, i) => { const d = D.BUILD[k], o = sim.has(d.need), c = sim.buildCost(k); return `<button class="card ${o ? sim.can(c) ? '' : 'poor' : 'off'}" data-act="build" data-k="${k}" title="${d.desc}"><kbd>${i+1}</kbd>${icon('buildings/' + k)}<span>${d.name}</span>${o ? cost(c) : '<span class="cost">要研究</span>'}</button>`; }).join('')}</div>`;
     const ph = el.offsetHeight; el.innerHTML = h; icons(el); const n = el.querySelector('.row'); if (n) n.scrollLeft = sx; if (n && n.querySelector('[data-act=build]')) scrollControls(n); if (el.offsetHeight !== ph) { view.pad.bottom = el.offsetHeight; view.clampCam(); }
@@ -80,8 +80,14 @@
     const f = sim.finalWave(); $('#wn').textContent = !s.wave ? '防衛準備' : s.endless ? `第${s.wave}波` : `第${s.wave}波 / ${D.WIN_WAVE}`; $('#wt').textContent = f ? `残り ${s.foes.length + s.spawn.length}体` : `次の襲撃まで ${Math.ceil(s.timer)}秒`;
     $('#clock').style.width = (f ? 0 : 100 * s.timer / (s.wave ? D.WAVE_GAP : D.FIRST_WAVE)) + '%';
     $('#wave').classList.toggle('urgent', !f && s.timer <= 5);
-    const ws = s.wave + '|' + f; if (ws !== waveSig) { waveSig = ws; const w = sim.waveDef(s.wave + 1); $('#next').innerHTML = f ? '<span>最後の波を守りきれば勝利</span>' : Object.keys(w.foes).sort((a, b) => D.ENEMY[b].pt - D.ENEMY[a].pt).slice(0, 5).map(k => `<span title="${D.ENEMY[k].name}" aria-label="${D.ENEMY[k].name} ${w.foes[k]}体">${icon('enemies/' + k, 64)}${w.foes[k]}</span>`).join(''); icons($('#next')); $('#early').hidden = f; }
-    if (!f) $('#early').textContent = `今すぐ呼ぶ 金+${Math.round(Math.min(s.timer, D.WAVE_GAP) * 3)}`;
+    const ws = s.wave + '|' + f; if (ws !== waveSig) { waveSig = ws; const w = sim.waveDef(s.wave + 1); $('#next').innerHTML = f ? '<span>最後の波を守りきれば勝利</span>' : Object.keys(w.foes).sort((a, b) => (b === 'boss') - (a === 'boss') || D.ENEMY[b].pt - D.ENEMY[a].pt).slice(0, 5).map(k => `<span title="${D.ENEMY[k].name}" aria-label="${D.ENEMY[k].name} ${w.foes[k]}体">${icon('enemies/' + k, 64)}${w.foes[k]}</span>`).join(''); icons($('#next'));
+      $('#early').dataset.alert = !f && (w.raid || w.foes.boss) ? '1' : '0';
+    }
+    const cmd = s.command, active = cmd.until > s.t, wait = Math.ceil(cmd.ready - s.t);
+    const label = active ? D.COMMAND[cmd.kind].name + ' ' + Math.ceil(cmd.until - s.t) + '秒'
+      : wait > 0 ? '軍議 ' + wait + '秒' : !f && D.RAIDS[s.wave + 1] ? '軍議・急報' : '軍議';
+    $('#early').textContent = label;
+    $('#early').classList.toggle('on', active);
     const q = s.tech.queue[0]; $('#techbar').style.width = q ? 100 * s.tech.prog / D.TECH[q].time + '%' : 0; $('#btech').classList.toggle('on', !q && Object.keys(D.TECH).some(k => sim.techState(k) === 'open' && sim.can(D.TECH[k].cost)));
     $('#bpause').textContent = paused ? '再開' : '停止'; $('#bpause').classList.toggle('on', paused); $('#bpause').setAttribute('aria-label', paused ? '再開' : '一時停止'); $('#bspeed').textContent = speed + '倍'; $('#bspeed').classList.toggle('on', speed > 1); $('#bbox').classList.toggle('on', boxMode); $('#barmy').textContent = '全軍' + (s.units.length || '');
     const hp = $('[data-hp]'), e = one(); if (hp && e) hp.textContent = `耐久 ${Math.ceil(e.hp)} / ${Math.round(e.tx !== undefined ? sim.maxHp(e) : e.max || sim.unitMaxHp(e))}`;
@@ -89,10 +95,36 @@
   }
 
   // ---- 重ねて出す画面 ----
+  function council() {
+    const s = sim.s, c = s.command, d = D.COMMAND, wait = Math.ceil(c.ready - s.t);
+    const reports = [];
+    for (let n = s.wave + 1; n <= s.wave + 2 && (s.endless || n <= D.WIN_WAVE); n++) {
+      const w = sim.waveDef(n);
+      const lanes = w.lanes.map(i => D.LANES[i].name).join('・');
+      const info = w.raid ? `${w.raid.name}　${D.LANES[w.flank].name}に${D.ENEMY[w.raid.unit].name}集中`
+        : w.foes.boss ? '将軍出陣' : '';
+      reports.push(`<div class="report"><b>第${n}波　${lanes}</b> <strong>${info}</strong>
+        <div>${Object.entries(w.foes).map(([k, count]) => D.ENEMY[k].name + count).join('　')}</div></div>`);
+    }
+    const desc = {
+      assault: `${d.assault.duration}秒間、兵と塔の攻撃力が${d.assault.power}倍`,
+      snare: `${d.snare.duration}秒間、敵の移動速度が${d.snare.speed * 100}%に低下`,
+      repair: `完成した全建物の耐久を最大値の${d.repair.heal * 100}%分回復`,
+    };
+    return `<div class="warhead"><h2>軍議</h2><button data-act="resume">戦場へ戻る</button></div>
+      ${reports.join('') || '<p>最終波　残る敵を全滅させよ</p>'}
+      ${sim.finalWave() ? '' : `<button class="summon" data-act="early">次の波を今すぐ呼ぶ　金 +${sim.earlyGold()}</button>`}
+      <p>軍令　${wait > 0 ? '再発令まで ' + wait + '秒' : '発令後 ' + D.COMMAND_CD + '秒間は他の軍令も使えない'}</p>
+      <div class="stack">${Object.entries(d).map(([k, o]) => {
+        const err = sim.commandError(k);
+        return `<button class="order" data-act="command" data-k="${k}" ${err ? 'disabled' : ''}>
+          <b>${o.name}</b> ${cost(o.cost)}<small>${desc[k]}</small>${err && wait <= 0 ? '<small class="low">' + err + '</small>' : ''}</button>`;
+      }).join('')}</div><p class="combo">氷の塔や足止めで減速中の敵には、砲兵と砲の塔のダメージが${D.SHATTER}倍になる。</p>`;
+  }
   function drawModal() {
     const m = $('#modal'); m.hidden = !modal; if (!modal) return; const s = sim.s; let h = '';
     m.dataset.screen = modal;
-    if (modal === 'title') { const sv = store.get(KEY), b = store.get(BEST) || {}, ok = sv && sv.v === D.SAVE_VERSION; h = `<div class="herald"><img src="assets/ui/crest.svg" alt=""></div>
+    if (modal === 'title') { const sv = store.get(KEY), b = store.get(BEST) || {}, ok = sv && (sv.v === 1 || sv.v === D.SAVE_VERSION); h = `<div class="herald"><img src="assets/ui/crest.svg" alt=""></div>
       <h1><span>Mini</span> Strategy</h1>
       <p>塔を築き、兵を率いて、全${D.WIN_WAVE}波の襲撃をしのげ。</p>
       <div class="difficulty">難易度</div><div class="seg">${Object.keys(D.DIFF).map(k => `<button data-act="diff" aria-pressed="${k===diff}" data-k="${k}" class="${k === diff ? 'on' : ''}">${D.DIFF[k].name}${b[k] ? `<br><small>最高 ${b[k]}波</small>` : ''}</button>`).join('')}</div><div class="stack">${ok ? `<button class="main" data-act="continue">続きから（第${sv.state.wave}波・${D.DIFF[sv.state.diff].name}）</button>` : ''}<button class="${ok ? '' : 'main'}" data-act="new">防衛を始める</button><button data-act="empire"><span>国家と時代</span><small>入植・外交・戦争</small></button><button data-act="help">遊び方</button></div>`; }
@@ -104,8 +136,9 @@
       const t = techSel, d = D.TECH[t], st = sim.techState(t), ids = Object.keys(D.TECH);
       h = `<div class="head"><h2>研究</h2><button data-act="resume">戻る</button></div><div class="tree">${D.BRANCH.map(b => `<h3>${b}</h3>`).join('')}${[0, 1, 2, 3].flatMap(c => [0, 1, 2].map(b => { const k = ids.find(i => D.TECH[i].branch === b && D.TECH[i].col === c), x = sim.techState(k), dn = (D.TECH[k].pre || []).every(p => s.tech.done[p]); return `<button class="node ${x} ${c ? 'next' : ''} ${c && dn ? 'linked' : ''} ${k === t ? 'sel' : ''}" data-act="node" data-k="${k}">${D.TECH[k].name}<small>${{ done: '完了', now: '研究中', queued: '予約' + s.tech.queue.indexOf(k), open: D.TECH[k].time + '秒', lock: '未解放' }[x]}</small>${x === 'now' ? `<em style="width:${100 * s.tech.prog / D.TECH[k].time}%"></em>` : ''}</button>`; })).join('')}</div><div style="min-height:58px"><b>${d.name}</b><p style="margin:0 0 4px">${d.desc}（${d.time}秒）</p>${cost(d.cost).replace('center', 'flex-start')}</div><div class="stack" style="margin-top:10px">${st === 'now' || st === 'queued' ? '<button data-act="untech">取り消して全額戻す</button>' : `<button class="main" data-act="dotech" ${st !== 'open' || !sim.can(d.cost) ? 'disabled' : ''}>${{ done: '研究済み', lock: '前の研究が必要です' }[st] || (sim.can(d.cost) ? s.tech.queue.length ? '次に予約する' : '研究する' : '資源が足りません')}</button>`}</div>`;
     }
-    if (modal === 'help') h = `<h2>遊び方</h2><div class="help"><h3>目的</h3><p>点線の道を通って敵が来ます。本拠地を守り、20波を耐えましょう。</p><h3>最初の流れ</h3><p>伐採所・鉱山・採石場を、明るく光るマスに重ねて建てます。45秒以内に、点線のそばへ矢の塔を1つ。余裕ができたら兵舎と家を。</p><h3>場所が大事</h3><p>採掘場は資源のマスに重ねるほど多く採れます。同じ種類を増やすと値上がりするので、強化も使い分けましょう。塔は丘に建てると射程が伸びます。</p><h3>壁</h3><p>道をふさぐと敵は遠回りします。塔の前を長く歩かせるのがコツ。完全にふさぐと壁を壊しに来ます。</p><h3>資源が偏ったら</h3><p>本拠地をタップすると交換できます。</p><h3>スマホ操作</h3><p>1本指で地図を動かし、2本指で拡大。兵をタップして選び、地面をタップで移動、敵をタップで集中攻撃。兵を素早く2回タップすると同じ兵種をまとめて選びます。</p><h3>PC操作</h3><p>左ドラッグで囲んで選択、右クリックで命令、WASDで移動、ホイールで拡大、スペースで停止。</p></div><button style="width:100%" data-act="back">閉じる</button>`;
-    const sc = m.scrollTop; m.innerHTML = `<div class="box">${h}</div>`; m.scrollTop = sc;
+    if (modal === 'council') h = council();
+    if (modal === 'help') h = `<h2>遊び方</h2><div class="help"><h3>目的</h3><p>点線の道を通って敵が来ます。本拠地を守り、20波を耐えましょう。</p><h3>最初の流れ</h3><p>伐採所・鉱山・採石場を、明るく光るマスに重ねて建てます。45秒以内に、点線のそばへ矢の塔を1つ。余裕ができたら兵舎と家を。</p><h3>場所が大事</h3><p>採掘場は資源のマスに重ねるほど多く採れます。同じ種類を増やすと値上がりするので、強化も使い分けましょう。塔は丘に建てると射程が伸びます。</p><h3>軍議と迎撃</h3><p>軍議で次の2波を偵察し、早く呼ぶと金を得られます。敵が迫ったら軍令を使いましょう。塔を選んで「優先」を押すと先頭・重装・走狗の順に狙いを変更できます。重装には将軍と破城槌も含みます。</p><h3>壁</h3><p>道をふさぐと敵は遠回りします。塔の前を長く歩かせるのがコツ。完全にふさぐと壁を壊しに来ます。</p><h3>資源が偏ったら</h3><p>本拠地をタップすると交換できます。</p><h3>スマホ操作</h3><p>1本指で地図を動かし、2本指で拡大。兵をタップして選び、地面をタップで移動、敵をタップで集中攻撃。兵を素早く2回タップすると同じ兵種をまとめて選びます。</p><h3>PC操作</h3><p>左ドラッグで囲んで選択、右クリックで命令、WASDで移動、ホイールで拡大、スペースで停止。</p></div><button style="width:100%" data-act="back">閉じる</button>`;
+    const sc = m.scrollTop; m.innerHTML = `<div class="box">${h}</div>`; m.scrollTop = modal === 'council' ? 0 : sc;
   }
   let from = null, wasPaused = false;
   const open = k => { if (!modal) wasPaused = paused; if (k === 'help') from = modal; modal = k; paused = true; ui.place = null; drawModal(); };
@@ -116,7 +149,18 @@
 
   const ACT = {
     empire() { location.href = 'empire.html'; },
-    early() { const g = sim.callEarly(); if (g) toast(`第${sim.s.wave}波を呼んだ（金 +${g}）`); },
+    council() { open('council'); },
+    priority() {
+      const b = one(), keys = Object.keys(D.PRIORITY);
+      if (b && sim.setPriority(b.id, keys[(keys.indexOf(b.priority || 'front') + 1) % keys.length])) {
+        toast(D.PRIORITY[b.priority] + 'を優先して攻撃');
+      }
+    },
+    command(d) {
+      if (!say(sim.issueCommand(d.k))) return;
+      resume(); save(); toast(D.COMMAND[d.k].name + 'を発令');
+    },
+    early() { const g = sim.callEarly(); resume(); save(); if (g) toast(`第${sim.s.wave}波を呼んだ（金 +${g}）`); },
     pause() { paused = !paused; }, speed() { speed = SPEED[(SPEED.indexOf(speed) + 1) % 3]; }, tech() { open('tech'); }, menu() { open('menu'); if (modal === 'menu') drawModal(); },
     army() { const a = sim.s.units.map(u => u.id); if (!a.length) return toast('まだ兵がいません。兵舎で訓練しましょう', true); select(a); }, box() { boxMode = !boxMode; if (boxMode) toast('指でなぞって兵を囲む'); },
     close() { select([]); }, cancel() { ui.place = null; }, confirm: tryBuild,
@@ -192,7 +236,7 @@
 
   // ---- 毎フレーム ----
   function events() {
-    for (const e of sim.events) { view.event(e); G.sfx.play({ shot: 'shot', boom: 'boom', melee: 'melee', die: 'die', build: 'build', done: 'done', up: 'up', tech: 'tech', wave: 'wave', sell: 'build', boon: 'tech' }[e.type]); if (e.type === 'wave') { toast(`第${e.n}波が来る`); save(); } if (e.type === 'tech') toast(`研究完了：${D.TECH[e.id].name}`); if (e.type === 'die' && e.foe) view.text(e.x, e.y - 14, '+' + Math.round(D.ENEMY[e.k].gold * sim.mod('kill', 'gold')), '#f3d06a'); if (e.type === 'die' && e.b) toast(`${D.BUILD[e.k].name}を失った`, true); }
+    for (const e of sim.events) { view.event(e); G.sfx.play({ shot: 'shot', boom: 'boom', melee: 'melee', die: 'die', build: 'build', done: 'done', up: 'up', tech: 'tech', wave: 'wave', sell: 'build', boon: 'tech' }[e.type]); if (e.type === 'wave') { toast(`第${e.n}波　${D.RAIDS[e.n]?.name || '敵襲'}`); save(); } if (e.type === 'tech') toast(`研究完了：${D.TECH[e.id].name}`); if (e.type === 'die' && e.foe) view.text(e.x, e.y - 14, '+' + Math.round(D.ENEMY[e.k].gold * sim.mod('kill', 'gold')), '#f3d06a'); if (e.type === 'die' && e.b) toast(`${D.BUILD[e.k].name}を失った`, true); }
     sim.events.length = 0; if (sim.s.t - sim.hq.hit < .1 && sim.s.t > 1) G.sfx.play('alarm');
   }
   function frame(t) {

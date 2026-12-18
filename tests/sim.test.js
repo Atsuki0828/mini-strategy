@@ -42,3 +42,46 @@ test('敵の進路はどの地図でも本拠地まで届き、壁で囲んで�
 });
 test('どの地図でも本拠地の近くに三種の適地がある', () => { for (let i = 1; i <= 60; i++) { const s = mk({ seed: i * 7717 }); for (const k of ['mine', 'lumber', 'quarry']) ok.ok(spot(s, k, (x, y) => s.coverage(k, x, y) >= .75 && Math.hypot(x - D.HQ.x, y - D.HQ.y) < 13), k + ' seed ' + i); } });
 test('何もしなければ負ける。恩恵は5波ごと', () => { const s = mk(); run(s, 300); ok.equal(s.s.over, 'lose'); const t = mk(); t.s.wave = 4; t.startWave(); ok.equal(t.s.offer.length, 3); });
+
+test('軍令は移動命令と両立し、費用と再使用時間を共有する', () => {
+  const s = mk(), b = put(s, 'tower'), u = s.spawnUnit('soldier', s.hq);
+  const start = { ...s.s.res }, base = s.towerStat(b).dmg;
+  ok.ok(s.issueCommand('assault')); ok.deepEqual(s.s.res, start);
+  s.spawnFoe('grunt', 0, 1);
+  ok.equal(s.issueCommand('assault'), null);
+  D.RES.forEach((r, i) => ok.equal(s.s.res[r], start[r] - D.COMMAND.assault.cost[i]));
+  rich(s); ok.ok(s.issueCommand('snare'));
+  s.command([u.id], 700, 740); ok.ok(u.order);
+  const l = mk({ save: s.save() });
+  ok.equal(l.towerStat(b).dmg, base * D.COMMAND.assault.power);
+  run(l, 13); ok.equal(l.towerStat(b).dmg, base); ok.ok(l.issueCommand('snare'));
+  l.s.t = l.s.command.ready; l.hq.hp = 1;
+  ok.equal(l.issueCommand('repair'), null);
+  ok.equal(l.hq.hp, 1 + l.maxHp(l.hq) * D.COMMAND.repair.heal);
+});
+test('塔の優先目標と飛翔中の弾が保存される。旧データでも続行可能', () => {
+  const s = rich(mk()), b = put(s, 'tower'), f = s.spawnFoe('runner', 0, 3), h = s.spawnFoe('ram', 0, 9);
+  for (const e of [f, h]) { e.x = b.x + 70; e.y = b.y; }
+  for (const [key, e] of [['heavy', h], ['fast', f]]) {
+    ok.ok(s.setPriority(b.id, key)); b.cd = 0; s.tickBuilding(b); ok.equal(s.shots.at(-1).id, e.id);
+  }
+  const save = s.save(), l = mk({ save });
+  ok.equal(l.byId.get(b.id).priority, 'fast'); ok.deepEqual(l.shots, save.shots);
+  delete save.shots; delete save.state.command; save.v = save.state.v = 1;
+  const old = mk({ save }); old.tick(); ok.equal(old.s.v, D.SAVE_VERSION); ok.equal(old.s.command.ready, 0);
+});
+test('減速した敵への砲撃は強化され、氷と足止めで二重に乗らない', () => {
+  const s = rich(mk()), e = s.spawnFoe('brute', 0, 9);
+  ok.equal(s.issueCommand('snare'), null); e.slowT = 1;
+  s.impact({ kind: 'u_cannon', dmg: 10, foe: true, aoe: 60, tx: e.x, ty: e.y });
+  ok.equal(e.max - e.hp, 10 * D.SHATTER);
+});
+test('特殊波の予告と出現数・方向は一致し、無限モードの99波でも有限', () => {
+  for (const n of Object.keys(D.RAIDS).map(Number)) {
+    const s = mk(), w = s.waveDef(n); s.s.wave = n - 1; s.startWave();
+    const group = s.s.spawn.filter(q => q.k === w.raid.unit);
+    ok.ok(group.length && group.every(q => q.lane === w.flank));
+    ok.equal(group.length, w.foes[w.raid.unit]);
+  }
+  ok.ok(Object.values(mk().waveDef(99).foes).every(Number.isFinite));
+});

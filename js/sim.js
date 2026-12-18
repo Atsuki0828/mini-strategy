@@ -13,7 +13,9 @@
         t: 0, wave: 0, timer: D.FIRST_WAVE, res: { ...D.START }, blds: [], units: [], foes: [], spawn: [],
         tech: { done: {}, queue: [], prog: 0 }, boons: [], offer: null, id: 1, over: null, endless: false, stat: { kills: 0, built: 0, trained: 0, lost: 0 },
       };
-      this.shots = [];
+      this.s.v = D.SAVE_VERSION;
+      this.s.command ??= { kind: null, until: 0, ready: 0 };
+      this.shots = s?.shots ? JSON.parse(JSON.stringify(s.shots)) : [];
       this.map = G.makeMap(this.s.seed);
       this.grid = new Int32Array(W * H);
       this.byId = new Map();
@@ -22,7 +24,7 @@
       if (!s) { const b = this.addBuilding('hq', D.HQ.x, D.HQ.y); b.build = 0; }
       this.reindex();
     }
-    save() { return { v: D.SAVE_VERSION, state: JSON.parse(JSON.stringify(this.s)) }; }
+    save() { return { v: D.SAVE_VERSION, state: JSON.parse(JSON.stringify(this.s)), shots: JSON.parse(JSON.stringify(this.shots)) }; }
     ev(type, o) { this.events.push({ type, ...o }); if (this.events.length > 400) this.events.shift(); }
 
     reindex() {
@@ -103,7 +105,7 @@
     removeBuilding(b) { this.mark(b, 0); this.byId.delete(b.id); this.s.blds.splice(this.s.blds.indexOf(b), 1); this.dirty = true; this.fields.clear(); }
     towerStat(b) {
       const d = D.BUILD[b.k]; let hill = 0; for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) if (this.map[(b.ty + y) * W + b.tx + x] === 'hill') hill++;
-      return { range: d.range * D.LV_RANGE[b.lv - 1] * this.mod('tower', 'range') * (hill >= 2 ? D.HILL_RANGE : 1), dmg: d.dmg * D.LV_DMG[b.lv - 1] * this.mod('tower', 'dmg'), rate: d.rate / this.mod('tower', 'speed'), hill: hill >= 2 };
+      return { range: d.range * D.LV_RANGE[b.lv - 1] * this.mod('tower', 'range') * (hill >= 2 ? D.HILL_RANGE : 1), dmg: d.dmg * D.LV_DMG[b.lv - 1] * this.mod('tower', 'dmg') * (this.active('assault') ? D.COMMAND.assault.power : 1), rate: d.rate / this.mod('tower', 'speed'), hill: hill >= 2 };
     }
     income() {
       const o = { gold: D.HQ_INCOME, wood: D.HQ_INCOME, stone: D.HQ_INCOME };
@@ -226,8 +228,38 @@
       if (foe) { this.s.stat.kills++; this.s.res.gold += D.ENEMY[e.k].gold * this.mod('kill', 'gold'); }
       else if (e.tx !== undefined) { if (e.k === 'hq') this.s.over = 'lose'; else { this.removeBuilding(e); this.s.stat.lost++; } }
     }
+    active(kind) { const c = this.s.command; return c.kind === kind && c.until > this.s.t; }
+    commandError(kind) {
+      const s = this.s, d = D.COMMAND[kind];
+      if (!Object.hasOwn(D.COMMAND, kind) || s.over || s.offer) return '今は発令できません';
+      if (s.command.ready > s.t) return '軍令を準備中です';
+      if (kind === 'repair') {
+        if (!s.blds.some(b => b.build <= 0 && b.hp < this.maxHp(b))) return '修復する建物がありません';
+      } else if (!s.foes.some(e => e.hp > 0)) return '敵の出現後に使えます';
+      if (!this.can(d.cost)) return '資源が足りません';
+      return null;
+    }
+    issueCommand(kind) {
+      const err = this.commandError(kind); if (err) return err;
+      const s = this.s, d = D.COMMAND[kind];
+      this.pay(d.cost);
+      s.command = { kind, until: s.t + (d.duration || 0), ready: s.t + D.COMMAND_CD };
+      if (d.heal) for (const b of s.blds) {
+        if (b.build > 0 || b.hp <= 0) continue;
+        const max = this.maxHp(b);
+        b.hp = Math.min(max, b.hp + max * d.heal);
+      }
+      return null;
+    }
+    setPriority(id, key) {
+      const b = this.byId.get(id);
+      if (!b || b.tx === undefined || !D.BUILD[b.k].dmg || !Object.hasOwn(D.PRIORITY, key)) return false;
+      b.priority = key;
+      return true;
+    }
+    slowed(e) { return e.slowT > 0 || this.active('snare'); }
     impact(s) {
-      const hit = (e, k = 1) => { let d = s.dmg * k; if (s.foe) { if (s.pierce && D.ENEMY[e.k].heavy) d *= s.pierce; if (s.slow) { e.slow = s.slow; e.slowT = s.slowT; } } this.hurt(e, d, s.foe); };
+      const hit = (e, k = 1) => { let d = s.dmg * k; if (s.foe) { if ((s.kind === 'cannon' || s.kind === 'u_cannon') && this.slowed(e)) d *= D.SHATTER; if (s.pierce && D.ENEMY[e.k].heavy) d *= s.pierce; if (s.slow) { e.slow = s.slow; e.slowT = s.slowT; } } this.hurt(e, d, s.foe); };
       if (s.aoe) { this.ev('boom', { x: s.tx, y: s.ty, r: s.aoe, k: s.kind }); for (const e of [...this.s.foes]) { const d = Math.hypot(e.x - s.tx, e.y - s.ty); if (d <= s.aoe + D.ENEMY[e.k].r) hit(e, d < s.aoe * .5 ? 1 : .65); } }
       else { const e = this.byId.get(s.id); if (e && e.hp > 0) hit(e); }
     }
@@ -235,26 +267,34 @@
     // ---- Wave ---------------------------------------------------------
     waveDef(n) {
       const r = G.rng(this.s.seed ^ n * 7919), df = D.DIFF[this.s.diff], out = {}; let p = D.wavePoints(n) * df.pt;
-      const ks = Object.keys(D.ENEMY).filter(k => D.ENEMY[k].from <= n); const w = ks.map(k => k === 'grunt' ? 1.6 : .5 + r() * 1.2);
+      const ks = Object.keys(D.ENEMY).filter(k => D.ENEMY[k].pt > 0 && D.ENEMY[k].from <= n); const w = ks.map(k => k === 'grunt' ? 1.6 : .5 + r() * 1.2);
       // 2,3波に一度は特定の敵が多い「偏った波」にして、対策を考えさせる
       if (n > 3 && n % 3 === 0) w[1 + (r() * (ks.length - 1) | 0)] += 2.5;
+      const raid = D.RAIDS[n];
+      if (raid) {
+        const i = ks.indexOf(raid.unit);
+        w[i] = 0;
+        out[raid.unit] = Math.max(1, Math.round(p * raid.share / D.ENEMY[raid.unit].pt));
+        p -= out[raid.unit] * D.ENEMY[raid.unit].pt;
+      }
       const sum = w.reduce((a, b) => a + b); ks.forEach((k, i) => { const c = Math.round(p * w[i] / sum / D.ENEMY[k].pt); if (c) out[k] = c; });
       if (n === 1) { for (const k in out) delete out[k]; out.grunt = df.pt < 1 ? 3 : 5; }
       if (n % 10 === 0) out.boss = n / 10;
       const lanes = n < 5 ? [0] : n < 8 ? [n % 2 ? 1 : 2] : n < 13 ? [0, 1 + n % 2] : [0, 1, 2];
-      return { n, foes: out, lanes };
+      return { n, foes: out, lanes, raid, flank: raid ? lanes[r() * lanes.length | 0] : null };
     }
     startWave() {
       const w = this.waveDef(++this.s.wave), list = []; for (const k in w.foes) for (let i = 0; i < w.foes[k]; i++) list.push(k);
       const r = G.rng(this.s.seed ^ this.s.wave * 31); for (let i = list.length - 1; i > 0; i--) { const j = r() * (i + 1) | 0;[list[i], list[j]] = [list[j], list[i]]; }
-      const gap = Math.min(.9, 14 / list.length); list.forEach((k, i) => this.s.spawn.push({ k, lane: w.lanes[i % w.lanes.length], at: this.s.t + i * gap, n: this.s.wave }));
+      const gap = Math.min(.9, 14 / list.length); list.forEach((k, i) => this.s.spawn.push({ k, lane: k === w.raid?.unit ? w.flank : w.lanes[i % w.lanes.length], at: this.s.t + i * gap, n: this.s.wave }));
       const n = this.s.wave; if (n % D.BOON_EVERY === 0 && (n < D.WIN_WAVE || this.s.endless)) {
         const p = Object.keys(D.BOON).filter(k => D.BOON[k].gain || !this.s.boons.includes(k)), o = []; while (o.length < 3 && p.length) o.push(p.splice(r() * p.length | 0, 1)[0]); this.s.offer = o;
       }
       this.s.timer = D.WAVE_GAP; this.ev('wave', { n: this.s.wave });
     }
     finalWave() { return !this.s.endless && this.s.wave >= D.WIN_WAVE; }
-    callEarly() { if (this.s.over || this.finalWave()) return 0; const g = Math.round(Math.min(this.s.timer, D.WAVE_GAP) * 3); this.s.res.gold += g; this.startWave(); return g; }
+    earlyGold() { return Math.round(Math.min(this.s.timer, D.WAVE_GAP) * D.EARLY_GOLD); }
+    callEarly() { if (this.s.over || this.s.offer || this.finalWave()) return 0; const g = this.earlyGold(); this.s.res.gold += g; this.startWave(); return g; }
     spawnFoe(k, lane, n) {
       const d = D.ENEMY[k], l = D.LANES[lane], hp = d.hp * D.waveHp(n) * D.DIFF[this.s.diff].hp;
       const j = (this.s.id % 5 - 2) * 9, p = this.freeSpot(clamp((l.x + .5) * T + (l.x === 63 ? 0 : j), 4, W * T - 4), clamp((l.y + .5) * T + (l.x === 63 ? j : 0), 4, H * T - 4));
@@ -270,7 +310,7 @@
       const q = s.tech; if (q.queue.length) { q.prog += DT; const id = q.queue[0]; if (q.prog >= D.TECH[id].time) { this.keepHp(() => { q.done[id] = 1; }); q.queue.shift(); q.prog = 0; this.ev('tech', { id }); } }
       for (const b of [...s.blds]) this.tickBuilding(b);
       for (const r of D.RES) s.res[r] += D.HQ_INCOME * DT;
-      const ud = this.mod('unit', 'dmg'); for (const u of s.units) this.tickUnit(u, ud);
+      const ud = this.mod('unit', 'dmg') * (this.active('assault') ? D.COMMAND.assault.power : 1); for (const u of s.units) this.tickUnit(u, ud);
       const ff = this.foeField(); for (const e of s.foes) { if (e.hp > 0) this.tickFoe(e, this.dirty ? this.foeField() : ff); if (s.over) return this.ev('over', {}); }
       this.separate();
       for (const p of this.shots) { const t = this.byId.get(p.id); if (t && t.hp > 0) { p.tx = t.x; p.ty = t.y; } const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy), v = p.v * DT; if (d <= v + 4) { p.dead = true; this.impact(p); } else { p.x += dx / d * v; p.y += dy / d * v; } }
@@ -287,8 +327,14 @@
       if (b.queue && b.queue.length) { b.prog += DT * D.LV_TRAIN[b.lv - 1] * this.mod('train', 'speed'); if (b.prog >= D.UNIT[b.queue[0]].time) { b.prog = 0; this.spawnUnit(b.queue.shift(), b); } }
       if (d.dmg) {
         b.cd -= DT; if (b.cd > 0) return; const st = this.towerStat(b), ff = this.foeField(); let best = null, bv = 1e9;
-        // 本拠地に最も近い敵を優先。氷はまだ遅くなっていない敵を優先
-        for (const e of this.s.foes) { if (e.hp <= 0 || Math.hypot(e.x - b.x, e.y - b.y) > st.range) continue; const v = ff[(e.y / T | 0) * W + (e.x / T | 0)] + (d.slow && e.slowT > .6 ? 500 : 0); if (v < bv) { bv = v; best = e; } }
+        // 指定した敵が射程にいなければ、従来の先頭優先に戻る。
+        let preferred = false;
+        for (const e of this.s.foes) {
+          if (e.hp <= 0 || Math.hypot(e.x - b.x, e.y - b.y) > st.range) continue;
+          const match = b.priority === 'heavy' ? !!D.ENEMY[e.k].heavy : b.priority === 'fast' && e.k === 'runner';
+          const v = ff[(e.y / T | 0) * W + (e.x / T | 0)] + (d.slow && e.slowT > .6 ? 500 : 0);
+          if (!best || (match !== preferred ? match : v < bv)) { preferred = match; bv = v; best = e; }
+        }
         if (best) { b.cd = st.rate; this.fire(b, best, { v: d.shot, dmg: st.dmg, aoe: d.aoe, slow: d.slow, slowT: d.slowT, foe: true, kind: b.k }); }
       }
     }
@@ -311,7 +357,7 @@
       if (Math.hypot(u.x - ox, u.y - oy) < d.speed * DT * .2) { if ((u.stuck += DT) > 1.2) { u.order = null; u.post = { x: u.x, y: u.y }; u.stuck = 0; } } else u.stuck = 0;
     }
     tickFoe(e, ff) {
-      const d = D.ENEMY[e.k], s = this.s; e.cd -= DT; if (e.slowT > 0) e.slowT -= DT; const sp = d.speed * (e.slowT > 0 ? e.slow : 1);
+      const d = D.ENEMY[e.k], s = this.s; e.cd -= DT; if (e.slowT > 0) e.slowT -= DT; const sp = d.speed * Math.min(e.slowT > 0 ? e.slow : 1, this.active('snare') ? D.COMMAND.snare.speed : 1);
       const hitB = b => { if (e.cd <= 0) { e.cd = d.rate; if (d.shot) this.fire(e, b, { v: d.shot, dmg: d.dmg, foe: false, kind: 'foe' }); else { this.ev('melee', { x: e.x + (b.x - e.x) * .5, y: e.y + (b.y - e.y) * .5 }); this.hurt(b, d.dmg, false); } } if (Math.abs(b.x - e.x) > 2) e.f = b.x > e.x ? 1 : -1; };
       if (!d.siege) { const u = this.near(s.units, e.x, e.y, Math.max(70, d.range + 14), u => u.hp > 0); if (u) { const g = Math.hypot(u.x - e.x, u.y - e.y) - D.UNIT[u.k].r; if (g <= d.range) return hitB(u); if (this.clear(e.x, e.y, u.x, u.y)) return this.move(e, u.x - e.x, u.y - e.y, sp); } }
       let b = null, bd = 1e9; for (const o of s.blds) { if (o.k === 'wall') continue; const g = this.edge(e, o); if (g < bd) { bd = g; b = o; } }

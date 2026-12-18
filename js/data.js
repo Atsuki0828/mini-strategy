@@ -6,7 +6,7 @@
     HQ: { x: 12, y: 23 },
     LANES: [{ x: 63, y: 24, name: '東' }, { x: 46, y: 0, name: '北' }, { x: 46, y: 47, name: '南' }],
     WIN_WAVE: 20, FIRST_WAVE: 45, WAVE_GAP: 25, POP_BASE: 4, POP_MAX: 30,
-    START: { gold: 320, wood: 320, stone: 130 }, HQ_INCOME: 4, SAVE_VERSION: 1,
+    START: { gold: 320, wood: 320, stone: 130 }, HQ_INCOME: 4, SAVE_VERSION: 2,
     RES: ['gold', 'wood', 'stone'], RES_NAME: { gold: '金', wood: '木', stone: '石' },
 
     // 地形。density は 1 を超えてよい（1 に丸めないこと）
@@ -22,18 +22,18 @@
     // cost は [金, 木, 石]。scale は同じ種類を建てるごとの値上がり率
     BUILD: {
       hq:       { name: '本拠地', size: 2, hp: 1600, cost: [0, 0, 0], desc: '落とされると敗北' },
-      mine:     { name: '鉱山', size: 2, hp: 320, cost: [100, 50, 0], time: 3, scale: 1.42, prod: 'gold', base: 9, desc: '金を産出。鉱脈に重ねるほど多い' },
+      mine:     { name: '鉱山', size: 2, hp: 320, cost: [100, 50, 0], time: 3, scale: 1.42, prod: 'gold', base: 8, desc: '金を産出。鉱脈に重ねるほど多い' },
       lumber:   { name: '伐採所', size: 2, hp: 300, cost: [60, 80, 0], time: 3, scale: 1.42, prod: 'wood', base: 8, desc: '木を産出。森に重ねるほど多い' },
-      quarry:   { name: '採石場', size: 2, hp: 360, cost: [80, 40, 0], time: 3, scale: 1.42, prod: 'stone', base: 6.5, desc: '石を産出。丘に重ねるほど多い' },
+      quarry:   { name: '採石場', size: 2, hp: 360, cost: [80, 40, 0], time: 3, scale: 1.42, prod: 'stone', base: 5, desc: '石を産出。丘に重ねるほど多い' },
       house:    { name: '家', size: 2, hp: 260, cost: [90, 60, 20], time: 3, scale: 1.06, pop: [2, 4, 6], desc: '人口上限を増やす' },
       barracks: { name: '兵舎', size: 2, hp: 520, cost: [150, 120, 50], time: 5, scale: 1.2, desc: '兵を訓練する' },
-      tower:    { name: '矢の塔', size: 2, hp: 460, cost: [120, 140, 60], time: 4, scale: 1.08, range: 175, dmg: 13, rate: .75, shot: 420, desc: '速射。単体に強い' },
+      tower:    { name: '矢の塔', size: 2, hp: 460, cost: [120, 120, 80], time: 4, scale: 1.08, range: 175, dmg: 13, rate: .75, shot: 420, desc: '速射。単体に強い' },
       cannon:   { name: '砲の塔', size: 2, hp: 560, cost: [200, 120, 160], time: 5, scale: 1.08, range: 195, dmg: 34, rate: 2.1, shot: 260, aoe: 56, need: 'cannon', desc: '範囲攻撃。群れに強い' },
-      frost:    { name: '氷の塔', size: 2, hp: 420, cost: [160, 80, 140], time: 4, scale: 1.08, range: 150, dmg: 6, rate: 1.1, shot: 340, aoe: 44, slow: .5, slowT: 2, need: 'frost', desc: '敵の足を遅くする' },
+      frost:    { name: '氷の塔', size: 2, hp: 420, cost: [160, 80, 140], time: 4, scale: 1.08, range: 150, dmg: 6, rate: 1.1, shot: 340, aoe: 44, slow: .5, slowT: 2, need: 'frost', desc: '減速中の敵に砲撃が効く' },
       wall:     { name: '壁', size: 1, hp: 420, cost: [0, 0, 14], time: 1, scale: 1, desc: '敵の道をふさぎ、遠回りさせる' },
     },
     BUILD_ORDER: ['mine', 'lumber', 'quarry', 'tower', 'barracks', 'house', 'wall', 'cannon', 'frost'],
-    LV_PROD: [1, 1.4, 1.8], LV_DMG: [1, 1.6, 2.5], LV_HP: [1, 1.4, 1.9], LV_RANGE: [1, 1.08, 1.16], LV_TRAIN: [1, 1.5, 2.1],
+    LV_PROD: [1, 1.35, 1.65], LV_DMG: [1, 1.6, 2.5], LV_HP: [1, 1.4, 1.9], LV_RANGE: [1, 1.08, 1.16], LV_TRAIN: [1, 1.5, 2.1],
     UPGRADE_COST: [0, 1.1, 2.0], REFUND: .6, HILL_RANGE: 1.1,
 
     UNIT: {
@@ -51,15 +51,32 @@
       shaman: { name: '射手',   hp: 38,  speed: 44, range: 115, dmg: 8, rate: 1.4, r: 8,  pt: 1.8, from: 5,  gold: 5, shot: 240 },
       brute:  { name: '重装',   hp: 190, speed: 34, range: 28, dmg: 18, rate: 1.3, r: 13, pt: 4,   from: 7,  gold: 10, heavy: true },
       ram:    { name: '破城槌', hp: 260, speed: 30, range: 26, dmg: 46, rate: 2.0, r: 14, pt: 5.5, from: 9,  gold: 14, heavy: true, siege: true },
-      boss:   { name: '将軍',   hp: 1500, speed: 27, range: 40, dmg: 60, rate: 1.6, r: 22, pt: 0,  from: 99, gold: 150, heavy: true },
+      boss:   { name: '将軍',   hp: 1800, speed: 27, range: 40, dmg: 60, rate: 1.6, r: 22, pt: 0,  from: 99, gold: 150, heavy: true },
     },
     DIFF: {
       easy:   { name: 'やさしい', pt: .7,  hp: .85 },
       normal: { name: 'ふつう',   pt: 1.0, hp: 1.15 },
-      hard:   { name: 'むずかしい', pt: 1.45, hp: 1.4 },
+      hard:   { name: 'むずかしい', pt: 1.32, hp: 1.32 },
     },
     wavePoints: n => 3 + n * 2.5 + Math.pow(n, 1.6) * .45,
-    waveHp: n => 1 + (n - 1) * .1 + Math.max(0, n - 20) * .12,
+    waveHp: n => 1 + (n - 1) * .1 + Math.max(0, n - 10) * .045 + Math.max(0, n - 20) * .12,
+
+    PRIORITY: { front: '先頭', heavy: '重装', fast: '走狗' },
+    SHATTER: 1.3, EARLY_GOLD: 5,
+    COMMAND_CD: 35,
+    COMMAND: {
+      assault: { name: '総攻撃', cost: [160, 80, 0], duration: 12, power: 1.5 },
+      snare: { name: '足止め', cost: [0, 100, 120], duration: 10, speed: .5 },
+      repair: { name: '緊急修復', cost: [80, 0, 180], heal: .3 },
+    },
+    // 特殊な襲撃でも波全体の予算は同じ。主力は一方向へ集中する
+    RAIDS: {
+      4: { name: '疾走隊', unit: 'runner', share: .55 },
+      8: { name: '弓兵の伏撃', unit: 'shaman', share: .5 },
+      12: { name: '城門破り', unit: 'ram', share: .45 },
+      16: { name: '鉄の行軍', unit: 'brute', share: .55 },
+      19: { name: '最後の急襲', unit: 'runner', share: .4 },
+    },
 
     // eff: [対象, 項目, 倍率]。unlock は建物・兵の解放
     TECH: {
@@ -91,7 +108,7 @@
       mend:   { name: '夜なべ仕事', eff: [['build', 'regen', 3]], desc: '建物の自動修復が3倍' },
       cache:  { name: '隠し倉庫', gain: [350, 350, 250], desc: '金350・木350・石250をすぐ得る' },
     },
-    BOON_EVERY: 5, TRADE: [100, 60],
+    BOON_EVERY: 5, TRADE: [100, 70],
     BRANCH: ['工学', '軍制', '塔'],
   };
   G.D = D;

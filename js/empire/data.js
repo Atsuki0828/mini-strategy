@@ -2,6 +2,11 @@
 (function (G) {
   const E = G.E = {
     VERSION: 2, REGIONS: 58, NATIONS: 8, MAPW: 1920, MAPH: 1280,
+    FORMATION: {
+      line: { name: '横陣', width: 2.2, gap: 25, hint: '前衛の後ろに射手と攻城兵を置く' },
+      spread: { name: '散開', width: 3, gap: 46, hint: '間隔を広げて砲撃の巻き添えを減らす' },
+      column: { name: '縦陣', width: .6, gap: 24, hint: '狭い道を少人数ずつ進む' },
+    },
     GOODS: ['gold', 'food', 'wood', 'stone', 'copper', 'horse', 'iron', 'spice', 'coal'],
     GOOD: {
       gold:   { name: '金', era: 0, price: 1, color: '#ecc45c' },

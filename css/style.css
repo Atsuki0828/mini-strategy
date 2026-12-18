@@ -287,3 +287,19 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0 0 14px}dt{c
 }
 [data-act="empire"] small{font:500 12px system-ui,sans-serif;color:#f0dab4;margin-left:12px}
 @media(max-height:480px){[data-screen="title"] [data-act="empire"]{min-height:38px;font-size:14px}}
+
+/* 軍議 */
+#early[data-alert="1"]{border-color:#ffb06c;color:#ffd498;background:#572f1c}
+#early.on{background:#1a514a;color:#ffde91}
+.warhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.warhead h2{margin:0}
+.report{font-size:13px;padding:7px 0;border-top:1px solid #95754f80}
+.report strong,.order b{color:var(--gold)}
+.report div{color:var(--dim);margin-top:3px}
+.summon{width:100%;margin:6px 0 14px;color:var(--gold)}
+.order{text-align:left;padding:9px 12px}
+.order .cost{display:inline-flex;margin-left:12px}
+.order small{display:block;font-size:13px;margin-top:3px}
+.order:disabled{opacity:.78;background:#101c26}
+[data-screen=council] .box p{font-size:13px;margin-bottom:8px}
+[data-screen=council] p.combo{margin:12px 0 0;color:#aad5ed}
