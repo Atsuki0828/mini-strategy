@@ -92,11 +92,11 @@
       v *= this.m(i, k === 'know' ? 'know' : f.k === 'spec' ? 'good' : k); if (f.k === 'spec' && ['gold', 'food'].includes(k)) v *= this.m(i, k); o[k] = v;
       if (D.use) for (const x in D.use) o[x] = -D.use[x] * f.w * this.fm(r)[j] * F; return o;
     },
-    regionMul(r) { const g = this.s.reg[r], i = g.own; return this.eff(r) * (g.reb > 0 ? .25 : 1 - g.un / 180) * (1 + E.FAC_ERA_OUT * this.s.nat[i].era); },
-    output(r) {
-      const g = this.s.reg[r], o = {}; if (g.own < 0 || g.occ >= 0) return o; const i = g.own, F = this.regionMul(r), tr = g.ctl * (g.reb > 0 ? .25 : 1 - g.un / 180), add = (k, v) => o[k] = (o[k] || 0) + v;
+    regionMul(r) { const g = this.s.reg[r], i = g.own; return this.eff(r) * (g.reb > 0 ? .25 : 1 - g.un / 180) * (this.besieged(r) ? .5 : 1) * (1 + E.FAC_ERA_OUT * this.s.nat[i].era); },
+    output(r, occ) {
+      const g = this.s.reg[r], o = {}; if (g.own < 0 || (g.occ >= 0 && !occ)) return o; const i = g.own, F = this.regionMul(r), tr = g.ctl * (g.reb > 0 ? .25 : 1 - g.un / 180) * (this.besieged(r) ? .5 : 1), add = (k, v) => o[k] = (o[k] || 0) + v;
       for (let j = 0; j < g.f.length; j++) { const p = this.facOut(r, j, F); for (const k in p) add(k, p[k]); }
-      add('gold', (.04 + .02 * g.pop) * tr * this.m(i, 'gold') * (this.map.regs[r].coast ? 1.12 : 1)); add('know', .007 * g.pop * tr * this.m(i, 'know') * (1 + .45 * this.behind(i)) * this.tradeKnow(i)); return o;
+      add('gold', (.04 + .02 * g.pop) * tr * this.m(i, 'gold') * (this.map.regs[r].coast ? 1.12 : 1)); add('know', (E.KNOW_POP * g.pop + (this.s.nat[i].cap === r ? E.KNOW_TOWN : 0)) * tr * (1 + .5 * this.s.nat[i].era) * this.m(i, 'know') * (1 + .45 * this.behind(i)) * this.tradeKnow(i)); return o;
     },
     /* 通商相手1国ごとに知識 +7%（交易で学問が伝わる） */
     tradeKnow(i) { const n = this.s.nat[i]; let k = 0; for (const j in n.trade) if (!this.s.nat[j].dead) k++; return 1 + .07 * k; },

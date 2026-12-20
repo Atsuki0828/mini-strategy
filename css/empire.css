@@ -266,3 +266,12 @@ details{border:1px solid #33414a;border-radius:3px;background:#13202a}summary{di
 .rgzoom button{min-width:42px;padding:4px 6px;min-height:38px;font-size:13px}
 .rgzoom button[aria-pressed=true]{color:var(--gold);border-color:var(--brass);background:#443824}
 .rgwrap #rgrid{max-width:none}
+
+/* 上部の物資：選べる数に合わせて並べる */
+#eres{display:flex}#eres button{flex:1 1 0;min-width:0}#eres button.pick{flex:0 0 30px;font:700 18px Georgia,serif;color:var(--gold);border-right:0}
+#yr.war{color:#ffb38a}
+/* 説明の吹き出し */
+#tip{position:fixed;z-index:60;max-width:min(320px,86vw);padding:9px 11px;background:#111a21f2;border:1px solid var(--brass,#ac9062);box-shadow:0 6px 18px #000a;color:#efe3cc;font-size:12.5px;line-height:1.5;pointer-events:none;border-radius:3px}
+#tip h4{margin:0 0 4px;font:600 14px var(--serif,Georgia,serif);color:#f3d79a}#tip p{margin:3px 0}#tip p.h{color:#a9b4ba;font-size:11.5px}
+#tip .tr{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #ffffff14;padding:2px 0}#tip .tr b{font-weight:600;font-variant-numeric:tabular-nums}#tip .tr.ng b{color:#ff9a76}#tip .tr.ok b{color:#9fd07a}
+[data-tip]{cursor:help}button[data-tip]{cursor:pointer}

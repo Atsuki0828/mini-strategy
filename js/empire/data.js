@@ -1,7 +1,9 @@
 /* 「国家と時代」モードの数値。バランス調整はここだけで完結する。時間の単位は 1刻（1倍速で1秒） */
 (function (G) {
   const E = G.E = {
-    VERSION: 5,
+    VERSION: 6,
+    /* 暦：始まりと終わりの年、歴史が進むほど1年が短くなる度合い */
+    CAL: [-4000, 1950], CAL_K: 5.2,
     /* 地図の大きさ。regions: 地域数  nations: 国の数  w,h: 地図の幅と高さ  pace: 時間の伸び（終わりの時期・勝利の時間にかかる）
        know: 必要な知識の伸び（省略時は pace。国あたりの地域が多い地図ほど大きくする）
        hours は目安のプレイ時間 */
@@ -50,9 +52,9 @@
     ERA: [
       { name: '石器時代', suffix: '族', know: 0, cost: {}, pow: 1, icon: 'house' },
       { name: '古代', suffix: '都市国家', know: 1400, cost: { food: 180, wood: 160 }, pow: 1.5, icon: 'barracks', culture: 0 },
-      { name: '中世', suffix: '王国', know: 15000, cost: { food: 380, stone: 260, copper: 130 }, pow: 2.2, icon: 'hq' },
-      { name: '火薬時代', suffix: '帝国', know: 52000, cost: { gold: 420, iron: 260, spice: 60 }, pow: 3.2, icon: 'cannon', culture: 1 },
-      { name: '産業時代', suffix: '連邦', know: 100000, cost: { gold: 800, iron: 420, coal: 260 }, pow: 4.8, icon: 'mine' },
+      { name: '中世', suffix: '王国', know: 22000, cost: { food: 380, stone: 260, copper: 130 }, pow: 2.2, icon: 'hq' },
+      { name: '火薬時代', suffix: '帝国', know: 78000, cost: { gold: 420, iron: 260, spice: 60 }, pow: 3.2, icon: 'cannon', culture: 1 },
+      { name: '産業時代', suffix: '連邦', know: 150000, cost: { gold: 800, iron: 420, coal: 260 }, pow: 4.8, icon: 'mine' },
     ],
     ERA_TIME: 40, TECH_NEED: 2,
     YEARS: [[0, -4000], [1500, -800], [3200, 500], [5200, 1400], [7400, 1780], [10000, 1950]], END: 10000,
@@ -68,18 +70,18 @@
       writing:  { era: 1, pair: 0, tag: 'know', name: '文字', know: 1400, eff: [['know', 1.22]], desc: '知識 +22%' },
       phalanx:  { era: 1, pair: 1, tag: 'war', name: '密集陣形', know: 1400, eff: [['inf', 1.22]], desc: '歩兵の戦力 +22%' },
       coin:     { era: 1, pair: 1, tag: 'gold', name: '貨幣', know: 1400, eff: [['gold', 1.2], ['trade', 1.15]], desc: '金 +20%・交易 +15%' },
-      feudal:   { era: 2, pair: 0, tag: 'war', name: '封建制', know: 5600, eff: [['army', 1.2], ['adm', 1.15]], desc: '兵力上限 +20%・統治力 +15%' },
-      guild:    { era: 2, pair: 0, tag: 'gold', name: '商人組合', know: 5600, eff: [['gold', 1.2], ['trade', 1.3]], desc: '金 +20%・交易 +30%' },
-      castle:   { era: 2, pair: 1, tag: 'know', name: '石造城郭', know: 5600, eff: [['fort', 1.5], ['calm', .75]], desc: '砦の守り +50%・不満 -25%' },
-      mill:     { era: 2, pair: 1, tag: 'grow', name: '水車', know: 5600, eff: [['good', 1.25]], desc: '特産品 +25%' },
-      drill:    { era: 3, pair: 0, tag: 'war', name: '常備軍', know: 13000, eff: [['inf', 1.15], ['rng', 1.15], ['upkeep', .75]], desc: '歩兵と射手 +15%・維持費 -25%' },
-      print:    { era: 3, pair: 0, tag: 'know', name: '活版印刷', know: 13000, eff: [['know', 1.3]], desc: '知識 +30%' },
-      bank:     { era: 3, pair: 1, tag: 'gold', name: '銀行', know: 13000, eff: [['gold', 1.3]], desc: '金 +30%' },
-      code:     { era: 3, pair: 1, tag: 'grow', name: '法典', know: 13000, eff: [['adm', 1.25], ['calm', .75]], desc: '統治力 +25%・不満 -25%' },
-      rail:     { era: 4, pair: 0, tag: 'war', name: '鉄道', know: 25000, eff: [['move', 1.8], ['adm', 1.1]], desc: '行軍 +80%・統治力 +10%' },
-      steam:    { era: 4, pair: 0, tag: 'grow', name: '蒸気機関', know: 25000, eff: [['good', 1.35]], desc: '特産品 +35%' },
-      medicine: { era: 4, pair: 1, tag: 'know', name: '近代医学', know: 25000, eff: [['cap', 1.3]], desc: '人口上限 +30%' },
-      press:    { era: 4, pair: 1, tag: 'gold', name: '新聞', know: 25000, eff: [['dip', 2], ['calm', .8]], desc: '各国との友好が深まる・不満 -20%' },
+      feudal:   { era: 2, pair: 0, tag: 'war', name: '封建制', know: 8100, eff: [['army', 1.2], ['adm', 1.15]], desc: '兵力上限 +20%・統治力 +15%' },
+      guild:    { era: 2, pair: 0, tag: 'gold', name: '商人組合', know: 8100, eff: [['gold', 1.2], ['trade', 1.3]], desc: '金 +20%・交易 +30%' },
+      castle:   { era: 2, pair: 1, tag: 'know', name: '石造城郭', know: 8100, eff: [['fort', 1.5], ['calm', .75]], desc: '砦の守り +50%・不満 -25%' },
+      mill:     { era: 2, pair: 1, tag: 'grow', name: '水車', know: 8100, eff: [['good', 1.25]], desc: '特産品 +25%' },
+      drill:    { era: 3, pair: 0, tag: 'war', name: '常備軍', know: 19000, eff: [['inf', 1.15], ['rng', 1.15], ['upkeep', .75]], desc: '歩兵と射手 +15%・維持費 -25%' },
+      print:    { era: 3, pair: 0, tag: 'know', name: '活版印刷', know: 19000, eff: [['know', 1.3]], desc: '知識 +30%' },
+      bank:     { era: 3, pair: 1, tag: 'gold', name: '銀行', know: 19000, eff: [['gold', 1.3]], desc: '金 +30%' },
+      code:     { era: 3, pair: 1, tag: 'grow', name: '法典', know: 19000, eff: [['adm', 1.25], ['calm', .75]], desc: '統治力 +25%・不満 -25%' },
+      rail:     { era: 4, pair: 0, tag: 'war', name: '鉄道', know: 36000, eff: [['move', 1.8], ['adm', 1.1]], desc: '行軍 +80%・統治力 +10%' },
+      steam:    { era: 4, pair: 0, tag: 'grow', name: '蒸気機関', know: 36000, eff: [['good', 1.35]], desc: '特産品 +35%' },
+      medicine: { era: 4, pair: 1, tag: 'know', name: '近代医学', know: 36000, eff: [['cap', 1.3]], desc: '人口上限 +30%' },
+      press:    { era: 4, pair: 1, tag: 'gold', name: '新聞', know: 36000, eff: [['dip', 2], ['calm', .8]], desc: '各国との友好が深まる・不満 -20%' },
     },
     CULTURE: [[
       { k: 'river', name: '大河の民', eff: [['food', 1.2], ['cap', 1.15]], desc: '食料 +20%・人口上限 +15%' },
@@ -114,6 +116,8 @@
        地域の効率は 統治 × 首都からの隔たり（1地域ごとに CAP_HOP、最低 CAP_MIN）× 代官（GOV_EFF）。合わせて最低 MIN_EFF */
     REACH: 3, FALL: .08, FLOOR: .2, MIN_EFF: .1, CAP_HOP: .045, CAP_MIN: .62, GOV_EFF: .9,
     /* 市場で学者を招いて知識を買う。1回 KNOW_LOT、値段は時代とともに上がり、買われるほど高くなる */
+    /* 住民1人あたりと首都の町が生む知識（毎刻、時代で伸びる） */
+    KNOW_POP: .02, KNOW_TOWN: .25,
     KNOW_LOT: 60, KNOW_PRICE: 24, KNOW_UP: 1.05,
     FAC_ERA: [.5, .75, 1.1, 1.6, 2.1], FAC_MORE: .07, FAC_UPKEEP: .012, FAC_ERA_OUT: .14,
     /* 代官の重点 */
@@ -133,6 +137,12 @@
       trade:  { name: '交易の国', trait: '交易 +25%', eff: [['trade', 1.25]], war: .7, gold: 1.5, know: 1, grow: 1, cult: [['sea'], ['parl', 'craft']] },
       sage:   { name: '学問の国', trait: '不満 -10%', eff: [['calm', .9]], war: .65, gold: 1, know: 1.4, grow: 1.05, cult: [['river', 'sea'], ['parl']] },
     },
+    /* 戦争。SIEGE: 兵種ごとの包囲する力  GAR: 守備隊（基本・人口1あたり・砦1つあたり・時代ごとの伸び・首都の倍率・1刻の回復・占領地の倍率）
+       DMG: 包囲の力1あたり1刻に削る守備兵  MIN: 守備の何倍の力がないと包囲が進まないか  FORT: 砦1つで包囲が遅くなる割合  SIE_FORT: 攻城兵器1台で速まる割合
+       BITE: 守備兵1人が1刻に包囲側を倒す数  OCC_OUT: 占領地の産出のうち占領国に入る割合  OCC_UN: 占領中に1刻で増える不満
+       LOOT: 占領したときの略奪の上限  REIN: 補充（何刻ごと・費用の割合）  ATTR: 敵地で1刻に兵が倒れる割合（兵数の平方根あたり） */
+    WAR: { SIEGE: { inf: 1, rng: .8, cav: .7, sie: 3 }, GAR: { base: 3, pop: .35, fort: 3.5, era: .25, cap: 1.5, regen: .03, occ: .4 }, DMG: .035, MIN: .35, FORT: .4, SIE_FORT: .25, BITE: .004, OCC_OUT: .3, OCC_UN: .04,
+      LOOT: { gold: 60, food: 80 }, REIN: { every: 4, cost: .7 }, ATTR: .0018 },
     /* 統治力。地域の数がこれを超えると、全土の統治が下がり不満が増える */
     ADM: { base: 5, era: 3.2, fresh: .6, vassal: 1.2, ctl: .04, unrest: 8 },
     REBEL: { at: 40, max: 2, time: 110 },
