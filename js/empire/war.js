@@ -24,7 +24,7 @@
     /* 1刻に削れる守備兵の数。兵が少なすぎると（守備の MIN 倍未満）まったく進まない */
     siegeRate(r, l, P = this.siegePow(l), Gp = this.garPow(r)) {
       if (!l.length || P < Gp * E.WAR.MIN) return 0; const g = this.s.reg[r], f = g.occ >= 0 ? 0 : this.count(r, 'fort') * this.m(g.own, 'fort'), sie = l.reduce((s, a) => s + a.u.sie, 0);
-      return E.WAR.DMG * P * (1 + E.WAR.SIE_FORT * Math.min(sie, 2 + f * 2)) / (1 + E.WAR.FORT * f) / E.ERA[this.s.nat[this.ctrl(r)].era].pow;
+      const v = E.WAR.DMG * P * (1 + E.WAR.SIE_FORT * Math.min(sie, 2 + f * 2)) / (1 + E.WAR.FORT * f) / E.ERA[this.s.nat[this.ctrl(r)].era].pow; return v / (1 + v * E.WAR.SLOW / (this.garMax(r) || 1));
     },
     tickSiege(r) {
       const g = this.s.reg[r], c = this.ctrl(r); if (c < 0) return; const l = this.besiegers(r), def = this.at(r).some(a => a.own >= 0 && !a.bat && this.friendly(c, a.own));
@@ -44,7 +44,7 @@
     /* 自国内で止まっている部隊は、兵営があれば費用を払って減った兵を少しずつ補充する */
     reinforce(i) {
       const n = this.s.nat[i], R = E.WAR.REIN; if ((this.s.e + i) % R.every) return; if (!this.regsOf[i].some(r => this.count(r, 'camp'))) return;
-      for (const a of this.s.arm) { if (a.own !== i || a.bat || a.path.length || this.ctrl(a.r) !== i || this.besieged(a.r) || !a.pk) continue; const g = this.s.reg[a.r]; if (g.pop < 2 || this.army(i) >= this.cap(i)) continue;
+      for (const a of this.s.arm) { if (a.own !== i || a.norein || a.bat || a.path.length || this.ctrl(a.r) !== i || this.besieged(a.r) || !a.pk) continue; const g = this.s.reg[a.r]; if (g.pop < 2 || this.army(i) >= this.cap(i)) continue;
         const k = E.ROLES.filter(k => (a.pk[k] || 0) - a.u[k] >= 1 && (E.ROLE[k].era || 0) <= n.era).sort((x, y) => (a.pk[y] - a.u[y]) - (a.pk[x] - a.u[x]))[0]; if (!k) continue;
         const c = this.unitCost(i, k); for (const x in c) c[x] = Math.ceil(c[x] * R.cost); if (!this.pay(i, c)) continue; const t = sum(a.u); a.u[k] = Math.round(a.u[k]) + 1; a.mor = (a.mor * t + .7) / (t + 1); g.pop -= .2; this.fitPop(a.r); }
     },

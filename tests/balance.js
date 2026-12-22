@@ -26,5 +26,5 @@ function play(seed, diff, skill) {
 }
 if (process.argv[3]) { console.time('run'); console.log(play(101, process.argv[3], 2)); console.timeEnd('run'); process.exit(); }
 const n = +process.argv[2] || 4, rows = [];
-for (const diff of ['easy', 'normal', 'hard']) for (const skill of [2, 8]) for (let i = 1; i <= n; i++) rows.push(play(i * 101, diff, skill));
+for (const diff of (process.env.D || "easy,normal,hard").split(",")) for (const skill of [2, 8]) for (let i = 1; i <= n; i++) rows.push(play(i * 101, diff, skill));
 console.table(rows);
