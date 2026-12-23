@@ -7,7 +7,8 @@
 ## ゲーム側の決まり
 
 - 数値は `js/data.js`（国家モードは `js/empire/data.js`）に集める。
-- `js/sim.js` と `js/empire/world.js` から画面（DOM・canvas）に触らない。
+- `js/sim.js`、`js/empire/world.js`、`js/empire/field/` の `sim.js`・`battle.js` から画面（DOM・canvas）に触らない。
+- 指揮する戦闘の兵の3Dモデル（`js/empire/field/models.js`）はプログラムで組み立てる形状で、ゲーム担当が変更する。
 - 国家モードの経済の処理（`tickNation` `tickRegion` `tickGoals` など）の周期は `s.e`、軍とCPUの周期は `s.t` で数える。戦争中は `s.t` が4進む間に `s.e` が1しか進まない。
 - 研究や恩恵の効果は `mod()` で毎回計算する。値を直接書き換えると、ロード後に二重にかかる。
 - 変更後は `node --test tests/sim.test.js tests/empire.test.js` を通す。

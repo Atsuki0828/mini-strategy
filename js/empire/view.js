@@ -149,81 +149,13 @@
     }
     ring(x, y, r, k, col) { const c = this.c; c.lineCap = 'butt'; c.lineWidth = 6; c.strokeStyle = 'rgba(14,20,24,.75)'; c.beginPath(); c.arc(x, y - 4, r, 0, TAU); c.stroke(); c.lineWidth = 3.6; c.strokeStyle = col; c.beginPath(); c.arc(x, y - 4, r, -TAU / 4, -TAU / 4 + TAU * Math.min(1, k)); c.stroke(); }
     token(w, p, ui, inv, now) {
-      const c = this.c, a = p.a, own = a.own, col = own < 0 ? '#8a7a5c' : w.s.nat[own].color, era = own < 0 ? 0 : w.s.nat[own].era, k = inv * .95, n = Math.max(1, Math.round(G.World.sum(a.u))), role = E.ROLES.reduce((b, r) => a.u[r] > a.u[b] ? r : b, 'inf'), bob = a.path.length && !a.bat ? Math.abs(Math.sin(now * 6 + a.id)) * 2 : 0; c.save(); c.translate(p.x, p.y); c.scale(k, k);
+      const c = this.c, a = p.a, own = a.own, col = own < 0 ? '#8a7a5c' : w.s.nat[own].color, era = own < 0 ? 0 : w.s.nat[own].era, k = inv * .95, n = Math.max(1, Math.round(G.World.sum(a.u) * E.MEN)), role = E.ROLES.reduce((b, r) => a.u[r] > a.u[b] ? r : b, 'inf'), bob = a.path.length && !a.bat ? Math.abs(Math.sin(now * 6 + a.id)) * 2 : 0; c.save(); c.translate(p.x, p.y); c.scale(k, k);
       c.fillStyle = 'rgba(12,14,10,.35)'; c.beginPath(); c.ellipse(0, 3, 19, 6, 0, 0, TAU); c.fill(); c.fillStyle = col; c.strokeStyle = a.id === ui.arm ? '#ffe08c' : '#10181d'; c.lineWidth = a.id === ui.arm ? 3 : 1.6; c.beginPath(); c.ellipse(0, 0, 18, 7, 0, 0, TAU); c.fill(); c.stroke(); const im = G.eart.unit(role, era, col); const left = a.path.length && w.map.regs[a.path[0]].x < w.map.regs[a.r].x; c.save(); if (left) c.scale(-1, 1); c.drawImage(im, -22, -38 - bob, 44, 44); c.restore();
-      c.fillStyle = '#101d2e'; c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); c.roundRect(-12, 4, 24, 14, 2); c.fill(); c.stroke(); c.fillStyle = '#fff3d9'; c.font = '700 11px Georgia,serif'; c.textAlign = 'center'; c.fillText(n, 0, 15.6); if (a.mor < .95) { c.fillStyle = '#10181d'; c.fillRect(-13, 21, 26, 4); c.fillStyle = a.mor > .5 ? '#9fd07a' : '#ee804f'; c.fillRect(-12, 22, 24 * a.mor, 2); } c.restore();
+      c.fillStyle = '#101d2e'; c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); c.roundRect(-16, 4, 32, 14, 2); c.fill(); c.stroke(); c.fillStyle = '#fff3d9'; c.font = '700 11px Georgia,serif'; c.textAlign = 'center'; c.fillText(n, 0, 15.6); if (a.mor < .95) { c.fillStyle = '#10181d'; c.fillRect(-13, 21, 26, 4); c.fillStyle = a.mor > .5 ? '#9fd07a' : '#ee804f'; c.fillRect(-12, 22, 24 * a.mor, 2); } c.restore();
     }
     armyAt(x, y, own) { let b = null, bd = 1e9; const R = Math.max(24, 24 / this.cam.z); for (const p of this.pos || []) { const d = Math.hypot(this.dx(p.x, x), (p.y - 12 - y) * .9) - (p.a.own === own ? 5 : 0); if (d < R && d < bd) { bd = d; b = p.a; } } return b; }
     drawMini(w, cv) { const c = cv.getContext('2d'); c.drawImage(this.mini, 0, 0, cv.width, cv.height); c.drawImage(this.pol, 0, 0, cv.width, cv.height); const k = cv.width / MW, z = this.cam.z; for (const b of w.s.bat) { const g = w.map.regs[b.r]; c.fillStyle = '#ff5a36'; c.beginPath(); c.arc(g.x * k, g.y * k, 4, 0, TAU); c.fill(); } c.strokeStyle = '#fff'; c.lineWidth = 1.5; const rx = (this.cam.x - this.w / 2 / z) * k, ry = (this.cam.y - this.h / 2 / z + this.pad.top / z) * k, rw = (this.w - (this.pad.right || 0)) / z * k, rh = (this.h - this.pad.top - this.pad.bottom) / z * k; for (const o of this.wrap ? [-cv.width, 0, cv.width] : [0]) if (rx + o < cv.width && rx + o + rw > 0) c.strokeRect(rx + o, ry, rw, rh); }
   }
   G.WorldView = WorldView;
 
-  /* 戦闘画面。下絵・粒子・体力バーは防衛モードの View をそのまま使う */
-  class BattleView extends G.View {
-    minZ() { return Math.max(.42, (this.h - this.pad.top - this.pad.bottom) / (48 * 32)); }
-    overlays(b,ui,sel,labels) {
-      const c=this.c,z=this.cam.z, F=E.FIELD;
-      if (ui.prep && !labels) {
-        const p=b.spots[0], v=F.prep;
-        c.fillStyle='#307abb38'; c.strokeStyle='#98e1fc'; c.lineWidth=2/z; c.setLineDash([9/z,6/z]);
-        c.fillRect(p.x-v,p.y-2*v,2*v,4*v); c.strokeRect(p.x-v,p.y-2*v,2*v,4*v); c.setLineDash([]);
-      }
-      const placed=[];
-      for (const side of [0,1]) for (const [j,q] of b.squads[side].entries()) {
-        const info=b.squadInfo(q);
-        if (!info.list.length) continue;
-        const picked=!side && info.list.some(u=>sel.has(u.id));
-        if (labels && side===1 && z<.65 && b.squads[1].length>6 && !info.broken) continue;
-        if (!labels) {
-          if (!picked || info.stock===0 || ui.sel.length!==info.list.length) continue;
-          c.beginPath(); c.arc(info.x,info.y,b.range(info.list[0]),0,Math.PI*2);
-          c.fillStyle='#ffdc7812'; c.fill(); c.strokeStyle='#ffea96c7'; c.lineWidth=1.4/z;
-          c.setLineDash([6/z,4/z]); c.stroke(); c.setLineDash([]);
-          continue;
-        }
-        const x=info.x*z;
-        let y=Math.min(...info.list.map(u=>u.y))*z-46;
-        const warning=info.broken || info.mor<30;
-        const state=info.broken?'潰走':info.line?'固守':info.list.some(u=>u.rush>b.s.t)?'突撃':
-          info.list.some(u=>u.shaken>b.s.t)?'動揺':info.stock&&!info.ammo?'弾切れ':'';
-        const name=(side?'':(j+1)+' ')+E.ROLE[q.k].name+' '+Math.round(info.alive)+(state?' '+state:'');
-        c.save(); c.scale(1/z,1/z); c.font='bold 12px "Noto Sans JP","Yu Gothic UI",sans-serif';
-        const width=c.measureText(name).width+18;
-        while (placed.some(a=>Math.abs(y-a.y)<26 && Math.abs(x-a.x)<(width+a.width)/2+4)) y-=26;
-        placed.push({x,y,width});
-        c.translate(x,y);
-        c.lineWidth=1;
-        c.strokeStyle=side?'#ffc2998c':'#c9f8f9af';
-        c.beginPath(); c.moveTo(0,10); c.lineTo(0,info.y*z-y-12); c.stroke();
-        c.fillStyle=side?'#572220f5':'#0c293bf5';
-        c.strokeStyle=picked?'#ffe598':side?'#ce8664':'#8fbece';
-        c.lineWidth=picked?1.6:1;
-        c.beginPath(); c.roundRect(-width/2,-12,width,23,3); c.fill(); c.stroke();
-        c.textAlign='center'; c.fillStyle=warning?'#ffa17b':picked?'#ffe599':'#fff6df'; c.fillText(name,0,2);
-        c.fillStyle='#050e19'; c.fillRect(-width/2+4,6,width-8,3);
-        c.fillStyle=warning?'#fc8161':side?'#ec936d':'#7edcc4'; c.fillRect(-width/2+4,6,(width-8)*info.mor/100,3);
-        c.restore();
-      }
-    }
-    draw(b, ui, a, dt) {
-      const c = this.c, cam = this.cam, z = cam.z, r = this.r, w = b.world, s = b.s, sel = new Set(ui.sel); this.shake = Math.max(0, this.shake - dt); const sh = this.shake * 8; c.setTransform(r, 0, 0, r, 0, 0); c.fillStyle = '#141a17'; c.fillRect(0, 0, this.w, this.h); c.setTransform(r * z, 0, 0, r * z, r * (this.w / 2 - cam.x * z + (Math.random() - .5) * sh), r * (this.h / 2 - cam.y * z + (Math.random() - .5) * sh)); c.drawImage(this.ground, 0, 0, D.W * D.TILE, D.H * D.TILE);
-      this.overlays(b,ui,sel,false);
-      const lx = e => e.px + (e.x - e.px) * a, ly = e => e.py + (e.y - e.py) * a, col = o => o < 0 ? '#8a7a5c' : w.s.nat[o].color, owner = w.s.reg[b.b.r].own; for (const u of s.units) if (sel.has(u.id) && u.order) { c.strokeStyle = u.order.attack ? 'rgba(255,214,110,.45)' : 'rgba(150,220,255,.6)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(lx(u), ly(u)); c.lineTo(u.order.x, u.order.y); c.stroke(); c.beginPath(); c.arc(u.order.x, u.order.y, 3, 0, TAU); c.stroke(); }
-      const l = s.blds.map(e => [e.y + 22, 0, e]).concat(s.units.map(e => [ly(e) + 10, 1, e]), s.foes.map(e => [ly(e) + 10, 2, e])).sort((p, q) => p[0] - q[0]);
-      for (const [, t, e] of l) { if (!t) { const im = e.k === 'hq' ? G.eart.city(Math.max(1, w.s.nat[owner].era), col(owner)) : G.art.get('buildings/' + e.k), q = e.k === 'hq' ? 84 : 64; c.drawImage(im, e.x - q / 2, e.y + 32 - q, q, q); if (e.hp < e.max) this.bar(e.x, e.y - 38, 50, e.hp / e.max, e.side ? '#e2683f' : null); continue; }
-        const x = lx(e), y = ly(e), d = e.st, n = d.r * 4.6, mv = Math.hypot(e.x - e.px, e.y - e.py) > .12, bob = mv ? Math.abs(Math.sin(s.t * 11 + e.id)) * 2.4 : 0; c.globalAlpha = .85; c.fillStyle = col(e.own); c.beginPath(); c.ellipse(x, y + d.r * .95, d.r * 1.1, d.r * .45, 0, 0, TAU); c.fill(); c.globalAlpha = 1; c.lineWidth = sel.has(e.id) ? 2.4 : 1; c.strokeStyle = sel.has(e.id) ? '#ffe08c' : t === 2 ? '#8d1f10' : 'rgba(10,16,20,.6)'; c.stroke(); c.save(); c.translate(x, y - n * .2 - bob); if (e.f < 0) c.scale(-1, 1); if (mv) c.rotate(Math.sin(s.t * 11 + e.id) * .05); if (e.broken) c.globalAlpha=.55;
-        if (e.shaken>b.s.t) c.filter='brightness(1.4)';
-        c.drawImage(G.eart.fieldUnit(e.k, e.era, col(e.own), e.side), -n / 2, -n / 2, n, n); c.restore();
-        if (sel.has(e.id)) {
-          c.save(); c.translate(x,y); c.rotate(Math.atan2(e.fy,e.fx));
-          c.fillStyle=e.broken?'#ff9874':'#ffe179'; c.strokeStyle='#624015'; c.lineWidth=1;
-          c.beginPath(); c.moveTo(19,0); c.lineTo(12,4); c.lineTo(12,-4); c.closePath(); c.fill(); c.stroke(); c.restore();
-        }
-        if (e.hp < e.max * .98) this.bar(x, y - n * .62 - 2, d.r * 2.1, e.hp / e.max, t === 2 ? '#e2683f' : null); }
-      this.overlays(b,ui,sel,true);
-      for (const p of b.shots) { const x = lx(p), arch = Math.sin(Math.PI*Math.min(1,Math.hypot(p.tx-x,p.ty-ly(p))/(p.dist||1)))*p.arc, y = ly(p)-arch, g = Math.atan2(p.ty-y, p.tx-x); if (p.aoe) { c.fillStyle = '#26282a'; c.strokeStyle = '#ffcf7a'; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, 4, 0, TAU); c.fill(); c.stroke(); } else { c.strokeStyle = p.side ? '#ff9a5c' : '#fff3cf'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x - Math.cos(g) * 9, y - Math.sin(g) * 9); c.stroke(); } }
-      for (const f of this.fx) { f.t += dt; const k = 1 - f.t / f.l; if (k <= 0) continue; c.globalAlpha = Math.min(1, k * 1.6); if (f.ring) { c.strokeStyle = f.c; c.lineWidth = 5 * k + 1; c.beginPath(); c.arc(f.x, f.y, f.ring * (1 - k * k * .7), 0, TAU); c.stroke(); } else { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 160 * dt; c.fillStyle = f.c; c.fillRect(f.x - f.s / 2, f.y - f.s / 2, f.s, f.s); } c.globalAlpha = 1; } this.fx = this.fx.filter(f => f.t < f.l); if (ui.box) { const q = ui.box; c.strokeStyle = '#f3d06a'; c.fillStyle = 'rgba(243,208,106,.15)'; c.lineWidth = 1.5 / z; c.fillRect(q.x0, q.y0, q.x1 - q.x0, q.y1 - q.y0); c.strokeRect(q.x0, q.y0, q.x1 - q.x0, q.y1 - q.y0); }
-    }
-  }
-  G.BattleView = BattleView;
 })(globalThis.MS);

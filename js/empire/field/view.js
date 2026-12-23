@@ -1,0 +1,335 @@
+/* 3D戦場の描画と視点。戦いの進行は battle.js が持ち、ここは読むだけ */
+(function (G) {
+  const T = globalThis.THREE, F = globalThis.MSF;
+  const RANKS = ['#b9bec6', '#c8a26a', '#8fc07a', '#6fb6d8', '#8f8ce0', '#d883c0', '#ffd257'];
+  const MAXSHOT = 500, MAXRING = 700;
+
+  function grass() {
+    const c = document.createElement('canvas'); c.width = c.height = 512;
+    const g = c.getContext('2d');
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 7000; i++) {
+      const v = Math.random() < 0.6 ? 150 : 255;
+      g.fillStyle = `rgba(${v},${v},${v},${Math.random() * 0.35})`;
+      g.fillRect(Math.random() * 512, Math.random() * 512, 2 + Math.random() * 3, 2 + Math.random() * 5);
+    }
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4;
+    return t;
+  }
+  const GROUND = { plain: 0x6c8242, forest: 0x55703a, hill: 0x7b7f48, mountain: 0x7a745a, desert: 0xc2a56c, marsh: 0x5c6b47 };
+
+  class FieldView {
+    constructor(canvas, hooks) {
+      this.cv = canvas; this.hooks = hooks;
+      const r = this.renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+      r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.toneMapping = T.ACESFilmicToneMapping;
+      const s = this.scene = new T.Scene();
+      this.camera = new T.PerspectiveCamera(45, 1, 0.5, 4000);
+      s.environment = new T.PMREMGenerator(r).fromScene(new T.RoomEnvironment(), 0.04).texture;
+      s.background = new T.Color(0x9bb8d3); s.fog = new T.Fog(0x9bb8d3, 600, 2000);
+      this.std = (o) => new T.MeshStandardMaterial(Object.assign({ roughness: 1, envMapIntensity: 0.25 }, o));
+      const map = grass(); map.repeat.set(180, 180);
+      this.floor = new T.Mesh(new T.PlaneGeometry(3200, 3200), this.std({ map }));
+      this.floor.rotation.x = -Math.PI / 2; this.floor.receiveShadow = true; s.add(this.floor);
+      s.add(new T.HemisphereLight(0xcfe2ff, 0x52462c, 0.95));
+      this.sun = new T.DirectionalLight(0xfff0d0, 2.4);
+      this.sun.castShadow = true; this.sun.shadow.mapSize.set(1024, 1024); this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.03;
+      s.add(this.sun, this.sun.target);
+      this.land = new T.Group(); s.add(this.land);
+      this.flags = new T.Group(); s.add(this.flags);
+      this.shots = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial(), MAXSHOT);
+      this.shots.frustumCulled = false; this.shots.count = 0; s.add(this.shots);
+      this.rings = new T.InstancedMesh(new T.RingGeometry(0.62, 0.84, 20).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0.85, depthWrite: false }), MAXRING);
+      this.rings.frustumCulled = false; this.rings.count = 0; s.add(this.rings);
+      this.mark = new T.Mesh(new T.RingGeometry(0.9, 1.25, 28).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0x55ff99, depthTest: false, transparent: true }));
+      this.mark.visible = false; s.add(this.mark);
+      this.puffGeo = new T.SphereGeometry(1, 8, 6); this.sparkGeo = new T.SphereGeometry(0.05, 4, 3);
+      this.sparkMat = { hit: new T.MeshBasicMaterial({ color: 0xff5a3c }), block: new T.MeshBasicMaterial({ color: 0xffe08a }), break: new T.MeshBasicMaterial({ color: 0x9fe4ff }) };
+      this.effects = []; this.dummy = new T.Object3D(); this.tint = new T.Color();
+      this.armies = new Map(); this.cam = { x: 0, z: 0, yaw: Math.PI / 2, pitch: 0.75, dist: 150 };
+      this.ray = new T.Raycaster(); this.plane = new T.Plane(new T.Vector3(0, 1, 0), 0);
+      this.pad = { top: 0, bottom: 0 };
+      this.input();
+    }
+
+    /* 戦いを読み込む */
+    load(b, colors) {
+      this.b = b;
+      const key = colors.join();
+      if (this.army) this.army.reset([]);
+      if (!this.armies.has(key)) this.armies.set(key, F.Models.createArmy(this.scene, RANKS, colors));
+      this.army = this.armies.get(key);
+      this.colors = colors;
+      this.clear();
+      this.landscape();
+      this.units();
+      this.overview();
+    }
+    /* 布陣を変えたあとや開始時に、兵の姿を作り直す */
+    units() {
+      const f = this.b.sim.f;
+      this.army.reset(f);
+      this.army.update(f, 0.016, 0, true);
+      this.sim = this.b.sim;
+    }
+    clear() {
+      for (const e of this.effects) { this.scene.remove(e.m); if (e.own) e.m.material.dispose(); }
+      this.effects.length = 0; this.shots.count = 0; this.rings.count = 0; this.time = 0;
+      for (const s of [...this.flags.children]) { this.flags.remove(s); s.material.map.dispose(); s.material.dispose(); }
+      this.flag = [];
+      for (const m of [...this.land.children]) { this.land.remove(m); m.geometry.dispose(); m.material.dispose(); if (m.dispose) m.dispose(); }
+    }
+    landscape() {
+      const b = this.b, g = this.land, X = b.X, Z = b.Z, rand = G.rng(b.seed + 77), d = this.dummy;
+      this.floor.material.color.setHex(GROUND[b.land] || GROUND.plain);
+      const add = (geo, mat, n, place) => {
+        const m = new T.InstancedMesh(geo, mat, n);
+        for (let i = 0; i < n; i++) { d.position.set(0, 0, 0); d.scale.set(1, 1, 1); d.rotation.set(0, 0, 0); place(i); d.updateMatrix(); m.setMatrixAt(i, d.matrix); }
+        g.add(m); return m;
+      };
+      const per = 2 * (X + Z) * 2;
+      add(new T.CylinderGeometry(0.15, 0.2, 1.2, 6), this.std({ color: 0x6b4a2a }), Math.floor(per / 8), (i) => {
+        let p = (i * 8) % per, x, z;
+        if (p < 2 * X) { x = -X + p; z = -Z - 2; } else if ((p -= 2 * X) < 2 * Z) { x = X + 2; z = -Z + p; } else if ((p -= 2 * Z) < 2 * X) { x = X - p; z = Z + 2; } else { p -= 2 * X; x = -X - 2; z = Z - p; }
+        d.position.set(x, 0.6, z);
+      });
+      const ZONE = { forest: 0x35502a, hill: 0x9a8f52, mud: 0x5a4a34 };
+      b.zones.forEach((zone, i) => {
+        const disc = new T.Mesh(new T.CircleGeometry(zone.r, 40), new T.MeshBasicMaterial({ color: ZONE[zone.type], transparent: true, opacity: 0.55, depthWrite: false }));
+        disc.rotation.x = -Math.PI / 2; disc.position.set(zone.x, 0.03 + i * 0.002, zone.z); g.add(disc);
+        if (zone.type === 'mud') return;
+        const inside = () => { const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * zone.r; d.position.set(zone.x + Math.sin(a) * r, 0, zone.z + Math.cos(a) * r); };
+        if (zone.type === 'forest') {
+          const n = Math.round(zone.r * zone.r / 45);
+          /* 木は兵が見えるように細く疎らにする */
+          add(new T.ConeGeometry(1, 1, 6), this.std({ color: 0x2f4a24, transparent: true, opacity: 0.7 }), n, () => { inside(); const h = 3 + rand() * 3; d.position.y = 2.2 + h / 2; d.scale.set(h * 0.28, h, h * 0.28); });
+        } else {
+          add(new T.DodecahedronGeometry(1), this.std({ color: 0x8b846c }), Math.round(zone.r / 3), () => { inside(); const s = 0.3 + rand() * 0.6; d.scale.set(s, s * 0.6, s); d.position.y = s * 0.2; });
+          add(new T.RingGeometry(zone.r - 1.2, zone.r, 48).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xd8c878 }), 1, () => d.position.set(zone.x, 0.08, zone.z));
+        }
+      });
+      const trees = Array.from({ length: 320 }, () => { const a = rand() * Math.PI * 2, r = 1.15 + rand() * 0.8; return { x: Math.sin(a) * r * (X + 60), z: Math.cos(a) * r * (Z + 60), h: 4 + rand() * 6 }; }).filter((t) => Math.abs(t.x) > X + 12 || Math.abs(t.z) > Z + 12);
+      add(new T.ConeGeometry(1, 1, 7), this.std({ color: b.land === 'desert' ? 0x8a7a48 : 0x2f4a24 }), trees.length, (i) => { const t = trees[i]; d.position.set(t.x, t.h * 0.6 + 0.6, t.z); d.scale.set(t.h * 0.35, t.h, t.h * 0.35); });
+      const far = b.land === 'mountain' ? 2.2 : 1;
+      add(new T.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), this.std({ color: 0x5f6f47 }), 24, (i) => { const a = (i / 24) * Math.PI * 2; d.position.set(Math.sin(a) * 1150, -1, Math.cos(a) * 1050); d.scale.set(150 + rand() * 120, (50 + rand() * 90) * far, 150 + rand() * 120); });
+    }
+
+    /* ---- 視点 ---- */
+    overview() {
+      const b = this.b, mine = b.squads.filter((q) => q.team === 0), z = mine.reduce((v, q) => v + q.z, 0) / (mine.length || 1);
+      const wide = this.cv.clientWidth / Math.max(1, this.cv.clientHeight);
+      Object.assign(this.cam, { x: -b.gap * 0.35, z, yaw: Math.PI / 2, pitch: 0.8, dist: Math.min(380, Math.max(110, b.gap * 3.2 / Math.min(1, wide + 0.35))) });
+    }
+    look(x, z) { this.cam.x = x; this.cam.z = z; }
+    zoom(k) { this.cam.dist = Math.max(8, Math.min(600, this.cam.dist * k)); }
+    pan(dx, dy) {
+      const c = this.cam, k = c.dist * 1.1 / Math.max(300, this.cv.clientHeight), sy = Math.sin(c.yaw), cy = Math.cos(c.yaw);
+      c.x += (cy * dx + sy * dy) * k; c.z += (-sy * dx + cy * dy) * k;
+      this.bound();
+    }
+    turn(dyaw, dpitch) { this.cam.yaw += dyaw; this.cam.pitch = Math.max(0.12, Math.min(1.45, this.cam.pitch + dpitch)); }
+    bound() { const c = this.cam, X = this.b.X + 30, Z = this.b.Z + 30; c.x = Math.max(-X, Math.min(X, c.x)); c.z = Math.max(-Z, Math.min(Z, c.z)); }
+    place() {
+      const c = this.cam, h = Math.cos(c.pitch) * c.dist;
+      this.camera.position.set(c.x - Math.sin(c.yaw) * h, Math.sin(c.pitch) * c.dist + 1, c.z - Math.cos(c.yaw) * h);
+      this.camera.lookAt(c.x, 1, c.z);
+      this.camera.updateMatrixWorld();
+    }
+    resize() {
+      const w = this.cv.clientWidth, h = this.cv.clientHeight;
+      if (!w || !h) return;
+      const ratio = Math.min(devicePixelRatio || 1, 1.5);
+      if (this.w !== w || this.h !== h) { this.w = w; this.h = h; this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); }
+      this.camera.aspect = w / h;
+      /* 上下の操作盤に隠れない位置が画面の中心になるようにずらす */
+      this.camera.setViewOffset(w, h, 0, (this.pad.bottom - this.pad.top) / 2, w, h);
+    }
+
+    /* ---- 入力: 1本指で移動、2本指で拡大と回転。右ドラッグで回転、ホイールで拡大 ---- */
+    input() {
+      const cv = this.cv, P = new Map();
+      let g = null;
+      cv.addEventListener('contextmenu', (e) => e.preventDefault());
+      cv.addEventListener('pointerdown', (e) => {
+        if (!this.b || !this.hooks.enabled()) return;
+        try { cv.setPointerCapture(e.pointerId); } catch (x) { /* 合成イベント */ }
+        P.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (P.size === 2) { const [a, c] = [...P.values()]; g = { two: true, d: Math.hypot(a.x - c.x, a.y - c.y), a: Math.atan2(c.y - a.y, c.x - a.x), my: (a.y + c.y) / 2 }; return; }
+        g = { x: e.clientX, y: e.clientY, moved: false, right: e.button === 2, mid: e.button === 1 };
+      });
+      cv.addEventListener('pointermove', (e) => {
+        if (!P.has(e.pointerId) || !g) return;
+        const o = P.get(e.pointerId); P.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (g.two) {
+          if (P.size < 2) return;
+          const [a, c] = [...P.values()], d = Math.hypot(a.x - c.x, a.y - c.y), ang = Math.atan2(c.y - a.y, c.x - a.x), my = (a.y + c.y) / 2;
+          this.zoom(g.d / Math.max(1, d)); this.turn(Math.atan2(Math.sin(ang - g.a), Math.cos(ang - g.a)), (my - g.my) * 0.004);
+          Object.assign(g, { d, a: ang, my }); return;
+        }
+        if (!g.moved && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 9) return;
+        g.moved = true;
+        const dx = e.clientX - o.x, dy = e.clientY - o.y;
+        if (g.right || g.mid) this.turn(-dx * 0.008, dy * 0.006); else this.pan(dx, dy);
+      });
+      const up = (e) => {
+        if (!P.delete(e.pointerId) || !g) return;
+        if (g.two) { if (!P.size) g = null; return; }
+        if (e.type === 'pointerup' && !g.moved && this.hooks.enabled()) this.tap(e.clientX, e.clientY, g.right);
+        g = null;
+      };
+      cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+      cv.addEventListener('wheel', (e) => { e.preventDefault(); if (this.b) this.zoom(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
+    }
+    ground(x, y) {
+      const r = this.cv.getBoundingClientRect();
+      this.ray.setFromCamera({ x: ((x - r.left) / r.width) * 2 - 1, y: -((y - r.top) / r.height) * 2 + 1 }, this.camera);
+      return this.ray.ray.intersectPlane(this.plane, new T.Vector3());
+    }
+    screen(x, y, z) {
+      const v = new T.Vector3(x, y, z).project(this.camera), r = this.cv.getBoundingClientRect();
+      return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height, front: v.z < 1 };
+    }
+    /* 押した場所にある分隊（旗か兵）と地面の位置を知らせる */
+    tap(x, y, right) {
+      let squad = -1, best = 34;
+      for (const q of this.b.squads) {
+        const s = this.flag[q.id];
+        if (!s || !s.visible) continue;
+        const p = this.screen(s.position.x, s.position.y, s.position.z), d = Math.hypot(p.x - x, (p.y - y) * 1.6);
+        if (p.front && d < best) { best = d; squad = q.id; }
+      }
+      const at = this.ground(x, y);
+      if (squad < 0) {
+        let near = 26;
+        for (const f of this.b.sim.f) {
+          if (f.hp <= 0 || f.squad < 0) continue;
+          const p = this.screen(f.x, 1, f.z), d = Math.hypot(p.x - x, p.y - y);
+          if (p.front && d < near) { near = d; squad = f.squad; }
+        }
+      }
+      let structure = null;
+      if (squad < 0 && at) structure = this.b.sim.f.find((f) => f.structure && f.hp > 0 && Math.hypot(f.x - at.x, f.z - at.z) < f.radius + 4) || null;
+      this.hooks.tap({ squad, structure, x: at ? at.x : null, z: at ? at.z : null, right });
+    }
+
+    /* ---- 旗 ---- */
+    banner(q, text, selected) {
+      let s = this.flag[q.id];
+      if (!s) {
+        const c = document.createElement('canvas'); c.width = 256; c.height = 72;
+        const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace;
+        s = this.flag[q.id] = new T.Sprite(new T.SpriteMaterial({ map, depthTest: false, sizeAttenuation: false, transparent: true }));
+        s.renderOrder = 5; s.center.set(0.5, 0); this.flags.add(s);
+      }
+      const key = text.join('|') + selected;
+      if (s.userData.key !== key) {
+        s.userData.key = key;
+        const c = s.material.map.image, g = c.getContext('2d');
+        g.clearRect(0, 0, 256, 72);
+        g.fillStyle = this.colors[q.team]; g.globalAlpha = 0.92; g.fillRect(8, 4, 240, 60); g.globalAlpha = 1;
+        g.strokeStyle = selected ? '#ffe27a' : '#10151d'; g.lineWidth = selected ? 8 : 3; g.strokeRect(8, 4, 240, 60);
+        g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = '#10151dcc'; g.fillStyle = '#fff';
+        g.font = '700 28px sans-serif'; g.strokeText(text[0], 128, 22); g.fillText(text[0], 128, 22);
+        g.font = '700 24px sans-serif'; g.strokeText(text[1], 128, 49); g.fillText(text[1], 128, 49);
+        s.material.map.needsUpdate = true;
+      }
+      const k = Math.min(0.16, Math.max(0.09, 62 / Math.max(360, this.h || 600))) * 0.85;
+      s.scale.set(k, k * 72 / 256, 1);
+      return s;
+    }
+
+    ping(x, z, color) {
+      const m = new T.Mesh(new T.RingGeometry(1.6, 2.4, 24).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color, transparent: true, depthWrite: false }));
+      m.position.set(x, 0.2, z); this.scene.add(m); this.effects.push({ m, own: true, t: 0, life: 0.7, ring: true });
+    }
+    puff(x, y, z, color, size, life, grow = 0) {
+      if (this.effects.length > 220) return;
+      const m = new T.Mesh(this.puffGeo, new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false }));
+      m.position.set(x, y, z); m.scale.setScalar(size * 0.3); this.scene.add(m); this.effects.push({ m, own: true, size, life, t: 0, grow });
+    }
+    spawn(e) {
+      if (e.type === 'boom') { this.puff(e.x, 0.6, e.z, 0xffa030, e.size * 0.45, 0.35); this.puff(e.x, 1, e.z, 0x6a6258, e.size * 0.6, 1.6, 1.2); return; }
+      if (e.type === 'fire') { const f = this.b.sim.f[e.by]; if (f.shot && f.shot.shape !== 'bow' && f.shot.J > 400 && !e.coax) this.puff(e.x + Math.sin(f.aim) * f.radius * 2, 1.5, e.z + Math.cos(f.aim) * f.radius * 2, e.big ? 0xffc060 : 0xd8d2c4, e.big ? 1.4 : 0.35, e.big ? 0.5 : 0.3); return; }
+      if (this.effects.length > 160 || !this.sparkMat[e.type]) return;
+      for (let i = 0; i < 2; i++) {
+        const m = new T.Mesh(this.sparkGeo, this.sparkMat[e.type]); m.position.set(e.x, 1.35, e.z); this.scene.add(m);
+        this.effects.push({ m, spark: true, t: 0, life: 0.45, v: new T.Vector3((Math.random() - 0.5) * 6, Math.random() * 4, (Math.random() - 0.5) * 6) });
+      }
+    }
+    animate(dt) {
+      for (let i = this.effects.length - 1; i >= 0; i--) {
+        const e = this.effects[i]; e.t += dt;
+        const k = e.t / e.life;
+        if (e.spark) { e.v.y -= 12 * dt; e.m.position.addScaledVector(e.v, dt); }
+        else if (e.ring) { e.m.scale.setScalar(1 + k); e.m.material.opacity = Math.max(0, 1 - k); }
+        else { e.m.scale.setScalar(e.size * (0.3 + 0.7 * Math.min(1, k * 2))); e.m.material.opacity = 0.85 * Math.max(0, 1 - k); e.m.position.y += e.grow * dt; }
+        if (k >= 1) { this.scene.remove(e.m); if (e.own) { e.m.material.dispose(); if (e.ring) e.m.geometry.dispose(); } this.effects.splice(i, 1); }
+      }
+    }
+    drawShots() {
+      let n = 0;
+      const d = this.dummy;
+      for (const p of this.b.sim.shots) {
+        if (n >= MAXSHOT) break;
+        const u = p.t / p.dur, len = Math.hypot(p.x - p.x0, p.z - p.z0), arc = p.lob ? len * 0.25 : len * 0.03;
+        const at = (k) => [p.x0 + (p.x - p.x0) * k, 1.4 + Math.sin(Math.PI * k) * arc, p.z0 + (p.z - p.z0) * k];
+        const a = at(u), c = at(Math.min(1, u + 0.02));
+        d.position.set(a[0], a[1], a[2]); d.lookAt(c[0], c[1], c[2]);
+        const heavy = p.lob || p.J > 20000, bullet = p.w.type === 'bullet' && !heavy;
+        if (p.w.type === 'fire') { d.scale.set(0.35, 0.35, 0.9); this.tint.setHex(0xff7a1a); }
+        else if (heavy) { const s = p.J > 1e6 ? 0.55 : 0.3; d.scale.set(s, s, s * 1.3); this.tint.setHex(0x26221e); }
+        else if (bullet) { d.scale.set(0.05, 0.05, 1.6); this.tint.setHex(0xffe79a); }
+        else { d.scale.set(0.05, 0.05, p.w.shape === 'javelin' ? 1.6 : p.w.shape === 'sling' ? 0.12 : 0.85); this.tint.setHex(0x4a3320); }
+        const far = Math.max(1, Math.min(7, this.camera.position.distanceTo(d.position) / 45));
+        d.scale.x *= far; d.scale.y *= far; d.scale.z *= Math.sqrt(far);
+        d.updateMatrix(); this.shots.setMatrixAt(n, d.matrix); this.shots.setColorAt(n, this.tint); n++;
+      }
+      this.shots.count = n; this.shots.instanceMatrix.needsUpdate = true; if (this.shots.instanceColor) this.shots.instanceColor.needsUpdate = true;
+    }
+
+    /* selected: 選んでいる分隊番号の集合。dt: 進んだ戦闘の時間 */
+    draw(selected, dt, real) {
+      const b = this.b;
+      this.resize();
+      if (this.sim !== b.sim) this.units();
+      this.place();
+      const f = b.sim.f;
+      this.time += dt;
+      if (dt > 0) this.army.update(f, dt, this.time);
+      const cp = this.camera.position, order = f.map((u, i) => [Math.hypot(cp.x - u.x, cp.z - u.z, cp.y - 1), i]).sort((p, q) => p[0] - q[0]);
+      const levels = new Array(f.length).fill(1);
+      for (let i = 0; i < Math.min(32, order.length); i++) if (order[i][0] < 70) levels[order[i][1]] = 0;
+      this.army.draw(f, levels);
+      this.renderer.shadowMap.enabled = this.sun.castShadow = f.length <= 260;
+      for (const e of b.fx.splice(0)) this.spawn(e);
+      this.animate(real);
+      this.drawShots();
+      let n = 0;
+      const d = this.dummy, size = Math.max(1, this.cam.dist / 130);
+      for (const u of f) {
+        if (n >= MAXRING) break;
+        if (u.hp <= 0 || !selected.has(u.squad)) continue;
+        d.position.set(u.x, 0.12, u.z); d.rotation.set(0, 0, 0); d.scale.setScalar(Math.max(u.radius / 0.45, size)); d.updateMatrix(); this.rings.setMatrixAt(n++, d.matrix);
+      }
+      this.rings.count = n; this.rings.instanceMatrix.needsUpdate = true;
+      this.mark.visible = !!b.hero; if (b.hero) this.mark.position.set(b.hero.x, 0.2, b.hero.z);
+      for (const q of b.squads) {
+        const live = b.alive(q.id);
+        if (!live.length) { if (this.flag[q.id]) this.flag[q.id].visible = false; continue; }
+        const c = b.center(q.id), broken = live.filter((u) => u.broken).length > live.length / 2;
+        const s = this.banner(q, [`${q.team === 0 ? q.number + ' ' : ''}${q.unit}`, `${Math.round(live.length * q.weight)}名${broken ? '　潰走' : ''}`], selected.has(q.id));
+        s.visible = true; s.position.set(c.x, 4 + this.cam.dist * 0.012, c.z);
+      }
+      for (const u of f) {
+        if (!u.hq && !u.structure) continue;
+        const s = this.banner({ id: 1000 + u.i, team: u.team }, [u.hq ? '本拠地' : '塔', u.hp > 0 ? `${Math.ceil(u.hp / u.hpMax * 100)}%` : '陥落'], false);
+        s.position.set(u.x, 9, u.z);
+      }
+      const e = Math.max(30, Math.min(160, this.cam.dist * 0.7));
+      this.sun.target.position.set(this.cam.x, 0, this.cam.z); this.sun.position.set(this.cam.x + e, e * 1.7, this.cam.z + e * 0.7);
+      if (Math.abs(e - (this.shade || 0)) > (this.shade || 0) * 0.1) { this.shade = e; Object.assign(this.sun.shadow.camera, { left: -e, right: e, top: e, bottom: -e, near: 1, far: e * 5 }); this.sun.shadow.camera.updateProjectionMatrix(); }
+      this.renderer.render(this.scene, this.camera);
+    }
+  }
+  G.FieldView = FieldView;
+})(globalThis.MS);

@@ -72,8 +72,10 @@
       this.seed = (world.seed ^ (b.r * 991) ^ (b.id * 7919)) >>> 0;
       this.fort = b.fort ? world.count(b.r, 'fort') : 0;
       this.over = false; this.win = false; this.started = false; this.rallyReady = 0; this.think = 0;
+      this.fx = []; this.lost = null;
       this.squads = [];
       [this.mySide, 1 - this.mySide].forEach((sd, team) => this.muster(team, S[sd]));
+      let number = 0; for (const q of this.squads) if (q.team === 0) q.number = ++number;
       this.layout(); this.build();
     }
 
@@ -230,6 +232,16 @@
       return done ? null : kind === 'volley' ? '射撃できる分隊の準備を待ってください' : '突撃の準備中です';
     }
 
+    /* 分隊の1人を自分で動かす。もう一度呼ぶと任せる */
+    possess(id) {
+      if (this.hero) { this.hero.player = false; this.hero = null; }
+      const live = id === null ? [] : this.alive(id);
+      if (!live.length || this.squads[id].team !== 0) return null;
+      const c = this.center(id);
+      this.hero = live.reduce((a, f) => (Math.hypot(f.x - c.x, f.z - c.z) < Math.hypot(a.x - c.x, a.z - c.z) ? f : a));
+      this.hero.player = true; this.input = {};
+      return this.hero;
+    }
     alive(id) { return this.byId[id].filter((f) => f.hp > 0); }
     center(id) {
       const l = this.alive(id), n = l.length || 1;
@@ -272,7 +284,18 @@
       const s = this.sim;
       if (s.time >= this.think) { this.think = s.time + 1.5; this.plan(); }
       for (const f of s.f) this.controls[f.i] = this.pilots[f.i].act(s, f, DT);
+      const hero = this.hero;
+      if (hero) {
+        if (hero.hp <= 0) this.possess(null);
+        else {
+          const i = this.input, o = s.f[hero.target], c = { mx: i.mx || 0, mz: i.mz || 0, heavy: !!i.heavy, dodge: !!i.dodge, guard: !!i.guard };
+          const close = o && hero.atk && Math.hypot(o.x - hero.x, o.z - hero.z) < hero.atk.light.reach + o.radius + 0.5;
+          if (hero.shot && !close) c.fire = !!i.attack; else c.light = !!i.attack;
+          this.controls[hero.i] = c; i.heavy = i.dodge = false;
+        }
+      }
       Sim.step(s, this.controls, DT);
+      if (this.fx.length < 300) this.fx.push(...s.events);
       if (s.over) this.end(s.winner === 0);
     }
     end(win) { this.over = true; this.win = win; }

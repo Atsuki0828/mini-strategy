@@ -3,7 +3,9 @@
   const E = G.E, D = G.D, T = D.TILE, $ = s => document.querySelector(s), KEY = 'mini-strategy-empire', SLOT = n => KEY + '-s' + n, OPT = 'mini-strategy-opt', sum = G.World.sum;
   const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }, del(k) { try { localStorage.removeItem(k); } catch (e) { /* 保存できない環境 */ } } };
   let slot = 1, mapk = 'earth', size = 'm', wrapOn = false, civ = 0, regSel = null, w, view, bv, bt = null, speed = 1, paused = true, modal = null, arg = null, acc = 0, last = 0, hudT = 0, toastT = 0, sig = '', hold = false, tab = 'b', diff = 'normal', news = [], prompted = new Set(), terms = { regs: [], gold: 0 }, lot = 20;
-  const ui = { sel: -1, arm: 0 }, bu = { sel: [], box: null, boxMode: false, speed: 1, pause: false };
+  const ui = { sel: -1, arm: 0 }, bu = { sel: new Set(), speed: 1, pause: false, prep: false, multi: false, sig: '' };
+  /* 兵の数は名数で見せる（戦略の兵1 = E.MEN 名） */
+  const men = v => Math.round(v * E.MEN);
   const me = () => w.s.nat[w.s.me], ico = (a, n = 64, c = '') => `<canvas width="${n}" height="${n}" class="${c}" data-art="${a}"></canvas>`, fmt = v => Math.abs(v) >= 10000 ? (v / 1000).toFixed(0) + 'k' : Math.floor(v), net = v => { const y = v / (w ? w.perStep() : 1), a = Math.abs(y); return (y >= 0 ? '+' : '−') + (a >= 1000 ? (a / 1000).toFixed(1) + 'k' : a >= 10 ? a.toFixed(0) : a.toFixed(1)); }, dur = n => w.yrs(n), durT = n => w.yrs(n, true);
   const cost = c => `<span class="gc">${Object.keys(c).filter(k => c[k]).map(k => `<span class="${(k === 'know' ? me().know : me().stock[k]) < c[k] ? 'no' : ''}" title="${k === 'know' ? '知識' : E.GOOD[k].name}">${ico('good|' + k, 32)}${c[k]}</span>`).join('')}</span>`;
   const toast = (s, bad) => { const t = $('#toast'); t.textContent = s; t.className = 'show' + (bad ? ' bad' : ''); toastT = 2.8; if (bad) G.sfx.play('bad'); };
@@ -91,25 +93,25 @@
     if (w.over(i) < .5) for (const r of R) for (const a of w.map.regs[r].adj) if (s.reg[a.id].own < 0 && !s.reg[a.id].set && w.cross(i, a) && w.has(i, w.settleCost(i, a.id))) return ['入植', `隣の${w.rname(a.id)}に入植できます`, 'jump', a.id, '行く'];
     if (w.inWar(i)) return ['戦争', '部隊を選び、敵の地域をタップして進軍します', 'sheet', 'wars', '戦況']; if (R.length < 3) return ['拡張', '食料と木をためて、隣の未開地に入植しましょう', null]; const nx = E.ERA[n.era + 1]; return nx ? ['目標', `${nx.name}まで知識あと${Math.max(0, Math.ceil(w.eraCost(n.era + 1).know - n.know))}`, 'sheet', 'era', '見る'] : ['目標', `覇権・${E.PROJECT.name}・${E.COUNCIL.name}のどれかで勝利`, 'sheet', 'nation', '国'];
   }
-  function psig() { const a = arm(), g = ui.sel >= 0 ? w.s.reg[ui.sel] : null, n = me(), st = E.GOODS.map(k => n.stock[k] / 6 | 0).join(); if (a) return 'a' + [a.id, a.norein ? 1 : 0, w.gar(a.r) | 0, w.depth(a), E.ROLES.map(k => Math.round(a.u[k])), a.bat, a.path.length, a.path[0], a.r, a.mor * 10 | 0, w.at(a.r).length, w.s.reg[a.r].siege?.p * 20 | 0]; if (g) return 'r' + [ui.sel, g.own, g.occ, g.pop | 0, g.ctl * 20 | 0, g.f.map(f => f.k + f.w + (f.b > 0 ? 'b' : '')).join(''), g.gov, w.jobs(ui.sel), g.rq.length, g.set?.left | 0, Math.round(g.un), g.reb, tab, st, w.at(ui.sel).length, g.siege?.p * 20 | 0]; return 'n' + advice().join(); }
+  function psig() { const a = arm(), g = ui.sel >= 0 ? w.s.reg[ui.sel] : null, n = me(), st = E.GOODS.map(k => n.stock[k] / 6 | 0).join(); if (a) return 'a' + [a.id, a.norein ? 1 : 0, w.gar(a.r) | 0, w.depth(a), E.ROLES.map(k => men(a.u[k])), a.bat, a.path.length, a.path[0], a.r, a.mor * 10 | 0, w.at(a.r).length, w.s.reg[a.r].siege?.p * 20 | 0]; if (g) return 'r' + [ui.sel, g.own, g.occ, g.pop | 0, g.ctl * 20 | 0, g.f.map(f => f.k + f.w + (f.b > 0 ? 'b' : '')).join(''), g.gov, w.jobs(ui.sel), g.rq.length, g.set?.left | 0, Math.round(g.un), g.reb, tab, st, w.at(ui.sel).length, g.siege?.p * 20 | 0]; return 'n' + advice().join(); }
   function panel(force) {
     if (!w || bt) return; const k = psig(); if (!force && (k === sig || hold)) return; const old = $('#epanel .row'), sx = old && k.split(',')[0] === sig.split(',')[0] ? old.scrollLeft : 0; sig = k; const i = w.s.me, n = me(), a = arm(); let h = '';
     const x = '<button data-act="close" aria-label="閉じる">閉じる</button>';
     if (a && a.own === i) {
       const role = E.ROLES.reduce((b, r) => a.u[r] > a.u[b] ? r : b, 'inf'), g = w.s.reg[a.r], foe = w.ctrl(a.r) >= 0 && w.hos[i][w.ctrl(a.r)], more = w.at(a.r).filter(o => o.own === i && !o.bat && o.corps===a.corps).length > 1;
-      h = `<div class="ph">${ico(`unit|${role}|${n.era}|${n.color}`, 96)}<div><b>${squadLabel(a)}　${Math.round(sum(a.u))}</b><p>${E.ROLES.filter(r => Math.round(a.u[r])).map(r => `${E.CORPS[a.corps]?.name||E.ROLE[r].names[n.era]}<strong>${Math.round(a.u[r])}</strong>`).join('・')}</p><p><span data-tip="mor">士気 ${Math.round(a.mor * 100)}%</span>・<span data-tip="sup:${a.id}" class="${w.depth(a)>1?'ng':'ok'}">補給距離 ${w.depth(a)}地域${w.lost(a) ? `・補充待ち${w.lost(a)}` : ''}</span>・${a.bat ? '交戦中' : a.path.length ? `${w.rname(a.path.at(-1))}へ行軍中` : foe ? (si => `<span data-tip="gar:${a.r}" class="${si.ok ? '' : 'ng'}">${si.ok ? `包囲${Math.round(si.p * 100)}%・守備隊${Math.ceil(si.gar)}・約${durT(si.eta)}で落ちる` : `守備隊${Math.ceil(si.gar)}に対して兵が足りず包囲が進みません`}</span>`)(w.siegeInfo(a.r)) : '<strong>行き先の地域をタップ</strong>'}</p></div>${x}</div><div class="acts">${a.bat ? `<button class="main" data-act="battle" data-k="${a.bat}">戦況を見る</button><button class="warn" data-act="flee">退却</button>` : `${foe && !a.path.length ? `<button class="main" data-act="assault" data-tip="txt:守備隊と正面から戦います。勝てばすぐ占領でき、負けても守備隊は減ります">強襲する<small>勝率約${Math.round(w.assaultOdds(i, a.r) * 100)}%</small></button>` : ''}${a.path.length ? '<button data-act="halt">止まる</button>' : ''}<button data-act="mdept" data-id="${a.id}" data-k="gear">装備</button><button data-act="merge" ${more ? '' : 'disabled'}>まとめる</button><button data-act="split" ${sum(a.u) >= 2 ? '' : 'disabled'}>分ける</button><button data-act="rein" aria-pressed="${!a.norein}" data-tip="txt:オンの間、兵営を持つ国の部隊は自国の領土で止まると、資源を払って減った兵を補充します">補充${a.norein ? 'オフ' : 'オン'}</button><button class="warn" data-act="disband">解散</button>`}</div>`;
-    } else if (a) { const o = a.own < 0 ? null : w.s.nat[a.own]; h = `<div class="ph">${ico(`unit|inf|${o ? o.era : 0}|${o ? o.color : '#8a7a5c'}`, 96)}<div><b>${o ? w.nname(a.own) : '土着の民'}の部隊 約${Math.round(sum(a.u))}</b><p>${E.ROLES.filter(r => Math.round(a.u[r])).map(r => `${E.ROLE[r].names[o ? o.era : 0]}${Math.round(a.u[r])}`).join('・')}</p></div>${x}</div>`; }
+      h = `<div class="ph">${ico(`unit|${role}|${n.era}|${n.color}`, 96)}<div><b>${squadLabel(a)}　${men(sum(a.u))}名</b><p>${E.ROLES.filter(r => men(a.u[r])).map(r => `${E.CORPS[a.corps]?.name||E.ROLE[r].names[n.era]}<strong>${men(a.u[r])}</strong>`).join('・')}</p><p><span data-tip="mor">士気 ${Math.round(a.mor * 100)}%</span>・<span data-tip="sup:${a.id}" class="${w.depth(a)>1?'ng':'ok'}">補給距離 ${w.depth(a)}地域${w.lost(a) ? `・補充待ち${men(w.lost(a))}名` : ''}</span>・${a.bat ? '交戦中' : a.path.length ? `${w.rname(a.path.at(-1))}へ行軍中` : foe ? (si => `<span data-tip="gar:${a.r}" class="${si.ok ? '' : 'ng'}">${si.ok ? `包囲${Math.round(si.p * 100)}%・守備隊${men(si.gar)}名・約${durT(si.eta)}で落ちる` : `守備隊${men(si.gar)}名に対して兵が足りず包囲が進みません`}</span>`)(w.siegeInfo(a.r)) : '<strong>行き先の地域をタップ</strong>'}</p></div>${x}</div><div class="acts">${a.bat ? `<button class="main" data-act="battle" data-k="${a.bat}">戦況を見る</button><button class="warn" data-act="flee">退却</button>` : `${foe && !a.path.length ? `<button class="main" data-act="assault" data-tip="txt:守備隊と正面から戦います。勝てばすぐ占領でき、負けても守備隊は減ります">強襲する<small>勝率約${Math.round(w.assaultOdds(i, a.r) * 100)}%</small></button>` : ''}${a.path.length ? '<button data-act="halt">止まる</button>' : ''}<button data-act="mdept" data-id="${a.id}" data-k="gear">装備</button><button data-act="merge" ${more ? '' : 'disabled'}>まとめる</button><button data-act="split" ${sum(a.u) >= .2 - 1e-9 ? '' : 'disabled'}>分ける</button><button data-act="rein" aria-pressed="${!a.norein}" data-tip="txt:オンの間、兵営を持つ国の部隊は自国の領土で止まると、資源を払って減った兵を補充します">補充${a.norein ? 'オフ' : 'オン'}</button><button class="warn" data-act="disband">解散</button>`}</div>`;
+    } else if (a) { const o = a.own < 0 ? null : w.s.nat[a.own]; h = `<div class="ph">${ico(`unit|inf|${o ? o.era : 0}|${o ? o.color : '#8a7a5c'}`, 96)}<div><b>${o ? w.nname(a.own) : '土着の民'}の部隊 約${men(sum(a.u))}名</b><p>${E.ROLES.filter(r => men(a.u[r])).map(r => `${E.ROLE[r].names[o ? o.era : 0]}${men(a.u[r])}`).join('・')}</p></div>${x}</div>`; }
     else if (ui.sel >= 0) {
       const r = ui.sel, g = w.s.reg[r], m = w.map.regs[r], L = E.LAND[m.land], kn = w.unlocked(i, m.good), head = (ic, extra = '') => `<div class="ph">${ic}<div><b>${m.name}</b><p>${L.name}・特産 <strong>${kn ? E.GOOD[m.good].name : '未知の資源'}</strong>${g.own >= 0 ? `・人口${g.pop.toFixed(1)}/${w.popCap(r).toFixed(0)}` : ''}</p>${extra}</div>${x}</div>`;
-      if (g.own < 0) { const c = w.settleCost(i, r); h = head(ico('good|' + (kn ? m.good : 'know'), 96), `<p>${g.set ? `${w.s.nat[g.set.by].name}が入植中（残り${dur(g.set.left)}）` : g.wild ? `土着の民がいます（強さ約${g.wild + Math.floor(g.wild / 2)}）。入植は穏やか、征服は速いが不満が残ります` : '空いた土地です。兵だけでは領土になりません'}</p>`) + `<div class="acts"><button class="main" data-act="settle" ${g.set ? 'disabled' : ''}>入植する ${cost(c)}</button>${g.wild ? '<button data-act="sheet" data-k="army">兵を送る</button>' : ''}</div>${w.over(i) + 1 > .01 && w.admLoad(i) + 1 > w.admCap(i) ? '<p class="tip ng" style="min-height:0;margin-top:6px">統治力が足りなくなり、全土の不満が高まります</p>' : ''}`; }
-      else if (g.own !== i) { const o = w.s.nat[g.own], foe = w.hos[i][w.ctrl(r)]; h = head(ico('city|' + o.era + '|' + o.color, 96), `<p>${w.nname(g.own)}領${g.occ >= 0 ? `（${w.s.nat[g.occ].name}が占領中）` : ''}${w.count(r, 'fort') ? '・砦' + w.count(r, 'fort') : ''}・${foe ? `<strong>敵国</strong>・<span data-tip="gar:${r}">守備隊 ${Math.ceil(w.gar(r))}${g.siege ? `（包囲${Math.round(w.siegeInfo(r).p * 100)}%）` : ''}</span>` : w.relWord(n.rel[g.own])}</p>`) + `<div class="acts"><button class="main" data-act="nation" data-k="${g.own}">${o.name}と外交する</button></div>`; }
+      if (g.own < 0) { const c = w.settleCost(i, r); h = head(ico('good|' + (kn ? m.good : 'know'), 96), `<p>${g.set ? `${w.s.nat[g.set.by].name}が入植中（残り${dur(g.set.left)}）` : g.wild ? `土着の民がいます（約${men(g.wild + Math.floor(g.wild / 2))}名）。入植は穏やか、征服は速いが不満が残ります` : '空いた土地です。兵だけでは領土になりません'}</p>`) + `<div class="acts"><button class="main" data-act="settle" ${g.set ? 'disabled' : ''}>入植する ${cost(c)}</button>${g.wild ? '<button data-act="sheet" data-k="army">兵を送る</button>' : ''}</div>${w.over(i) + 1 > .01 && w.admLoad(i) + 1 > w.admCap(i) ? '<p class="tip ng" style="min-height:0;margin-top:6px">統治力が足りなくなり、全土の不満が高まります</p>' : ''}`; }
+      else if (g.own !== i) { const o = w.s.nat[g.own], foe = w.hos[i][w.ctrl(r)]; h = head(ico('city|' + o.era + '|' + o.color, 96), `<p>${w.nname(g.own)}領${g.occ >= 0 ? `（${w.s.nat[g.occ].name}が占領中）` : ''}${w.count(r, 'fort') ? '・砦' + w.count(r, 'fort') : ''}・${foe ? `<strong>敵国</strong>・<span data-tip="gar:${r}">守備隊 ${men(w.gar(r))}名${g.siege ? `（包囲${Math.round(w.siegeInfo(r).p * 100)}%）` : ''}</span>` : w.relWord(n.rel[g.own])}</p>`) + `<div class="acts"><button class="main" data-act="nation" data-k="${g.own}">${o.name}と外交する</button></div>`; }
       else {
         const p = w.output(r), al = w.at(r).filter(a => a.own === i);
         const cap = n.cap === r, gv = cap ? '首都' : g.gov ? '代官・' + E.GOV[g.gov] : '直轄地';
         const idle = w.jobs(r) - w.busy(r), bl = g.f.filter(f => f.b).length;
         const yields = Object.keys(p).sort((a,b) => p[b]-p[a]).filter(k => k !== 'know' && p[k] > .08).slice(0,4);
         const status = g.occ >= 0 ? w.s.nat[g.occ].name + 'が占領中' :
-          g.siege ? `包囲 ${Math.round(w.siegeInfo(r).p * 100)}%・守備隊 ${Math.ceil(w.gar(r))}` :
+          g.siege ? `包囲 ${Math.round(w.siegeInfo(r).p * 100)}%・守備隊 ${men(w.gar(r))}名` :
           g.reb ? `反乱中（残り${dur(g.reb)}）` : '';
         h = `<div class="province">
           <div class="ph">${ico('crest|' + n.color, 128)}
@@ -122,7 +124,7 @@
             <span>人口<b>${g.pop.toFixed(1)}/${w.popCap(r).toFixed(0)}</b></span>
             <span>働き手<b class="${idle > 0 && !g.gov ? 'ng' : ''}">${w.busy(r)}/${w.jobs(r)}</b></span>
             <span>施設<b>${g.f.length-bl}${bl ? '（建設中'+bl+'）' : ''}</b></span>
-            <span data-tip="gar:${r}">守備隊<b>${Math.ceil(w.gar(r))}</b></span>
+            <span data-tip="gar:${r}">守備隊<b>${men(w.gar(r))}名</b></span>
             <span data-tip="ctl:${r}">統治<b>${Math.round(g.ctl*100)}%</b></span>
             <span data-tip="eff:${r}">効率<b>${Math.round(w.eff(r)*100)}%</b></span>
             <span data-tip="un:${r}">不満<b class="${g.un > E.REBEL.at ? 'ng' : ''}">${Math.round(g.un)}</b><span class="mood"><i style="width:${Math.min(100,g.un)}%"></i></span></span>
@@ -130,7 +132,7 @@
           ${g.occ < 0 ? `<div class="mini2">
             <button class="main" data-act="regopen" data-k="${r}">区画を開く</button>
             <button data-act="ptab" data-k="${tab === 'u' ? 'b' : 'u'}" aria-pressed="${tab==='u'}" class="${tab === 'u' ? 'on' : ''}">徴兵${g.rq.length ? '（待ち'+g.rq.length+'）' : ''}</button>
-            ${al.slice(0,1).map(a => `<button data-act="pickarm" data-k="${a.id}">部隊　${Math.round(sum(a.u))}</button>`).join('')}
+            ${al.slice(0,1).map(a => `<button data-act="pickarm" data-k="${a.id}">部隊　${men(sum(a.u))}名</button>`).join('')}
           </div>` : ''}
           ${x}
         </div>`;
@@ -230,14 +232,14 @@
     </div>`;
   }
   const skillHints={
-    medic:'周囲の味方の耐久を6秒ごとに4.5%回復',supply:'周囲の味方へ6秒ごとに弾薬を2補給',
-    engineer:'周囲の騎兵・攻城を修理し、砦を効率よく破壊',morale:'周囲の味方の士気を6秒ごとに7回復',
-    spear:'固守しながら騎兵を迎撃すると有利',shield:'固守時に正面からの被害を軽減',
-    forest:'森から攻撃すると威力が35%上昇',hill:'丘から攻撃すると威力が35%上昇',
-    recon:'広い範囲で敵を捕捉',scout:'広い範囲で敵を捕捉',ram:'本拠地と塔への攻撃に特化',
-    shock:'側面を突くと追加の攻撃補正',beast:'命中時に相手の士気を削る',
-    lancer:'助走をつけた突撃で威力上昇',anti:'騎兵と機甲部隊に追加ダメージ',
-    rapid:'短い射撃間隔。弾切れに注意',sniper:'射程は長いが再装填に時間が必要',
+    medic:'戦場で近くの味方を支える',supply:'戦場で近くの味方を支える',
+    engineer:'包囲で砦を効率よく削る',morale:'戦場で近くの味方を支える',
+    spear:'長柄の武器で戦う',shield:'盾で正面の攻撃を受ける',
+    forest:'軽装の兵。森では撃たれにくい',hill:'軽装の兵。丘の上は射撃に有利',
+    recon:'身軽で足が速い',scout:'身軽で足が速い',ram:'砦や本拠地を攻める兵器',
+    shock:'白兵で押し込む兵',beast:'大きく打たれ強い',
+    lancer:'助走をつけた突撃で威力上昇',anti:'騎兵や装甲に強い武器を持つ',
+    rapid:'短い射撃間隔',sniper:'射程は長いが再装填に時間が必要',
     recruit:'訓練が速く低コスト。長期の白兵戦は苦手'
   };
   const filters=(kit=false)=>`<div class="filters">
@@ -292,8 +294,8 @@
     <h3>訓練待ち　${g.rq.length} / 6</h3>
     ${g.rq.map((k,j)=>`<div class="equipment-row">${E.CORPS[k]?.name||E.ROLE[k].names[n.era]} <small>${j?'待機中':'訓練中'}</small></div>`).join('')||'<small>待ちなし</small>'}
     ${g.rq.length?'<button class="main" data-act="mresume">地図で訓練を進める</button>':''}`:'<p>自領の区画に兵営を建てましょう。</p>'}
-    <p>1回につき兵1、人口を0.25消費。完成後は同じ兵科の待機分隊に合流します。専門兵は時代が進んでも兵科を保ちます。</p>
-    <p>能力は同時代の基本兵種を100%とした補正です。有利な相手には指揮戦で攻撃が1.5倍になります。</p>
+    <p>1回につき兵10名、人口を0.25消費。完成後は同じ兵科の待機分隊に合流します。専門兵は時代が進んでも兵科を保ちます。</p>
+    <p>能力は同時代の基本兵種を100%とした補正です。有利な相手への1.5倍は自動戦闘の計算で、指揮する戦いでは実際の武器と防具で決まります。</p>
     <button data-act="toCamp">通常兵の徴兵へ</button>
     </aside></div>`;
   }
@@ -310,7 +312,7 @@
     const menu=[['roster','分隊編成'],['troops','兵科'],['gear','装備'],['forge','兵器工房'],['cost','軍費']];
     const active=desk.page;
     return `${back('軍事','閉じる')}<section class="arsenal">
-      <div class="strength-line"><strong>${ico('crest|'+n.color)} ${w.nname(i)}</strong><span>兵力 <b>${Math.round(w.army(i))} / ${w.cap(i)}</b></span>
+      <div class="strength-line"><strong>${ico('crest|'+n.color)} ${w.nname(i)}</strong><span>兵力 <b>${men(w.army(i))} / ${men(w.cap(i))}名</b></span>
       <span>${ico('good|gold')} ${fmt(n.stock.gold)} <small>軍費 −${annual(bill.gold)}/年</small></span>
       <span>${ico('good|food')} ${fmt(n.stock.food)} <small>兵糧 −${annual(bill.food)}/年</small></span></div>
       <nav class="folio">${menu.map(([k,name])=>`<button data-act="mdept" data-k="${k}" aria-pressed="${active===k}">${name}${k==='forge' && n.forge.length?' · '+n.forge.length:''}</button>`).join('')}</nav>
@@ -322,59 +324,59 @@
   function roster(i,n,l,a) {
     const bill=w.armyBill(i,a);
     const rows=l.map(o=>`<button class="roll" data-act="mselect" data-k="${o.id}" aria-pressed="${o===a}">
-      ${squadIcon(o)}<span><b>${squadLabel(o)}</b><small>${w.rname(o.r)}　${gearState(o)}</small></span><strong>${Math.round(sum(o.u))}</strong>
+      ${squadIcon(o)}<span><b>${squadLabel(o)}</b><small>${w.rname(o.r)}　${gearState(o)}</small></span><strong>${men(sum(o.u))}名</strong>
     </button>`).join('');
     return `<div class="mcolumns">
       <aside><h3>分隊一覧　${l.length}</h3><div class="muster">${rows}</div>
         <button data-act="toCamp">徴兵する</button></aside>
       <section>${banner(w.map.regs[a.r].land,squadLabel(a),
-        `${w.rname(a.r)}　士気 ${Math.round(100*a.mor)}%　練度 ${(a.xp||0).toFixed(1)} / ${E.SUPPLY.maxXP}　年間軍費 ${annual(bill.gold)}`)}
+        `${w.rname(a.r)}　士気 ${Math.round(100*a.mor)}%　熟練度 ${(1+(a.xp||0)).toFixed(1)} / ${1+E.SUPPLY.maxXP}　年間軍費 ${annual(bill.gold)}`)}
         ${desk.page==='gear'?equipList(i,a):formationPane(i,n,a)}
       </section></div>`;
   }
   function formationPane(i,n,a) {
-    const size=Math.round(sum(a.u)), active=!a.bat&&!a.path.length&&!(a.flee>0), amount=splitSize();
+    const size=Math.round(sum(a.u)*10)/10, active=!a.bat&&!a.path.length&&!(a.flee>0), amount=splitSize();
     const name=`<input id="armyName" value="${esc(desk.draft)}" aria-label="分隊名" maxlength="12" placeholder="分隊名（12文字まで）">`;
     return `<div class="equipment-row"><span>${gearLabel(a)}</span><button data-act="mdept" data-k="gear">装備を変更</button><button data-act="goarm" data-k="${a.id}">地図へ</button></div>
       <h3>新しい分隊を作る</h3>
       <div class="roster-line subtitles"><span>兵種</span><span>元の分隊に残す</span><span>新しい分隊へ</span></div>
       ${E.ROLES.filter(k=>a.u[k]>0).map(k=>`<div class="roster-line"><span>${ico(`unit|${k}|${n.era}|${n.color}`)}${E.CORPS[a.corps]?.name||E.ROLE[k].names[n.era]}</span>
-        <b>${Math.round(a.u[k])-(desk.pick[k]||0)}</b>
-        <span>${[-1,1].map(v=>`<button data-act="mcount" data-k="${k}" data-q="${v}" aria-label="${E.ROLE[k].name}を${v>0?'増やす':'減らす'}" ${!active || (v<0?!(desk.pick[k]>0):amount>=size-1 || desk.pick[k]>=a.u[k])?'disabled':''}>${v>0?'＋':'−'}</button>`).join(`<b>${desk.pick[k]||0}</b>`)}</span></div>`).join('')}
+        <b>${men(a.u[k]-(desk.pick[k]||0))}</b>
+        <span>${[-1,1].map(v=>`<button data-act="mcount" data-k="${k}" data-q="${v}" aria-label="${E.ROLE[k].name}を${v>0?'増やす':'減らす'}" ${!active || (v<0?!(desk.pick[k]>0):amount+1>=size-1e-6 || (desk.pick[k]||0)+1>a.u[k]+1e-6)?'disabled':''}>${v>0?'＋':'−'}</button>`).join(`<b>${men(desk.pick[k]||0)}</b>`)}</span></div>`).join('')}
       <div class="naming">${name}<button data-act="mrename">現在の隊を改名</button>
-        <button class="main" data-act="mdetach" ${active && amount>0 && amount<size?'':'disabled'}>${amount?amount+'名で編成':'兵数を選択'}</button></div>
-      <small>${!active?'行軍・退却・戦闘が終わると編成できます。':size<2?'兵が2人以上の分隊で編成できます。':
-        '兵数を選び、任意で隊名を入力します。装備は元の隊を優先し、余りは新しい隊へ移ります。'}</small><small class="insight">勝利で練度が上昇し、1段階ごとに攻撃力が3.5%上がります。補充兵が入ると平均練度は下がります。</small>`;
+        <button class="main" data-act="mdetach" ${active && amount>0 && amount<size?'':'disabled'}>${amount?men(amount)+'名で編成':'兵数を選択'}</button></div>
+      <small>${!active?'行軍・退却・戦闘が終わると編成できます。':size<2?'兵が20名以上の分隊で編成できます。':
+        '10名ずつ兵数を選び、任意で隊名を入力します。装備は元の隊を優先し、余りは新しい隊へ移ります。'}</small><small class="insight">勝利で熟練度が上がります（1〜7）。7は1の約1.5倍の兵に相当します。補充兵が入ると平均は下がります。</small>`;
   }
   function equipList(i,a) {
     const n=me(), err=w.readyError(i,a);
-    const keys=Object.keys(E.GEAR).filter(k=>a.u[E.GEAR[k].role] && E.GEAR[k].era<=n.era)
+    const keys=Object.keys(E.GEAR).filter(k=>a.u[E.GEAR[k].role] && (E.GEAR[k].era<=n.era || n.depot[k]>0 || a.kit?.[k]))
       .sort((x,y)=>Number(!!(a.kit?.[y]||n.depot[y]))-Number(!!(a.kit?.[x]||n.depot[x])));
     return `<div class="equipment-row"><span>武器・防具・携行品は各兵に1点ずつ</span><button data-act="mdept" data-k="forge">兵器工房へ</button></div>
       <div class="loadout">${E.ROLES.filter(k=>a.u[k]>0).map(k=>{
         const x=w.gearStats(a,k);
-        return `<span><b>${E.ROLE[k].name} ${Math.round(a.u[k])}</b>　攻撃 +${Math.round(x.atk*100)}%　耐久 +${Math.round(x.hp*100)}%${x.ammo?'　弾薬 +'+Math.round(x.ammo):''}${x.range?'　射程 +'+Math.round(x.range):''}</span>`;
+        return `<span><b>${E.ROLE[k].name} ${men(a.u[k])}名</b>　攻撃 +${Math.round(x.atk*100)}%　耐久 +${Math.round(x.hp*100)}%${x.ammo?'　弾薬 +'+Math.round(x.ammo):''}${x.range?'　射程 +'+Math.round(x.range):''}</span>`;
       }).join('')}</div>
       ${err?`<p class="ng">${err}</p>`:''}${filters(true)}<div class="equipment-list">
       ${keys.map(k=>{
         const g=E.GEAR[k], issued=a.kit?.[k]||0, free=w.vacant(a,k), stored=n.depot[k]||0, qty=Math.min(stored,free);
         return `<div data-entry="${k}" class="equipment-item">${gearArt(k)}<div><b>${g.name}</b>　<small>${E.ROLE[g.role].name}　${E.SLOTS[g.slot]}</small>
           <small>${gearText(g)}　金 ${annual(g.fee)}/年</small>
-          <small>在庫 ${stored}　支給 ${issued}　空き ${free}</small></div>
+          <small>在庫 ${men(stored)}人分　支給 ${men(issued)}人分　空き ${men(free)}人分</small></div>
           <button data-act="missue" data-k="${k}" data-q="-1" ${err||!issued?'disabled':''}>返却</button>
           <button data-act="missue" class="main" data-k="${k}" data-q="1" ${err||!qty?'disabled':''}>支給</button></div>`;
-      }).join('')}</div><small>1点ずつ支給・返却できます。効果は配備率に応じて兵種ごとに計算します。戦死した兵の装備は失われます。</small>`;
+      }).join('')}</div><small>1点（10人分）ずつ支給・返却できます。鹵獲した装備は時代が新しくても使えます。効果は配備率に応じて兵種ごとに計算します。戦死した兵の装備は失われます。</small>`;
   }
   function foundry(i,n) {
     const speed=w.forgeRate(i), first=n.forge[0], count=desk.batch;
     const keys=Object.keys(E.GEAR).sort((a,b)=>E.GEAR[b].era-E.GEAR[a].era);
     return `<div class="mcolumns smith">
-      <section><div class="equipment-row"><b>生産できる装備</b><span>発注数</span>
+      <section><div class="equipment-row"><b>生産できる装備</b><span>発注数（1点＝10人分）</span>
         ${[1,3,5].map(q=>`<button data-act="mbatch" data-k="${q}" aria-pressed="${count===q}">${q}点</button>`).join('')}</div>
         ${filters(true)}<div class="equipment-list">${keys.filter(k=>E.GEAR[k].era<=n.era).map(k=>{
           const g=E.GEAR[k], err=w.forgeError(i,k,count);
           return `<div data-entry="${k}" class="equipment-item recipe">${gearArt(k)}
-            <div><b>${g.name}</b>　<small>${E.ROLE[g.role].name}　${E.SLOTS[g.slot]}　在庫 ${n.depot[k]||0}</small>
+            <div><b>${g.name}</b>　<small>${E.ROLE[g.role].name}　${E.SLOTS[g.slot]}　在庫 ${n.depot[k]||0}点</small>
             <small>${gearText(g)}　維持 ${annual(g.fee)}/年</small>
             ${cost(Object.fromEntries(Object.entries(g.cost).map(([k,v])=>[k,v*count])))} <small>${err?`<em>${err}</em>`:dur(g.time*count/speed)}</small></div>
             <button data-act="mproduce" aria-label="${g.name}を${count}点生産" class="main" data-k="${k}" ${err?'disabled':''}>生産</button></div>`;
@@ -579,8 +581,8 @@
     },
     army: armyOffice,
     battle() {
-      const b = w.s.bat.find(x => x.id === arg); if (!b) return `<h2>戦いは終わりました</h2><div class="stack"><button data-act="shut">閉じる</button></div>`; const S = w.sides(b), m = S[0].some(a => a.own === w.s.me) ? 0 : 1, od = m ? 1 - w.odds(b) : w.odds(b); const card = l => { const o = l[0].own, x = o < 0 ? { name: '土着の民', color: '#8a7a5c', era: 0 } : w.s.nat[o], u = { inf: 0, rng: 0, cav: 0, sie: 0 }; l.forEach(a => E.ROLES.forEach(k => u[k] += a.u[k])); const r = E.ROLES.reduce((p, q) => u[q] > u[p] ? q : p, 'inf'); return `<div>${ico(`unit|${r}|${x.era}|${x.color}`, 96)}<b>${l[0].gar ? x.name + '守備隊' : x.name} ${Math.round(sum(u))}</b><small>${E.ROLES.filter(k => Math.round(u[k])).map(k => E.ROLE[k].names[x.era] + Math.round(u[k])).join('・')}</small></div>`; }, f = w.count(b.r, 'fort');
-      return `<h2>${w.rname(b.r)}の戦い</h2>${b.fort ? "<p>手動戦闘では本拠地が陥落すると攻撃側の勝利。敵の建物をタップして集中攻撃できる。</p>" : ""}<div class="versus">${card(S[m])}<i>対</i>${card(S[1 - m])}</div><p style="margin-bottom:4px">自動で任せた場合の勝率 約${Math.round(od * 100)}%${b.fort && f ? `・${m ? '味方' : '敵'}に砦${f}` : ''}・${E.LAND[w.map.regs[b.r].land].name}</p><div class="odds"><i style="width:${od * 100}%;background:#58b9b4"></i><i style="flex:1;background:#b8452f"></i></div><div class="stack">${b.t < 3 ? '<button class="main" data-act="lead">自分で指揮する</button>' : ''}<button data-act="autob">${b.t < 3 ? '自動で任せる' : '続ける'}</button>${b.t < 3 ? '<button data-act="alwaysauto">今後はいつも自動にする</button>' : b.t<5?'<button disabled>交戦直後は退却不可</button>':'<button class="warn" data-act="fleeb">退却する</button>'}</div>`;
+      const b = w.s.bat.find(x => x.id === arg); if (!b) return `<h2>戦いは終わりました</h2><div class="stack"><button data-act="shut">閉じる</button></div>`; const S = w.sides(b), m = S[0].some(a => a.own === w.s.me) ? 0 : 1, od = m ? 1 - w.odds(b) : w.odds(b); const card = l => { const o = l[0].own, x = o < 0 ? { name: '土着の民', color: '#8a7a5c', era: 0 } : w.s.nat[o], u = { inf: 0, rng: 0, cav: 0, sie: 0 }; l.forEach(a => E.ROLES.forEach(k => u[k] += a.u[k])); const r = E.ROLES.reduce((p, q) => u[q] > u[p] ? q : p, 'inf'); return `<div>${ico(`unit|${r}|${x.era}|${x.color}`, 96)}<b>${l[0].gar ? x.name + '守備隊' : x.name} ${men(sum(u))}名</b><small>${E.ROLES.filter(k => men(u[k])).map(k => E.ROLE[k].names[x.era] + men(u[k])).join('・')}</small></div>`; }, f = w.count(b.r, 'fort');
+      return `<h2>${w.rname(b.r)}の戦い</h2>${b.fort ? "<p>指揮する戦いでは本拠地が陥落すると攻撃側の勝利。本拠地や塔を押すと、そこへ兵を進めます。</p>" : ""}<div class="versus">${card(S[m])}<i>対</i>${card(S[1 - m])}</div><p style="margin-bottom:4px">自動で任せた場合の勝率 約${Math.round(od * 100)}%${b.fort && f ? `・${m ? '味方' : '敵'}に砦${f}` : ''}・${E.LAND[w.map.regs[b.r].land].name}</p><div class="odds"><i style="width:${od * 100}%;background:#58b9b4"></i><i style="flex:1;background:#b8452f"></i></div><div class="stack">${b.t < 3 ? '<button class="main" data-act="lead">自分で指揮する</button>' : ''}<button data-act="autob">${b.t < 3 ? '自動で任せる' : '続ける'}</button>${b.t < 3 ? '<button data-act="alwaysauto">今後はいつも自動にする</button>' : b.t<5?'<button disabled>交戦直後は退却不可</button>':'<button class="warn" data-act="fleeb">退却する</button>'}</div>`;
     },
     bres: fieldReport,
     event() { const e = E.EVENT.find(x => x.k === w.s.event); if (!e) return SHEET.nation(); return `<h2>${e.name}</h2><p>${e.text}</p><div class="stack">${e.opt.map((o, k) => `<button class="boon" data-act="evt" data-k="${k}" ${(o[1].gold || 0) < 0 && me().stock.gold < -o[1].gold * (1 + me().era * .8) ? 'disabled' : ''}><b>${o[0]}</b><span>${o[2]}${me().era ? `（時代に応じて増減）` : ''}</span></button>`).join('')}</div>`; },
@@ -677,128 +679,197 @@
     if (!w.s.autoBattle) { const b = w.s.bat.find(b => mine(b) && !prompted.has(b.id) && b.t < 3); if (b) { prompted.add(b.id); return open('battle', b.id); } } const o = w.s.offer.find(o => !prompted.has('o' + o.id)); if (o) { prompted.add('o' + o.id); w.s.offer = [o, ...w.s.offer.filter(x => x !== o)]; return open('offer'); } if (w.s.event) return open('event');
   }
 
-  // ---- 戦場と分隊ごとの戦果 ----
+  // ---- 戦場（3D）と分隊ごとの戦果 ----
+  let fieldReady = null;
+  /* 3Dの部品は大きいので、初めて戦うときに読み込む */
+  function loadField() {
+    return fieldReady ||= ['vendor/three.bundle.js', 'js/empire/field/models.js', 'js/empire/field/view.js'].reduce((p, src) => p.then(() => new Promise((ok, ng) => {
+      const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = () => { el.remove(); fieldReady = null; ng(new Error(src)); }; document.body.appendChild(el);
+    })), Promise.resolve());
+  }
+  const fieldCap = () => E.FIELD_CAP[matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 560 ? 'small' : 'auto'];
+  let leading = false;
   function lead(id, drill) {
-    const b=drill?.b || w.s.bat.find(x=>x.id===id);
-    if (!b || (!drill && !mine(b))) return;
+    const b = drill?.b || w.s.bat.find(x => x.id === id);
+    if (leading || !b || (!drill && !mine(b))) return;
     if (!drill) save();
-    modal=null; draw();
-    bt=drill || new G.Battle(w,b,w.s.me);
-    b.hold=true;
-    document.body.classList.add('inbattle');
-    $('#bv').hidden=$('#btop').hidden=$('#bfoot').hidden=false;
-    $('#wv').hidden=true;
-    Object.assign(bu,{sel:bt.s.units.map(u=>u.id),pause:true,prep:true,speed:1,boxMode:false,box:null,sig:'',move:false,facing:false});
-    paused=true; acc=0; keys.clear();
-    blayout(); bv.drawGround(bt); bv.fx=[]; bhud(); blayout();
-    bv.cam.z=Math.max(bv.minZ(),Math.min(1.48,bv.w/880,(bv.h-bv.pad.top-bv.pad.bottom)/550));
-    bv.clampCam(); centerField();
+    leading = true;
+    const world = w;
+    modal = null; paused = true; draw(); toast('戦場を準備しています');
+    loadField().then(() => {
+      leading = false;
+      if (w !== world) return;
+      if (!bv) bv = new G.FieldView($('#bv'), { tap: tapBattle, enabled: () => bt && !modal });
+      bt = drill || new G.Battle(w, b, w.s.me, { cap: fieldCap() });
+      b.hold = true;
+      document.body.classList.add('inbattle');
+      $('#bv').hidden = $('#btop').hidden = $('#bfoot').hidden = false;
+      $('#wv').hidden = true;
+      Object.assign(bu, { sel: new Set(mySquads().map(q => q.id)), pause: true, prep: true, speed: 1, multi: false, sig: '' });
+      acc = 0; keys.clear();
+      const names = bt.world.s.nat, color = i => i >= 0 ? names[i].color : '#8a7a5c';
+      bhud(); bv.load(bt, [color(bt.own[0]), color(bt.own[1])]); blayout(); bhud(); toastT = 0; $('#toast').className = '';
+    }).catch(e => { leading = false; console.error(e); toast('3D戦場を読み込めませんでした。通信を確認してください', true); if (!drill) open('battle', id); });
   }
-  function centerField() {
-    const m=bt.spots;
-    bv.look((m[0].x+m[1].x)/2+(bt.b.fort?-30:0),m[0].y);
+  const mySquads = () => bt.squads.filter(q => q.team === 0);
+  const picked = () => [...bu.sel].filter(id => bt.alive(id).length);
+  function blayout() { bv.pad.top = $('#btop').offsetHeight; bv.pad.bottom = $('#bfoot').offsetHeight; }
+  function bpick(id, add) {
+    if (add || bu.multi) bu.sel.has(id) ? bu.sel.delete(id) : bu.sel.add(id);
+    else bu.sel = new Set([id]);
+    bu.sig = '';
   }
-  function blayout() { bv.pad.top=$('#btop').offsetHeight; bv.pad.bottom=$('#bfoot').offsetHeight; bv.resize(); }
+  function order(kind, x, z) {
+    const err = bt.command(kind, picked(), x, z);
+    if (err) toast(err, true);
+    return !err;
+  }
+  /* 布陣: 選んだ分隊を、並びを保ったまま指した場所へ */
+  function place(x, z) {
+    const ids = picked();
+    if (!ids.length) return;
+    const cx = ids.reduce((v, i) => v + bt.squads[i].x, 0) / ids.length, cz = ids.reduce((v, i) => v + bt.squads[i].z, 0) / ids.length;
+    const at = ids.map(i => ({ i, x: x + bt.squads[i].x - cx, z: z + bt.squads[i].z - cz }));
+    for (const p of at) bt.deploy(p.i, { x: p.x, z: p.z });
+  }
+  function tapBattle(p) {
+    if (!bt) return;
+    const own = p.squad >= 0 && bt.squads[p.squad].team === 0;
+    if (own) return bpick(p.squad, p.shift), bhud();
+    if (p.x === null || bt.hero) return;
+    if (bu.prep) { place(p.x, p.z); return bhud(); }
+    if (p.squad >= 0) { if (order('attack', p.squad)) bv.ping(p.x, p.z, 0xff8a66); }
+    else if (order('move', p.structure ? p.structure.x : p.x, p.structure ? p.structure.z : p.z)) bv.ping(p.x, p.z, 0xf3d06a);
+    bhud();
+  }
+  const cycle = (obj, v) => { const k = Object.keys(obj); return k[(k.indexOf(v) + 1) % k.length]; };
   function fieldReport() {
-    const r=arg, stats=bt.stats[0], drill=bt.b.drill;
-    return `<h2>${drill?'演習　':w.rname(bt.b.r)+'の戦い　'}${r.win?'勝利':'敗北'}</h2>
-      <p>${r.reason}${drill?'　演習のため自国の兵・装備は減りません。':''}</p>
-      <div class="report"><span>側面・背面攻撃 <b>${stats.flanks}</b></span><span>突撃命中 <b>${stats.charges}</b></span>
-        <span>正面防御 <b>${stats.blocks}</b></span><span>潰走 <b>${stats.routes}</b></span></div>
+    const r = arg, drill = bt.b.drill;
+    return `<h2>${drill ? '演習　' : w.rname(bt.b.r) + 'の戦い　'}${r.win ? '勝利' : '敗北'}</h2>
+      <p>${r.reason}${drill ? '　演習のため自国の兵・装備は減りません。' : ''}</p>
       <h3>分隊別の戦果</h3>
-      <div class="casualties"><span>分隊</span><span>開戦時</span><span>残存</span><span>装備喪失</span></div>
-      ${r.lines.map(x=>`<div class="casualties"><span>${x.name}</span><b>${x.total}</b><b class="${x.left?'ok':'ng'}">${x.left}</b><b>${x.gear}</b></div>`).join('')}
-      <p>戦闘終了時の戦力　味方 ${Math.round(r.a*100)}%　敵 ${Math.round(r.b*100)}%</p>
-      <div class="stack"><button class="main" data-act="bdone">${drill?'軍事へ戻る':'世界地図へ戻る'}</button></div>`;
+      <div class="casualties"><span>分隊</span><span>開戦時</span><span>残存</span><span>撃破</span><span>装備喪失</span></div>
+      ${r.lines.map(x => `<div class="casualties"><span>${x.name}</span><b>${x.total}名</b><b class="${x.left ? 'ok' : 'ng'}">${x.left}名</b><b>${x.kills}</b><b>${x.gear}</b></div>`).join('')}
+      ${r.loot ? `<p class="ok">鹵獲　${r.loot}</p>` : ''}
+      <div class="stack"><button class="main" data-act="bdone">${drill ? '軍事へ戻る' : '世界地図へ戻る'}</button></div>`;
   }
   function bend() {
-    const win=bt.s.over==='win', r=bt.result(win?0:1), id=bt.b.id;
-    const lines=bt.world.sides(bt.b)[bt.mySide].map(a=>({id:a.id,name:esc(bt.world.squadName(a)),total:Math.round(sum(a.u)),gear:tally(a.kit)}));
-    const reason=bt.withdraw?'部隊を撤退させました。':bt.hqb?.hp<=0?'本拠地が陥落しました。':bt.left()<=0?'防衛側が時間切れまで持ちこたえました。':
-      (win?bt.s.foes:bt.s.units).every(u=>u.broken) ? '戦える兵がいなくなりました。':'残存戦力が2割を切りました。';
-    G.sfx.play(win?'win':'lose');
-    if (!bt.b.drill) { w.settleBattle(id,r.win,r.keep); if (!w.arm(ui.arm)) ui.arm=0; save(); }
+    bt.possess(null);
+    const drill = bt.b.drill, win = bt.win, r = bt.result(), id = bt.b.id, E10 = E.MEN;
+    const lines = bt.world.sides(bt.b)[bt.mySide].map(a => {
+      const qs = mySquads().filter(q => q.army === a.id);
+      return { id: a.id, name: esc(bt.world.squadName(a)), total: qs.reduce((v, q) => v + q.men, 0), left: Math.round(qs.reduce((v, q) => v + q.men * bt.alive(q.id).length / q.n, 0)), kills: qs.reduce((v, q) => v + bt.info(q.id).kills, 0), gear: tally(a.kit) };
+    });
+    const reason = bt.reason();
+    G.sfx.play(win ? 'win' : 'lose');
+    w.lastSalvage = null;
+    if (!drill) { w.settleBattle(id, r.win, r.keep); if (!w.arm(ui.arm)) ui.arm = 0; save(); }
     for (const row of lines) {
-      const a=bt.world.arm(row.id);
-      row.left=bt.b.drill ? Math.round(bt.s.units.filter(u=>u.army===row.id).reduce((v,u)=>v+u.weight,0)) : a?sum(a.u):0;
-      row.gear=bt.b.drill?'—':row.gear-tally(a?.kit);
+      const a = bt.world.arm(row.id);
+      if (!drill) row.left = a ? Math.round(sum(a.u) * E10) : 0;
+      row.gear = drill ? '—' : Math.round((row.gear - tally(a?.kit)) * E10) + '人分';
     }
-    open('bres',{win,reason,lines,a:bt.ratio(0),b:bt.ratio(1)});
+    const s = w.lastSalvage;
+    open('bres', { win, reason, lines, loot: !drill && s && s.i === w.s.me ? s.list.join('、') : '' });
   }
   function bexit() {
-    const drill=bt.b.drill;
-    bt=null; bu.sel=[]; bu.box=null;
+    const drill = bt.b.drill;
+    bt = null; bu.sel = new Set();
+    bstick.hidden = true;
     document.body.classList.remove('inbattle');
-    $('#bv').hidden=$('#btop').hidden=$('#bfoot').hidden=true;
-    $('#wv').hidden=false; modal=null; paused=was; acc=0;
-    draw(); view.paint(w); layout(); sig=''; drain();
+    $('#bv').hidden = $('#btop').hidden = $('#bfoot').hidden = true;
+    $('#wv').hidden = false; modal = null; paused = was; acc = 0;
+    draw(); view.paint(w); layout(); sig = ''; drain();
     if (drill) open('army'); else prompts();
   }
-  function selectGroup(index) {
-    const q=bt.squads[0][index];
-    if (!q) return;
-    const info=bt.squadInfo(q);
-    if (!info.list.length) return;
-    bu.sel=info.list.map(u=>u.id); bu.sig='';
-    const p={x:(info.x-bv.cam.x)*bv.cam.z+bv.w/2,y:(info.y-bv.cam.y)*bv.cam.z+bv.h/2};
-    if (!p || p.x<30 || p.x>bv.w-30 || p.y<bv.pad.top+30 || p.y>bv.h-bv.pad.bottom-30) bv.look(info.x,info.y);
+
+  /* 1兵を操作するときの画面ボタン。左の丸で移動 */
+  const bstick = document.createElement('div');
+  bstick.id = 'bstick'; bstick.hidden = true;
+  bstick.innerHTML = '<div class="pad"><i></i></div><div class="keys"><button data-k="attack">攻撃</button><button data-k="heavy">強撃</button><button data-k="guard">防御</button><button data-k="dodge">回避</button></div>';
+  document.body.appendChild(bstick);
+  const stick = { x: 0, y: 0, id: null }, held = new Set();
+  {
+    const pad = bstick.querySelector('.pad'), knob = pad.querySelector('i');
+    const move = e => { const r = pad.getBoundingClientRect(), x = (e.clientX - r.left - r.width / 2) / (r.width / 2), y = (r.top + r.height / 2 - e.clientY) / (r.height / 2), l = Math.max(1, Math.hypot(x, y)); stick.x = x / l; stick.y = y / l; knob.style.transform = `translate(${stick.x * 34}px,${-stick.y * 34}px)`; };
+    const stop = () => { stick.id = null; stick.x = stick.y = 0; knob.style.transform = ''; };
+    pad.addEventListener('pointerdown', e => { e.preventDefault(); stick.id = e.pointerId; pad.setPointerCapture(e.pointerId); move(e); });
+    pad.addEventListener('pointermove', e => { if (e.pointerId === stick.id) move(e); });
+    pad.addEventListener('pointerup', stop); pad.addEventListener('pointercancel', stop);
+    for (const b of bstick.querySelectorAll('button')) {
+      const k = b.dataset.k;
+      b.addEventListener('pointerdown', e => { e.preventDefault(); if (!bt?.hero) return; if (k === 'heavy' || k === 'dodge') bt.input[k] = true; else held.add(k); });
+      for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, () => held.delete(k));
+    }
   }
+  function steer() {
+    const f = bt.hero;
+    bstick.hidden = !f;
+    if (!f) return;
+    bstick.style.bottom = bv.pad.bottom + 10 + 'px';
+    const down = (...k) => k.some(v => keys.has(v));
+    const x = stick.x + (down('d', 'arrowright') ? 1 : 0) - (down('a', 'arrowleft') ? 1 : 0), y = stick.y + (down('w', 'arrowup') ? 1 : 0) - (down('s', 'arrowdown') ? 1 : 0);
+    const fx = Math.sin(bv.cam.yaw), fz = Math.cos(bv.cam.yaw);
+    Object.assign(bt.input, { mx: fx * y - fz * x, mz: fz * y + fx * x, attack: held.has('attack') || keys.has('j'), guard: held.has('guard') || keys.has('l') });
+    bv.look(f.x, f.z);
+  }
+
   function bhud() {
     if (!bt || modal) return;
-    const s=bt.s, t=Math.ceil(bt.left()), groups=bt.squads[0], selected=new Set(bu.sel), names=bt.world.s.nat;
-    const side=(sd,list)=> {
-      const n=names[bt.own[sd]], alive=list.reduce((v,u)=>v+u.weight,0);
-      return `<div class="s"><b>${n?.name||'土着の民'}　${Math.round(alive)}　${Math.round(bt.ratio(sd)*100)}%</b>
-        <div class="bar"><i style="width:${bt.ratio(sd)*100}%;background:${sd?'#e57753':'#5dc3b6'}"></i></div></div>`;
+    const t = Math.ceil(bt.left()), groups = mySquads(), names = bt.world.s.nat, ids = picked();
+    const side = team => {
+      const n = names[bt.own[team]], alive = Math.round(bt.strength(team));
+      return `<div class="s"><b>${n?.name || '土着の民'}　${alive}名</b><div class="bar"><i style="width:${bt.ratio(team) * 100}%;background:${team ? '#e57753' : '#5dc3b6'}"></i></div></div>`;
     };
-    $('#btop').innerHTML=`${side(0,s.units)}<div class="t"><small>${bt.b.drill?'演習':bt.attacker?'攻撃側':'防衛側'}　${bu.prep?'布陣':bu.pause?'停止中':E.LAND[bt.land].name}</small>${t/60|0}:${String(t%60).padStart(2,'0')}</div>${side(1,s.foes)}`;
+    $('#btop').innerHTML = `${side(0)}<div class="t"><small>${bt.b.drill ? '演習' : bt.attacker ? '攻撃側' : '防衛側'}　${bu.prep ? '布陣' : bu.pause ? '停止中' : E.LAND[bt.land].name}</small>${t / 60 | 0}:${String(t % 60).padStart(2, '0')}</div>${side(1)}`;
     if (hold) return;
-    const ready=bt.able(bu.sel), allHold=ready.length>0 && ready.every(u=>u.hold);
-    const hint=bu.facing?'守りたい方向をクリック。歩兵は正面からの攻撃を軽減します。':bu.prep?'分隊を選び、青い範囲をクリックして配置。開戦後は敵をクリックして集中攻撃。':
-      bu.move?'次の目的地まで交戦を避けて移動します。':bu.boxMode?'ドラッグして兵をまとめて選択。':
-      '地面で前進、敵を指定して攻撃。森で射撃を軽減し、丘で射程が伸びます。';
-    const status=ready.length?`${Math.round(ready.reduce((v,u)=>v+u.weight,0))}名を指揮　${({plain:'平地',hill:'丘陵',forest:'森',mud:'泥地'})[bt.terrainAt(ready[0])]||'平地'}`:'指揮可能な兵なし';
-    const signal=[selected.size,...selected,bu.prep,bu.pause,bu.speed,bu.boxMode,bu.move,bu.facing,bt.formation,allHold,status].join('/');
-    const foot=$('#bfoot');
-    if (bu.sig!==signal) {
-      const scroll=foot.querySelector('.formations')?.scrollLeft || 0;
-      bu.sig=signal;
-      const order=(act,text,title,on=false,attrs='')=>`<button data-act="${act}" ${attrs} class="${on?'on':''}" title="${title}" data-tip="txt:${title}">${text}</button>`;
-      foot.innerHTML=`<div class="briefing"><b>${status}</b><span>${hint}</span><small>数字で分隊選択　Space で停止・再開</small></div>
-        <div class="formations"><button data-act="bsel" aria-pressed="${selected.size===s.units.length}">${ico('insignia|army')}<b>全軍</b></button>
-        ${groups.map((q,i)=>`<button class="unit-card" data-act="bgroup" data-k="${i}" title="${esc(q.name)}　${q.gear.map(k=>E.GEAR[k].name).join('・')||'標準装備'}">
-          <div>${ico(`unit|${q.k}|${q.era}|${names[q.own]?.color||'#997756'}`,96)}<kbd>${i+1}</kbd></div>
-          <div><b>${esc(q.name)} · ${E.ROLE[q.k].name}</b><span></span><i><em></em></i><small></small></div></button>`).join('')}</div>
-        <div class="orders">
-        ${order('formation',E.FORMATION[bt.formation].name,E.FORMATION[bt.formation].hint)}
-        ${order('bbox','囲む','ドラッグで複数選択',bu.boxMode)}
-        ${order('bmove','移動','交戦を避けて移動する',bu.move)}
-        ${order('bface','向き','守る方向をクリックして隊列の正面を指定',bu.facing)}
-        ${order('bhold','固守','その場で迎撃。歩兵は正面からの突撃に強い',allHold)}
-        ${[['charge','突撃','近くの敵に突撃。助走で威力増加'],['volley','一斉射','5秒以内の次の一射を強化'],['rally','再集結','潰走を止め、士気を32回復']].map(([k,name,desc])=>order('btactic',name,desc,false,`data-k="${k}"`)).join('')}
-        <button data-act="bcenter" title="戦場の中央へ">全景</button>
-        <button class="main" data-act="bpause">${bu.prep?'開戦':bu.pause?'再開':'停止'}</button>
+    const first = ids.length ? bt.squads[ids[0]] : null, men = ids.reduce((v, i) => v + bt.info(i).men, 0);
+    const hint = bt.hero ? (matchMedia('(pointer: coarse)').matches ? '左の丸で移動、右のボタンで戦います。「任せる」で指揮に戻ります。' : 'WASDで移動、Jで攻撃、Kで強撃、Lで防御、Spaceで回避。「任せる」で指揮に戻ります。')
+      : bu.prep ? '分隊を選び、地面を押すと配置します。「開戦」で戦いが始まります。'
+      : '地面で移動、敵の分隊を押すと集中攻撃。画面はドラッグで移動、2本指や右ドラッグで回転。';
+    const status = first ? `${men}名を指揮　熟練度${first.rank + 1}${ids.length > 1 ? 'ほか' : ''}` : '分隊を選んでください';
+    const signal = [...ids, bu.prep, bu.pause, bu.speed, bu.multi, !!bt.hero, first && [first.form, first.fireAt, first.order].join(), ids.length === groups.length].join('/');
+    const foot = $('#bfoot');
+    if (bu.sig !== signal) {
+      const scroll = foot.querySelector('.formations')?.scrollLeft || 0;
+      bu.sig = signal;
+      const btn = (act, text, title, on = false, attrs = '') => `<button data-act="${act}" ${attrs} class="${on ? 'on' : ''}" title="${title}" data-tip="txt:${title}">${text}</button>`;
+      const F = G.Battle;
+      const tools = bu.prep
+        ? btn('bform', first ? F.FORMS[first.form] : '陣形', '陣形を切り替える（横陣・縦陣・方陣・散兵）') +
+          btn('bfire', first ? F.FIRE[first.fireAt] : '射撃距離', '撃ち始める距離を切り替える') +
+          btn('bplan', first ? F.ORDERS[first.order] : '方針', '開戦直後の動きを切り替える')
+        : [['hold', '待機', 'その場で迎え撃つ'], ['free', '自由攻撃', '近い敵へ向かう'], ['charge', '突撃', '6秒間、速く進み強く打ち込む。泥地では不可'], ['volley', '一斉射', '3秒間、射撃の威力を上げてすぐ撃つ'], ['rally', '再集結', '逃げた兵を戻し士気を32回復（36秒ごと）']].map(([k, name, desc]) => btn('bcmd', name, desc, false, `data-k="${k}"`)).join('') +
+          btn('bhero', bt.hero ? '任せる' : '1兵を操作', '選んだ分隊の1人を自分で動かす', !!bt.hero);
+      foot.innerHTML = `<div class="briefing"><b>${status}</b><span>${hint}</span></div>
+        <div class="formations"><button data-act="bsel" aria-pressed="${ids.length === groups.length}">${ico('insignia|army')}<b>全軍</b></button>
+        ${groups.map(q => `<button class="unit-card" data-act="bgroup" data-k="${q.id}" title="${esc(q.name)}　${q.unit}">
+          <div>${ico(`unit|${q.role}|${Math.max(0, bt.world.s.nat[q.own]?.era || 0)}|${names[q.own]?.color || '#997756'}`, 96)}<kbd>${q.number}</kbd></div>
+          <div><b>${esc(q.name)} · ${q.unit}</b><span></span><i><em></em></i><small></small></div></button>`).join('')}</div>
+        <div class="orders">${tools}
+        ${btn('bmulti', '複数選択', '分隊カードや旗を押して足したり外したりする', bu.multi)}
+        <button data-act="bcenter" title="戦場全体が見える位置へ">全景</button>
+        <button class="main" data-act="bpause">${bu.prep ? '開戦' : bu.pause ? '再開' : '停止'}</button>
         <button data-act="bspeed">${bu.speed}倍</button>
-        <button data-act="bquit" class="warn">${bt.b.drill?'終了':'退却'}</button></div>`;
+        <button data-act="bquit" class="warn">${bt.b.drill ? '終了' : '撤退'}</button></div>`;
       G.eart.all(foot);
-      foot.querySelector('.formations').scrollLeft=scroll;
-      if (bv.pad.bottom!==foot.offsetHeight || bv.pad.top!==$('#btop').offsetHeight) blayout();
+      foot.querySelector('.formations').scrollLeft = scroll;
+      blayout();
     }
-    foot.querySelectorAll('.unit-card').forEach((card,i)=>{
-      const q=groups[i], a=bt.squadInfo(q);
-      card.disabled=!a.list.length;
-      card.setAttribute('aria-pressed',!card.disabled && a.list.every(u=>selected.has(u.id)));
-      card.querySelector('span').textContent=card.disabled?'壊滅':`${Math.round(a.alive)}/${Math.round(q.original)}　士気${Math.round(a.mor)}${a.broken?' 潰走':a.line?' 固守':''}`;
-      card.querySelector('em').style.cssText=`width:${a.hp*100}%;background:${a.broken?'#f08152':'#84c4a5'}`;
-      card.querySelector('small').textContent=card.disabled?'':`疲労${Math.round(a.fat)}　${a.stock?'残弾'+Math.ceil(a.ammo):q.gear.map(k=>E.GEAR[k].name).join('・')||'近接'}`;
+    foot.querySelectorAll('.unit-card').forEach(card => {
+      const q = bt.squads[+card.dataset.k], a = bt.info(q.id);
+      card.disabled = !a.men;
+      card.setAttribute('aria-pressed', !card.disabled && bu.sel.has(q.id));
+      card.querySelector('span').textContent = card.disabled ? '壊滅' : `${a.men}/${q.men}名　士気${Math.round(a.morale)}${a.broken > .5 ? ' 潰走' : ''}`;
+      card.querySelector('em').style.cssText = `width:${100 * a.men / q.men}%;background:${a.broken > .5 ? '#f08152' : '#84c4a5'}`;
+      card.querySelector('small').textContent = card.disabled ? '' : `${G.Battle.FORMS[q.form]}　撃破${a.kills}`;
     });
-    for (const button of foot.querySelectorAll('[data-act=btactic]')) {
-      const k=button.dataset.k, melee=k==='charge', units=ready.filter(u=>melee?!u.st.shot&&u.fatigue<75:u.ammo>0);
-      const wait=k==='rally'?bt.rallyReady:Math.min(...units.map(u=>melee?u.rushReady:u.volleyReady));
-      button.disabled=bu.prep || wait>s.t || (k==='rally' && !s.units.some(u=>selected.has(u.id) && u.morale<99));
-      button.textContent=({charge:'突撃',volley:'一斉射',rally:'再集結'})[k]+(Number.isFinite(wait)&&wait>s.t?' '+Math.ceil(wait-s.t):'');
+    for (const button of foot.querySelectorAll('[data-act=bcmd]')) {
+      if (button.dataset.k !== 'rally') continue;
+      const wait = Math.ceil(bt.rallyReady - bt.sim.time);
+      button.textContent = wait > 0 ? `再集結 ${wait}` : '再集結';
+      button.disabled = wait > 0;
     }
-    foot.querySelector('[data-act=bmove]').disabled=bu.prep;
   }
 
 
@@ -858,12 +929,6 @@
     lot(d) { lot = +d.k; draw(); }, deal(d) { say(w.bulk(i0(), d.k, +d.q * (lot || Infinity))); draw(); }, rein() { const a = arm(); if (!a) return; w.setRein(a.id, !!a.norein); toast(a.norein ? 'この部隊は補充しません' : '自国の領土で止まると、兵を補充します'); panel(true); }, hudpick() { open('hudpick'); },
     hudtog(d) { const l = hudKeys(), k = d.k, i = l.indexOf(k); if (i >= 0) { if (l.length <= 1) return toast('1つは残してください', true); l.splice(i, 1); } else { if (l.length >= hudMax()) return toast(`並べられるのは${hudMax()}つまでです`, true); l.push(k); } store.set(HUDK, l); hud(); draw(); }, hudreset() { store.del(HUDK); hud(); draw(); }, buyknow() { if (say(w.buyKnow(i0()), `知識 +${w.knowLot(i0())}`)) G.sfx.play('tech'); draw(); }, keep(d) { const n = me(), l = [0, 60, 150, 300, 600], v = n.keep[d.k] || 0; n.keep[d.k] = l[(l.indexOf(v) + 1) % l.length]; draw(); },
     battle(d) { open('battle', +d.k); }, lead() { lead(arg); }, autob() { shut(); }, alwaysauto() { w.s.autoBattle = true; toast('設定からいつでも戻せます'); shut(); }, fleeb() { const b = w.s.bat.find(x => x.id === arg), a = b && w.sides(b).flat().find(a => a.own === i0()); if (a && !say(w.flee(a.id))) return; shut(); }, bdone: bexit,
-    formation() {
-      const keys = Object.keys(E.FORMATION);
-      bt.formation = keys[(keys.indexOf(bt.formation) + 1) % keys.length];
-      const f = E.FORMATION[bt.formation];
-      toast(`次の移動から${f.name}　${f.hint}`);
-    },
     enlist(d) { if (say(w.enlist(i0(),desk.base,d.k),E.CORPS[d.k].name+'の訓練を予約しました')) {save();draw();} },
     mdept(d) {
       resetDesk(d.id?+d.id:desk.id,d.k); open('army'); $('#modal .box').scrollTop=0;
@@ -900,26 +965,21 @@
       if (!practice) return toast('演習に参加できる分隊がありません',true);
       lead(0,practice);
     },
-    bgroup(d) { selectGroup(+d.k); },
-    bface() { bu.facing=!bu.facing; bu.boxMode=bu.move=false; },
-    bmove() { bu.move=!bu.move; bu.boxMode=bu.facing=false; },
-    bcenter() { bv.cam.z=Math.max(bv.minZ(),Math.min(1.48,bv.w/880,(bv.h-bv.pad.top-bv.pad.bottom)/550)); centerField(); },
-    btactic(d) {
-      if (bu.prep) return;
-      say(bt.tactic(bu.sel,d.k),({charge:'突撃開始',volley:'一斉射の用意',rally:'士気が回復しました'})[d.k]);
-    },
-    bsel(d) { bu.sel=bt.s.units.filter(u=>!d.k||u.k===d.k).map(u=>u.id); bu.sig=''; },
-    bbox() { bu.boxMode=!bu.boxMode; bu.move=bu.facing=false; },
-    bhold() {
-      const l=bt.able(bu.sel), on=!l.every(u=>u.hold);
-      bt.hold(bu.sel,on); toast(on?'正面を固めて迎撃します':'固守を解きました');
-    },
-    bpause() { bu.prep=false; bu.pause=!bu.pause; },
-    bspeed() { bu.speed=bu.speed===1?2:bu.speed===2?3:1; },
+    bgroup(d) { bpick(+d.k); const q = bt.squads[+d.k], c = bt.center(q.id); if (!bt.hero) bv.look(c.x, c.z); },
+    bsel() { bu.sel = new Set(mySquads().map(q => q.id)); bu.sig = ''; },
+    bmulti() { bu.multi = !bu.multi; },
+    bform() { const ids = picked(); if (!ids.length) return; const v = cycle(G.Battle.FORMS, bt.squads[ids[0]].form); ids.forEach(i => bt.deploy(i, { form: v })); },
+    bfire() { const ids = picked(); if (!ids.length) return; const v = cycle(G.Battle.FIRE, bt.squads[ids[0]].fireAt); ids.forEach(i => bt.deploy(i, { fireAt: v })); },
+    bplan() { const ids = picked(); if (!ids.length) return; const v = cycle(G.Battle.ORDERS, bt.squads[ids[0]].order); ids.forEach(i => bt.deploy(i, { order: v })); },
+    bcmd(d) { if (order(d.k) && d.k !== 'hold' && d.k !== 'free') toast({ charge: '突撃開始', volley: '一斉射', rally: '再集結' }[d.k]); },
+    bhero() { if (bt.hero) { bt.possess(null); bstick.hidden = true; bv.overview(); return; } const ids = picked(); if (!ids.length) return toast('分隊を選んでください', true); const f = bt.possess(ids[0]); if (f) { Object.assign(bv.cam, { x: f.x, z: f.z, dist: 14, pitch: .42, yaw: f.yaw }); bu.pause = false; } },
+    bcenter() { bv.overview(); },
+    bpause() { bu.prep = false; bu.pause = !bu.pause; bt.started = true; },
+    bspeed() { bu.speed = bu.speed === 1 ? 2 : bu.speed === 2 ? 4 : 1; },
     bquit() {
       if (bt.b.drill) return bexit();
-      if (!sure('bq'+bt.b.id,'もう一度押すと退却します')) return;
-      bt.withdraw=true; bt.end(1); bend();
+      if (!sure('bq' + bt.b.id, 'もう一度押すと撤退します')) return;
+      bt.withdraw(); bend();
     },
 
 
@@ -942,14 +1002,14 @@
     if (kind === 'un') { const r = +arg, l = w.unrestWhy(r), g = w.s.reg[r]; return `<h4>不満 ${Math.round(g.un)}</h4><p>${E.REBEL.at}を超えると反乱が起きることがあります。産出も下がります。</p>${l.map(([t, v]) => row(t, (v > 0 ? '+' : '') + Math.round(v), v > 0 ? 'ng' : 'ok')).join('')}`; }
     if (kind === 'ctl') { const g = w.s.reg[+arg]; return `<h4>統治 ${pct(g.ctl)}</h4><p>地域をどれだけ治めているか。産出と効率に直接かかります。新しい土地や征服した土地は低く、時間とともに上がります。統治力が足りないと下がります。</p>`; }
     if (kind === 'eff') { const r = +arg, g = w.s.reg[r]; return `<h4>地域の効率 ${pct(w.eff(r))}</h4>${row('統治', pct(g.ctl))}${row('首都からの隔たり', `${w.hop(r)}地域 ${pct(w.decay(r))}`)}${w.governed(r) ? row('代官', pct(E.GOV_EFF)) : ''}${w.besieged(r) ? row('包囲中', '産出 50%', 'ng') : ''}<p class="h">施設ごとには、さらにマスの向きと町・倉庫からの近さがかかります。</p>`; }
-    if (kind === 'gar') { const r = +arg, si = w.siegeInfo(r), g = w.s.reg[r]; return `<h4>守備隊 ${Math.ceil(si.gar)} / ${Math.ceil(si.max)}</h4><p>人口・砦・時代で増え、首都は厚くなります。包囲の間は少しずつ削られ、0になると占領されます。包囲がないときは回復します。</p>${g.siege ? row('包囲の進み', pct(si.p)) + row('包囲する力', si.P.toFixed(0)) + row('守りの強さ', si.G.toFixed(0)) + (si.ok ? row('落ちるまで', '約' + durT(si.eta)) : row('進まない', `守りの${pct(E.WAR.MIN)}以上の力が要ります`, 'ng')) : ''}<p class="h">攻城兵は砦のある地域で特に強く、大軍ほど速く落とせます。</p>`; }
+    if (kind === 'gar') { const r = +arg, si = w.siegeInfo(r), g = w.s.reg[r]; return `<h4>守備隊 ${men(si.gar)} / ${men(si.max)}名</h4><p>人口・砦・時代で増え、首都は厚くなります。包囲の間は少しずつ削られ、0になると占領されます。包囲がないときは回復します。</p>${g.siege ? row('包囲の進み', pct(si.p)) + row('包囲する力', si.P.toFixed(0)) + row('守りの強さ', si.G.toFixed(0)) + (si.ok ? row('落ちるまで', '約' + durT(si.eta)) : row('進まない', `守りの${pct(E.WAR.MIN)}以上の力が要ります`, 'ng')) : ''}<p class="h">攻城兵は砦のある地域で特に強く、大軍ほど速く落とせます。</p>`; }
     if (kind === 'sup') { const a = w.arm(+arg); if (!a) return ''; const d = w.depth(a); return `<h4>補給距離 ${d}地域</h4><p>自国から離れるほど士気が下がり、2地域を超えると兵が倒れていきます。敵の土地にいる間も少しずつ兵が減ります。</p>${a.pk && w.lost(a) ? row('補充を待つ兵', w.lost(a) + '人') + '<p class="h">自国の土地で止まっていると、兵営から費用を払って少しずつ補充されます。</p>' : ''}`; }
     if (kind === 'mor') return '<h4>士気</h4><p>低いと戦いで崩れやすくなります。自国の土地で休むと回復し、敵地の奥では下がります。</p>';
     if (kind === 'fac') { const D = E.FAC[arg]; if (!D) return ''; return `<h4>${D.name}</h4><p>${D.desc}</p>${D.slots ? row('働き手', D.slots + '人まで') : ''}${D.rate ? row('1人の産出', ty(D.rate) + (D.use ? `（${Object.keys(D.use).map(k => E.GOOD[k].name).join('')}を使う）` : '')) : ''}${D.max ? row('1地域に', D.max + 'つまで') : ''}${D.staff ? row('倉庫番', D.staff + '人') : ''}<p class="h">2×2マス。町から${E.REACH}マス以内は効率100%、離れるほど下がります。</p>`; }
     if (kind === 'unit') { const R = E.ROLE[arg]; return `<h4>${R.names[n.era]}</h4><p>${R.desc}</p>${row('攻撃', R.atk)}${row('体力', R.hp)}${row('包囲する力', E.WAR.SIEGE[arg])}`; }
     if (kind === 'ww') { const x = w.s.nat[+arg]; return `<h4>戦争疲れ ${Math.round(x.ww)}</h4><p>戦争が長引くほど、戦いに負けるほど増えます。全土の不満が増え、講和を受け入れやすくなります。平和になると少しずつ減ります。</p>${row('全土の不満', '+' + Math.round(x.ww * .5), x.ww > 10 ? 'ng' : '')}`; }
     if (kind === 'wscore') { const x = w.s.war.find(q => q.id === +arg); if (!x) return ''; const sc = w.warScore(x, i); return `<h4>戦勝点 ${sc}</h4><p>占領した地域（首都は重い）と戦いの勝ち負けで決まります。講和で求められる条件の重さは、この点数と相手の戦争疲れで決まります。</p>${row('自軍が占領中', w.s.reg.filter(g => g.occ === i).length + '地域')}${row('敵が占領中', w.regsOf[i].filter(r => w.s.reg[r].occ >= 0).length + '地域', 'ng')}`; }
-    if (kind === 'reg') { const r = +arg, g = w.s.reg[r], m = w.map.regs[r]; return `<h4>${m.name}</h4>${row('地形', E.LAND[m.land].name)}${row('特産', w.unlocked(i, m.good) ? E.GOOD[m.good].name : '未知の資源')}${g.own >= 0 ? row('国', w.s.nat[g.own].name) + row('人口', g.pop.toFixed(1)) + (g.occ >= 0 ? row('占領', w.s.nat[g.occ].name, 'ng') : '') + row('守備隊', Math.ceil(w.gar(r))) : row('持ち主', g.wild ? `土着の民（強さ${g.wild}）` : 'なし')}${g.siege ? row('包囲', pct(w.siegeInfo(r).p), 'ng') : ''}`; }
+    if (kind === 'reg') { const r = +arg, g = w.s.reg[r], m = w.map.regs[r]; return `<h4>${m.name}</h4>${row('地形', E.LAND[m.land].name)}${row('特産', w.unlocked(i, m.good) ? E.GOOD[m.good].name : '未知の資源')}${g.own >= 0 ? row('国', w.s.nat[g.own].name) + row('人口', g.pop.toFixed(1)) + (g.occ >= 0 ? row('占領', w.s.nat[g.occ].name, 'ng') : '') + row('守備隊', men(w.gar(r)) + '名') : row('持ち主', g.wild ? `土着の民（約${men(g.wild + Math.floor(g.wild / 2))}名）` : 'なし')}${g.siege ? row('包囲', pct(w.siegeInfo(r).p), 'ng') : ''}`; }
     return '';
   }
   const tipBox = document.createElement('div'); tipBox.id = 'tip'; tipBox.hidden = true; tipBox.setAttribute('role', 'tooltip'); document.body.appendChild(tipBox); let tipEl = null, tipT = 0, tipHeld = false;
@@ -970,18 +1030,11 @@
     const t = view.armyAt(p.x, p.y, i); if (t && (!a || t.own === i || a.own !== i) && t.id !== ui.arm) { ui.arm = t.id; ui.sel = -1; return G.sfx.play('tap'); } const r = view.regionAt(w, p.x, p.y); if (a && a.own === i && r >= 0 && !(t && t.id === a.id)) { if (r === a.r && !a.path.length) { ui.arm = 0; ui.sel = r; return; } return go(a, r); } ui.arm = 0; ui.sel = r;
   }
   function go(a, r) { if (say(w.march(a.id, r))) { view.fx.push({ r, t: 0, l: .5, c: '#ffe08c' }); G.sfx.play('tap'); } }
-  function tapBattle(p, right) { const own = bt.s.units.find(u => Math.hypot(u.x - p.x, u.y - 4 - p.y) < Math.max(14, 15 / bv.cam.z)), foe = bt.near(bt.s.foes, p.x, p.y, Math.max(18, 20 / bv.cam.z)) || bt.s.blds.find(b => b.side === 1 && bt.edge(p, b) === 0); if (bu.facing) { bt.turn(bu.sel,p.x,p.y); bu.facing=false; return; }
-    if (own && !right && !foe) {
-      bu.sel=bt.s.units.filter(u=>u.army===own.army && u.k===own.k).map(u=>u.id); bu.sig=''; return;
-    }
-    if (!bu.sel.length) return;
-    if (bu.prep) return say(bt.arrange(bu.sel,p.x,p.y));
-    if (foe && !bu.move) { bt.focus(bu.sel, foe.id); bv.fx.push({ ring: 26, t: 0, l: .35, x: foe.x, y: foe.y, c: '#ff8a66' }); } else { bt.command(bu.sel,p.x,p.y,!bu.move); bu.move=false; bv.fx.push({ ring: 20, t: 0, l: .35, x: p.x, y: p.y, c: '#f3d06a' }); } }
-  function bind(cv, V, tap, isB) {
+  function bind(cv, V, tap) {
     const P = new Map(); let g = null; const clamp = () => V().clamp ? V().clamp() : V().clampCam(); cv.addEventListener('contextmenu', e => e.preventDefault());
-    cv.addEventListener('pointerdown', e => { if (modal || !w) return; G.sfx.init(); try { cv.setPointerCapture(e.pointerId); } catch (x) { /* 合成イベント */ } const p = V().toWorld(e.clientX, e.clientY); if (e.pointerType === 'mouse' && e.button === 2) return tap(p, true); P.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (P.size === 2) { const [a, b] = [...P.values()]; g = { pinch: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; bu.box = null; return; } g = { x: e.clientX, y: e.clientY, p, moved: false, box: isB && (bu.boxMode || (e.pointerType === 'mouse' && e.button === 0)) }; });
-    cv.addEventListener('pointermove', e => { if (!P.has(e.pointerId) || !g) return; const o = P.get(e.pointerId); P.set(e.pointerId, { x: e.clientX, y: e.clientY }); const c = V().cam; if (g.pinch) { if (P.size < 2) return; const [a, b] = [...P.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; V().zoomAt(mx, my, d / g.pinch); c.x -= (mx - g.mx) / c.z; c.y -= (my - g.my) / c.z; clamp(); g = { pinch: d, mx, my }; return; } if (!g.moved && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 9) return; g.moved = true; if (g.box) { const q = V().toWorld(e.clientX, e.clientY); bu.box = { x0: Math.min(g.p.x, q.x), y0: Math.min(g.p.y, q.y), x1: Math.max(g.p.x, q.x), y1: Math.max(g.p.y, q.y) }; } else { c.x -= (e.clientX - o.x) / c.z; c.y -= (e.clientY - o.y) / c.z; clamp(); } });
-    const up = e => { if (!P.delete(e.pointerId) || !g) return; if (g.pinch) { if (!P.size) g = null; return; } if (e.type === 'pointerup' && !modal) { if (bu.box) { const q = bu.box; bu.sel = bt.s.units.filter(u => u.x > q.x0 && u.x < q.x1 && u.y > q.y0 && u.y < q.y1).map(u => u.id); bu.boxMode = false; bu.sig = ''; } else if (!g.moved) tap(V().toWorld(e.clientX, e.clientY), false); if (!bt) panel(true); else bhud(); } bu.box = null; g = null; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('wheel', e => { e.preventDefault(); if (!modal && w) V().zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * .0012)); }, { passive: false });
+    cv.addEventListener('pointerdown', e => { if (modal || !w) return; G.sfx.init(); try { cv.setPointerCapture(e.pointerId); } catch (x) { /* 合成イベント */ } const p = V().toWorld(e.clientX, e.clientY); if (e.pointerType === 'mouse' && e.button === 2) return tap(p, true); P.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (P.size === 2) { const [a, b] = [...P.values()]; g = { pinch: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; return; } g = { x: e.clientX, y: e.clientY, p, moved: false }; });
+    cv.addEventListener('pointermove', e => { if (!P.has(e.pointerId) || !g) return; const o = P.get(e.pointerId); P.set(e.pointerId, { x: e.clientX, y: e.clientY }); const c = V().cam; if (g.pinch) { if (P.size < 2) return; const [a, b] = [...P.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; V().zoomAt(mx, my, d / g.pinch); c.x -= (mx - g.mx) / c.z; c.y -= (my - g.my) / c.z; clamp(); g = { pinch: d, mx, my }; return; } if (!g.moved && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 9) return; g.moved = true; c.x -= (e.clientX - o.x) / c.z; c.y -= (e.clientY - o.y) / c.z; clamp(); });
+    const up = e => { if (!P.delete(e.pointerId) || !g) return; if (g.pinch) { if (!P.size) g = null; return; } if (e.type === 'pointerup' && !modal) { if (!g.moved) tap(V().toWorld(e.clientX, e.clientY), false); panel(true); } g = null; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('wheel', e => { e.preventDefault(); if (!modal && w) V().zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * .0012)); }, { passive: false });
   }
   const keys = new Set();
   addEventListener('keydown', e => {
@@ -999,11 +1052,15 @@
       return;
     }
     keys.add(k);
-    if (k === ' ') {
+    if (k === ' ' && bt?.hero) {
+      e.preventDefault(); bt.input.dodge = true;
+    } else if (bt?.hero && k === 'k') {
+      bt.input.heavy = true;
+    } else if (k === ' ' || bt && k === 'p') {
       e.preventDefault();
       if (bt) ACT.bpause(); else paused=!paused;
     } else if (bt && /^[1-9]$/.test(k)) {
-      selectGroup(+k-1);
+      const q = mySquads()[+k-1]; if (q) ACT.bgroup({ k: q.id });
     } else if (!bt && k === 'escape') {
       ui.sel >= 0 || ui.arm ? ACT.close() : open('menu');
     } else if (!bt && /^[1-5]$/.test(k)) {
@@ -1015,7 +1072,7 @@
   addEventListener('blur', () => keys.clear());
   addEventListener('resize', () => {
     if (!w) return;
-    if (bt) { blayout(); centerField(); return; }
+    if (bt) { blayout(); return; }
     const {top, bottom, right} = view.pad;
     const center = view.toWorld((view.w-right)/2, (view.h+top-bottom)/2);
     layout();
@@ -1033,11 +1090,25 @@
   let nid = 0; function drain() { let land = false; for (const e of w.ev) { if (e.type === 'note') { news.push({ ...e, id: ++nid, at: performance.now() }); if (e.bad) G.sfx.play('alarm'); } if (e.type === 'land') land = true; if (e.type === 'siege') calmDown('包囲されたので、時間を1倍に戻しました', 1); if (e.type === 'war') calmDown(e.by === w.s.me ? '' : '宣戦されたので、時間を1倍に戻しました', e.by === w.s.me ? 5 : 1); if (e.type === 'battle' && e.mine) G.sfx.play('wave'); if (e.type === 'done') G.sfx.play('done'); if (e.type === 'era') prompts.era = 1; if (e.type === 'battleEnd') view.fx.push({ r: e.r, t: 0, l: .6, c: '#ffd9a0' }); } w.ev.length = 0; const k = w.s.reg.map(g => g.own * 10 + g.occ + (view.mode === 'calm' && g.own === w.s.me ? (g.reb ? 900 : g.un > 70 ? 700 : g.un > 40 ? 400 : g.un > 18 ? 200 : 0) : 0)).join() + w.s.nat.map((n, j) => w.hos[0]?.[j] ? 1 : 0); if (land || k !== drain.k) { drain.k = k; view.paint(w); } }
   function frame(t) {
     requestAnimationFrame(frame); const dt = last ? Math.min(.1, (t - last) / 1000) : 0; last = t; if (toastT > 0 && (toastT -= dt) <= 0) $('#toast').className = ''; if (!w || document.body.classList.contains('loading') || document.body.classList.contains('start')) return;
-    const V = bt ? bv : view, v = 640 * dt / V.cam.z; if (keys.size && !modal) { if (keys.has('a') || keys.has('arrowleft')) V.cam.x -= v; if (keys.has('d') || keys.has('arrowright')) V.cam.x += v; if (keys.has('w') || keys.has('arrowup')) V.cam.y -= v; if (keys.has('s') || keys.has('arrowdown')) V.cam.y += v; bt ? bv.clampCam() : view.clamp(); }
-    if (bt) { if (!bu.pause && !modal) { acc += dt * bu.speed; let n = 0; while (acc >= D.DT && n++ < 10 && !bt.s.over) { bt.tick(); acc -= D.DT; } if (acc > D.DT) acc = D.DT; for (const e of bt.events) { if (e.type === 'over') continue; bv.event(e); G.sfx.play({ shot: 'shot', boom: 'boom', melee: 'melee', die: 'die' }[e.type]); } bt.events.length = 0; bu.sel = bu.sel.filter(i => bt.byId.has(i)); if (bt.s.over) bend(); } bv.draw(bt, bu, bu.pause || modal ? 1 : Math.min(1, acc / D.DT), dt); if ((hudT -= dt) <= 0) { hudT = .15; bhud(); } return; }
+    if (bt) {
+      if (keys.size && !modal && !bt.hero) {
+        const k = (...l) => l.some(v => keys.has(v)) ? 1 : 0, step = 600 * dt;
+        bv.pan(step * (k('a', 'arrowleft') - k('d', 'arrowright')), step * (k('w', 'arrowup') - k('s', 'arrowdown')));
+        if (k('q') || k('e')) bv.turn(1.5 * dt * (k('q') - k('e')), 0);
+      }
+      steer();
+      let ran = 0;
+      if (!bu.pause && !modal) { acc += dt * bu.speed; let n = 0; while (acc >= G.Battle.DT && n++ < 6 && !bt.over) { bt.tick(); acc -= G.Battle.DT; ran += G.Battle.DT; } if (acc > G.Battle.DT) acc = G.Battle.DT; }
+      for (const e of bt.fx) if (Math.random() < .12) G.sfx.play({ fire: 'shot', boom: 'boom', hit: 'melee', block: 'melee' }[e.type]);
+      bv.draw(bu.sel, ran, dt);
+      if (bt.over && !modal) bend();
+      if ((hudT -= dt) <= 0) { hudT = .25; bhud(); }
+      return;
+    }
+    const V = view, v = 640 * dt / V.cam.z; if (keys.size && !modal) { if (keys.has('a') || keys.has('arrowleft')) V.cam.x -= v; if (keys.has('d') || keys.has('arrowright')) V.cam.x += v; if (keys.has('w') || keys.has('arrowup')) V.cam.y -= v; if (keys.has('s') || keys.has('arrowdown')) V.cam.y += v; view.clamp(); }
     if (!paused && !modal) { acc += dt * speed; let n = 0; while (acc >= 1 && n++ < 4) { acc -= 1; w.tick(); if (w.ev.length) drain(); if (speed > 5 && w.slow()) speed = 5; prompts(); if (modal) break; if (w.s.t % (speed > 5 ? 200 : 40) === 0) save(); } if (acc > 1) acc = 1; }
     if (ui.arm && !w.arm(ui.arm)) ui.arm = 0; view.draw(w, ui, paused || modal ? 0 : Math.min(1, acc), dt); if ((hudT -= dt) <= 0) { hudT = .2; if (w.ev.length || view.mode === 'calm') drain(); hud(); panel(); }
   }
-  view = new G.WorldView($('#wv')); const dm = document.createElement('canvas'); dm.width = 64; dm.height = 48; bv = new G.BattleView($('#bv'), dm); bind($('#wv'), () => view, tapWorld, false); bind($('#bv'), () => bv, tapBattle, true); const mj = e => { const r = $('#emini').getBoundingClientRect(); view.look((e.clientX - r.left) / r.width * w.map.W, (e.clientY - r.top) / r.height * w.map.H); }; $('#emini').addEventListener('pointerdown', e => { if (w) mj(e); }); $('#emini').addEventListener('pointermove', e => { if (w && e.buttons) mj(e); });
+  view = new G.WorldView($('#wv')); bind($('#wv'), () => view, tapWorld); const mj = e => { const r = $('#emini').getBoundingClientRect(); view.look((e.clientX - r.left) / r.width * w.map.W, (e.clientY - r.top) / r.height * w.map.H); }; $('#emini').addEventListener('pointerdown', e => { if (w) mj(e); }); $('#emini').addEventListener('pointermove', e => { if (w && e.buttons) mj(e); });
   const o = store.get(OPT); if (o) G.sfx.on = o.sound !== false; document.body.classList.add('start'); modal = 'wait'; draw(); G.eart.load(() => { G.eart.all($('#time')); document.body.classList.remove('loading'); modal = 'start'; draw(); requestAnimationFrame(frame); }); G.edebug = { get w() { return w; }, get bt() { return bt; }, view, bv: () => bv, ui, bu, set speed(v) { speed = v; }, drain, open, lead, get modal() { return modal; } };
 })(globalThis.MS);

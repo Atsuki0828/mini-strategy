@@ -204,3 +204,16 @@ body.browsing:has([data-sheet=army]) #news{visibility:hidden}
 }
 .empire .arsenal input[type=search]{background:#0e1b2a;color:#f5e8cc;border:1px solid #846c45;padding:8px 10px;font:14px var(--serif);color-scheme:dark}
 .empire .arsenal input[type=search]::placeholder{color:#b6bec9}
+
+/* 3D戦場 */
+#bv{background:#9bb8d3}
+.inbattle .orders{flex-wrap:wrap}
+.inbattle .orders button{max-width:140px}
+.casualties{grid-template-columns:minmax(0,2fr) repeat(4,minmax(0,1fr))!important}
+#bstick{position:fixed;inset:auto 0 190px 0;z-index:5;display:flex;justify-content:space-between;align-items:flex-end;padding:0 14px;pointer-events:none;user-select:none;-webkit-user-select:none}
+#bstick[hidden]{display:none}
+#bstick .pad,#bstick .keys button{pointer-events:auto;touch-action:none;background:#121b28b8;border:1px solid var(--brass);color:#fff}
+#bstick .pad{width:116px;height:116px;border-radius:50%;display:grid;place-items:center}
+#bstick .pad i{width:46px;height:46px;border-radius:50%;background:#e9d7a8cc}
+#bstick .keys{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#bstick .keys button{width:62px;height:52px;border-radius:12px;font:700 14px var(--gothic)}
