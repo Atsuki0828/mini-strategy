@@ -17,15 +17,12 @@
       shell: { name:'榴弾箱', role:'sie', slot:0, era:3, cost:{iron:15,gold:15}, time:10, fee:.11, ammo:6, atk:.28, siege:.25 },
       belt:  { name:'給弾帯', role:'rng', slot:0, era:4, cost:{iron:12,coal:6}, time:10, fee:.1, ammo:24, atk:.3 },
     },
-    SUPPLY: { queue:12, maxXP:5, veteran:.035, unpaid:.3, extraCamp:.25, speedCap:2,
+    SUPPLY: { queue:12, maxXP:6, veteran:.029, unpaid:.3, extraCamp:.25, speedCap:2,
       wage:.115, ration:.17, march:.4, excess:.25, wageEra:.3, rationEra:.12 },
-    FIELD: { max:36, duration:200, group:8, front:32, prep:160, flank:.12, rear:-.55, sideHit:1.22, rearHit:1.5,
-      brace:.68, braceCav:.45, rush:1.8, high:1.17, cover:.72, chargeTime:5, chargeCD:18,
-      rallyCD:36, rally:32, regroup:7, fatigue:.29, exhaustion:.32, loss:14, support:84, panic:17,
-      ammo:{inf:22,rng:18,cav:16,sie:10}, breakAt:15, close:32, volley:1.28, volleyCD:14,
-      recover:5, runCost:5, stride:1.15, meleeCost:2, bowCost:1, rest:1.6, moraleDmg:78,
-      aiThink:1.5, drillAdvance:3, chargeSpeed:1.6, highGround:1.12, flankShock:2, rearShock:5 },
-
+    /* 戦略の兵1は兵士10名。経済の数値は兵1単位のまま、画面と戦場は名数で扱う */
+    MEN: 10,
+    /* 指揮する戦闘で同時に動かす兵の上限（片側）。超える分は兵1体が数名分になる */
+    FIELD_CAP: { auto: 200, small: 100, large: 300 },
     /* 暦：始まりと終わりの年、歴史が進むほど1年が短くなる度合い */
     CAL: [-4000, 1950], CAL_K: 5.2,
     /* 地図の大きさ。regions: 地域数  nations: 国の数  w,h: 地図の幅と高さ  pace: 時間の伸び（終わりの時期・勝利の時間にかかる）
@@ -38,11 +35,6 @@
       xl: { name: '超大', regions: 150, nations: 12, w: 3080, h: 2050, pace: 6, know: 8.4, hours: 12 },
     },
     SAVE_SLOTS: 3,
-    FORMATION: {
-      line: { name: '横陣', width: 2.2, gap: 25, hint: '前衛の後ろに射手と攻城兵を置く' },
-      spread: { name: '散開', width: 3, gap: 46, hint: '間隔を広げて砲撃の巻き添えを減らす' },
-      column: { name: '縦陣', width: .6, gap: 24, hint: '狭い道を少人数ずつ進む' },
-    },
     GOODS: ['gold', 'food', 'wood', 'stone', 'ale', 'copper', 'horse', 'iron', 'spice', 'coal', 'sugar', 'tea'],
     /* 娯楽品。住民が人口に応じて毎刻消費する（時代ごとの1人あたり）。足りないと不満が増え、人口が伸びない */
     LUX: ['ale', 'spice', 'sugar', 'tea'], LUX_NEED: [.003, .006, .01, .014, .018],

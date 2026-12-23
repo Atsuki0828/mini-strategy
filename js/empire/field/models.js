@@ -1,0 +1,602 @@
+/* 全ユニットの3Dモデル。どのユニットも「部品の形 × 材質」の組み合わせで作り、
+   同じ組み合わせは InstancedMesh 1回で描くので、種類や体数が増えても軽い。 */
+(function (root) {
+  'use strict';
+  const T = globalThis.THREE;
+  const PI = Math.PI;
+
+  /* ---------- 部品の形（0=近く 1=遠く） ---------- */
+  function shapes(level) {
+    const n = level ? 7 : 18, half = level ? 6 : 12;
+    const V = (p) => new T.Vector2(p[0], p[1]);
+    const lathe = (pts) => new T.LatheGeometry(pts.map(V), n);
+    const extrude = (draw) => { const s = new T.Shape(); draw(s); const g = new T.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false, curveSegments: level ? 3 : 10 }); g.translate(0, 0, -0.5); return g; };
+    return {
+      box: level ? new T.BoxGeometry(1, 1, 1) : new T.RoundedBoxGeometry(1, 1, 1, 2, 0.08),
+      cyl: new T.CylinderGeometry(0.5, 0.5, 1, n),
+      ball: new T.SphereGeometry(0.5, n, Math.max(4, half - 2)),
+      cone: new T.ConeGeometry(0.5, 1, n),
+      dome: new T.SphereGeometry(0.5, n, half, 0, PI * 2, 0, PI / 2),
+      ring: new T.TorusGeometry(0.5, 0.05, level ? 3 : 6, n),
+      arc: new T.TorusGeometry(0.5, 0.025, level ? 3 : 5, n, PI * 0.8),
+      gem: new T.OctahedronGeometry(0.5),
+      hips: lathe([[0.001, -0.14], [0.19, -0.12], [0.2, 0.06], [0.001, 0.1]]),
+      skirt: lathe([[0.26, -0.2], [0.215, 0.05]]),
+      waist: lathe([[0.19, -0.02], [0.205, 0.08], [0.23, 0.17]]).scale(1, 1, 0.76),
+      torso: lathe([[0.2, 0], [0.245, 0.06], [0.275, 0.18], [0.25, 0.29], [0.16, 0.37], [0.09, 0.4], [0.001, 0.4]]).scale(1, 1, 0.74),
+      helm: lathe([[0.135, -0.02], [0.155, 0.04], [0.16, 0.14], [0.15, 0.22], [0.11, 0.29], [0.001, 0.32]]),
+      limb: new T.CapsuleGeometry(0.5, 1, level ? 1 : 3, level ? 6 : 10).scale(1, 0.5, 1),
+      blade: extrude((s) => { s.moveTo(-0.5, 0); s.lineTo(-0.4, 0.86); s.lineTo(0, 1); s.lineTo(0.4, 0.86); s.lineTo(0.5, 0); }),
+      axe: extrude((s) => { s.moveTo(0, -0.18); s.quadraticCurveTo(0.6, -0.5, 1, -0.5); s.quadraticCurveTo(1.2, 0, 1, 0.5); s.quadraticCurveTo(0.6, 0.5, 0, 0.18); }),
+      kite: extrude((s) => { s.moveTo(-0.5, 0.35); s.quadraticCurveTo(0, 0.55, 0.5, 0.35); s.quadraticCurveTo(0.45, -0.2, 0, -0.65); s.quadraticCurveTo(-0.45, -0.2, -0.5, 0.35); }),
+      cape: (() => { const g = new T.PlaneGeometry(0.54, 1.0, level ? 2 : 8, level ? 3 : 10); g.translate(0, -0.5, 0); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), h = -p.getY(i); p.setXYZ(i, x * (1 + h * 0.3), -h, -h * 0.14 - Math.sin(x * 22) * 0.02 * h); } g.computeVertexNormals(); return g; })(),
+    };
+  }
+
+  const MATS = {
+    steel: [0xb9c0c9, 0.92, 0.3], iron: [0x6d737b, 0.85, 0.45], blade: [0xe6ebf2, 1, 0.18], gold: [0xd5a84a, 0.95, 0.32], bronze: [0xb07a3c, 0.85, 0.38],
+    mail: [0x565d66, 0.8, 0.6], scale: [0x8a7a55, 0.75, 0.45], wood: [0x6b4626, 0, 0.8], leather: [0x4a2d1c, 0.05, 0.75], fur: [0x7a6248, 0, 1], bone: [0xd9d0b8, 0, 0.7],
+    skin: [0xc58c66, 0, 0.75], hair: [0x2b1d12, 0, 0.9], dark: [0x141519, 0.4, 0.6], lacquer: [0x3a1612, 0.35, 0.35], camo: [0x4d5a35, 0, 0.95],
+    olive: [0x56603a, 0.35, 0.65], grey: [0x5d646b, 0.45, 0.6], canvas: [0xa89b74, 0, 0.95], rubber: [0x1c1c1e, 0, 0.95], white: [0xe8e6e0, 0, 0.7], red: [0xb3261e, 0, 0.6],
+    horse: [0x5a3a24, 0, 0.85], horse2: [0x2f231c, 0, 0.85], elephant: [0x7d7672, 0, 0.95], ivory: [0xeee4cc, 0, 0.5],
+    cloth: [0xffffff, 0.05, 0.82], crest: [0xffffff, 0.25, 0.5],
+  };
+
+  /* ---------- 骨組みを作る道具 ---------- */
+  function builder() {
+    const root3 = new T.Object3D(), nodes = [];
+    const joint = (parent, x, y, z) => { const g = new T.Object3D(); g.position.set(x, y, z); parent.add(g); return g; };
+    /* 部品を1つ付ける */
+    const P = (parent, shape, mat, pos, scale, rot) => {
+      const g = new T.Object3D();
+      if (pos) g.position.set(pos[0], pos[1], pos[2]);
+      if (scale) g.scale.set(scale[0], scale[1], scale[2]);
+      if (rot) g.rotation.set(rot[0], rot[1], rot[2]);
+      parent.add(g); nodes.push([g, shape, mat]); return g;
+    };
+    return { root: root3, nodes, joint, P };
+  }
+
+  /* 服装ごとの材質: 胴, 腕と脚, 特徴 */
+  const BODY = {
+    none: ['skin', 'skin'], fur: ['fur', 'skin'], leather: ['leather', 'leather'], bone: ['bone', 'skin'], bronze: ['bronze', 'leather'], scale: ['scale', 'leather'],
+    mail: ['mail', 'mail'], plate: ['steel', 'steel'], coat: ['cloth', 'cloth'], camo: ['camo', 'camo'], yoroi: ['lacquer', 'lacquer'], robe: ['dark', 'dark'], vest: ['iron', 'cloth'],
+  };
+
+  /* ---------- 武器（原点=握り、+Z が先端） ---------- */
+  function weapon(b, hand, shape) {
+    const P = b.P, along = [PI / 2, 0, 0];
+    const rod = (len, r, mat, from) => P(hand, 'cyl', mat || 'wood', [0, 0, (from || 0) + len / 2], [r, len, r], along);
+    const blade = (len, w, z, mat) => P(hand, 'blade', mat || 'blade', [0, 0, z], [w, len, 0.014], along);
+    switch (shape) {
+      case 'sword': blade(0.95, 0.08, 0.1); P(hand, 'box', 'gold', [0, 0, 0.09], [0.28, 0.045, 0.05]); rod(0.2, 0.045, 'leather', -0.11); break;
+      case 'great': blade(1.35, 0.11, 0.2); P(hand, 'box', 'iron', [0, 0, 0.19], [0.4, 0.05, 0.05]); rod(0.4, 0.05, 'leather', -0.2); break;
+      case 'short': blade(0.55, 0.085, 0.08); rod(0.17, 0.045, 'leather', -0.09); break;
+      case 'dagger': blade(0.3, 0.06, 0.07); rod(0.14, 0.04, 'leather', -0.07); break;
+      case 'curved': blade(0.5, 0.08, 0.1); P(hand, 'blade', 'blade', [0, 0.04, 0.58], [0.09, 0.42, 0.014], [PI / 2 - 0.22, 0, 0]); P(hand, 'box', 'gold', [0, 0, 0.09], [0.14, 0.04, 0.04]); rod(0.2, 0.045, 'leather', -0.11); break;
+      case 'rapier': blade(1.05, 0.035, 0.1); P(hand, 'dome', 'steel', [0, 0, 0.1], [0.14, 0.12, 0.14], [-PI / 2, 0, 0]); rod(0.18, 0.04, 'leather', -0.1); break;
+      case 'spear': rod(2.0, 0.035, 'wood', -0.7); blade(0.26, 0.09, 1.3, 'iron'); break;
+      case 'pike': rod(3.6, 0.035, 'wood', -0.9); blade(0.24, 0.07, 2.7, 'iron'); break;
+      case 'lance': rod(2.8, 0.06, 'wood', -0.7); blade(0.3, 0.09, 2.1); P(hand, 'cone', 'cloth', [0, 0.14, 1.85], [0.04, 0.34, 0.5], [0, 0, PI / 2]); break;
+      case 'halberd': rod(2.3, 0.04, 'wood', -0.8); blade(0.35, 0.06, 1.5); P(hand, 'axe', 'blade', [0, 0, 1.38], [0.24, 0.3, 0.012], [0, -PI / 2, 0]); break;
+      case 'bayonet': rod(1.0, 0.04, 'wood', -0.25); rod(0.9, 0.022, 'iron', 0.45); blade(0.4, 0.035, 1.35); break;
+      case 'axe': rod(0.8, 0.045, 'wood', -0.15); P(hand, 'axe', 'iron', [0, 0, 0.55], [0.22, 0.24, 0.02], [0, -PI / 2, 0]); break;
+      case 'bigaxe': rod(1.35, 0.05, 'wood', -0.35); for (const s of [1, -1]) P(hand, 'axe', 'iron', [0, 0, 0.9], [0.26, 0.34 * s, 0.022], [0, -PI / 2 * s, 0]); break;
+      case 'mace': rod(0.7, 0.04, 'wood', -0.1); P(hand, 'gem', 'iron', [0, 0, 0.66], [0.2, 0.2, 0.2]); P(hand, 'ball', 'iron', [0, 0, 0.66], [0.13, 0.13, 0.13]); break;
+      case 'flail': rod(0.55, 0.04, 'wood', -0.1); P(hand, 'cyl', 'iron', [0, -0.08, 0.52], [0.012, 0.2, 0.012], [0.6, 0, 0]); P(hand, 'gem', 'iron', [0, -0.18, 0.6], [0.2, 0.2, 0.2]); break;
+      case 'club': rod(0.5, 0.05, 'wood', -0.1); P(hand, 'limb', 'wood', [0, 0, 0.6], [0.15, 0.42, 0.15], along); break;
+      case 'sling': P(hand, 'cyl', 'leather', [0, -0.18, 0.05], [0.014, 0.4, 0.014]); P(hand, 'ball', 'grey', [0, -0.38, 0.05], [0.09, 0.07, 0.09]); break;
+      case 'javelin': rod(1.5, 0.028, 'wood', -0.6); blade(0.2, 0.05, 0.9, 'iron'); break;
+      case 'crossbow': P(hand, 'box', 'wood', [0, 0, 0.2], [0.06, 0.07, 0.65]); P(hand, 'arc', 'iron', [0, 0, 0.2], [0.7, 0.55, 0.9], [-PI / 2, 0, PI * 0.1]); break;
+      case 'longgun': P(hand, 'box', 'wood', [0, -0.02, 0.02], [0.055, 0.11, 0.5]); rod(1.0, 0.035, 'iron', 0.15); P(hand, 'box', 'wood', [0, -0.025, 0.55], [0.045, 0.04, 0.55]); break;
+      case 'gun': P(hand, 'box', 'wood', [0, -0.02, 0], [0.055, 0.1, 0.36]); rod(0.6, 0.035, 'iron', 0.1); break;
+      case 'smg': P(hand, 'box', 'dark', [0, 0, 0.14], [0.055, 0.09, 0.42]); rod(0.34, 0.028, 'dark', 0.3); P(hand, 'box', 'dark', [0, -0.12, 0.18], [0.04, 0.2, 0.07], [0.25, 0, 0]); break;
+      case 'mg': P(hand, 'box', 'dark', [0, 0, 0.18], [0.08, 0.12, 0.6]); rod(0.65, 0.05, 'iron', 0.45); P(hand, 'box', 'olive', [-0.09, -0.08, 0.2], [0.12, 0.12, 0.16]); for (const s of [-1, 1]) P(hand, 'cyl', 'dark', [s * 0.07, -0.14, 0.9], [0.022, 0.3, 0.022], [0, 0, s * 0.45]); break;
+      case 'pistol': P(hand, 'box', 'dark', [0, 0.01, 0.1], [0.045, 0.07, 0.22]); P(hand, 'box', 'wood', [0, -0.06, 0.02], [0.04, 0.11, 0.06], [0.3, 0, 0]); break;
+      case 'tube': rod(1.2, 0.11, 'olive', -0.4); P(hand, 'cone', 'olive', [0, 0, -0.45], [0.18, 0.16, 0.18], [PI / 2, 0, 0]); break;
+      case 'grenade': P(hand, 'ball', 'olive', [0, -0.02, 0.05], [0.11, 0.13, 0.11]); P(hand, 'cyl', 'wood', [0, -0.11, 0.05], [0.035, 0.14, 0.035]); break;
+      default: break;
+    }
+  }
+
+  function shield(b, at, look) {
+    const P = b.P;
+    if (look === 'round' || look === 'hide') {
+      P(at, 'cyl', look === 'hide' ? 'leather' : 'wood', [0, 0, 0], [0.66, 0.045, 0.66], [PI / 2, 0, 0]);
+      P(at, 'ring', 'bronze', [0, 0, 0.02], [0.64, 0.64, 0.7]); P(at, 'dome', 'bronze', [0, 0, 0.02], [0.2, 0.16, 0.2], [PI / 2, 0, 0]);
+      P(at, 'ring', 'cloth', [0, 0, 0.026], [0.42, 0.42, 1.4]);
+    } else if (look === 'tower' || look === 'pavise') {
+      const h = look === 'pavise' ? 1.25 : 1.05;
+      P(at, 'box', 'cloth', [0, -0.06, 0], [0.6, h, 0.06]); P(at, 'box', 'bronze', [0, -0.06, 0.035], [0.07, h * 0.9, 0.02]); P(at, 'dome', 'bronze', [0, -0.06, 0.04], [0.18, 0.14, 0.18], [PI / 2, 0, 0]);
+    } else {
+      const h = look === 'kite' ? 0.85 : 0.65;
+      P(at, 'kite', 'steel', [0, 0, -0.005], [0.62, h, 0.04]); P(at, 'kite', 'cloth', [0, 0.01, 0.02], [0.53, h * 0.86, 0.022]);
+      P(at, 'box', 'crest', [0, -0.02, 0.036], [0.06, h * 0.7, 0.012]); P(at, 'box', 'crest', [0, 0.08, 0.036], [0.36, 0.06, 0.012]);
+    }
+  }
+
+  function headgear(b, head, look) {
+    const P = b.P;
+    const face = () => { P(head, 'ball', 'skin', [0, 0.11, 0], [0.24, 0.28, 0.25]); for (const s of [-1, 1]) P(head, 'ball', 'dark', [s * 0.045, 0.14, 0.115], [0.028, 0.02, 0.02]); };
+    const open = !['great', 'iron', 'bascinet', 'plate', 'gas'].includes(look);
+    if (open) face();
+    switch (look) {
+      case 'hair': P(head, 'dome', 'hair', [0, 0.13, -0.012], [0.27, 0.27, 0.28], [-0.25, 0, 0]); break;
+      case 'hood': P(head, 'dome', 'leather', [0, 0.12, -0.025], [0.3, 0.34, 0.31], [-0.4, 0, 0]); break;
+      case 'feather': P(head, 'ring', 'leather', [0, 0.19, 0], [0.26, 0.26, 0.5], [PI / 2, 0, 0]); for (let i = -2; i <= 2; i++) P(head, 'limb', i % 2 ? 'red' : 'white', [i * 0.05, 0.33, -0.08], [0.035, 0.2, 0.012], [-0.3, 0, -i * 0.18]); break;
+      case 'cap': P(head, 'dome', 'leather', [0, 0.14, 0], [0.28, 0.28, 0.29]); break;
+      case 'bronze': P(head, 'dome', 'bronze', [0, 0.15, 0], [0.29, 0.34, 0.3]); P(head, 'box', 'bronze', [0, 0.12, 0.125], [0.03, 0.11, 0.02]); P(head, 'box', 'crest', [0, 0.34, -0.02], [0.035, 0.1, 0.24]); break;
+      case 'crest': P(head, 'dome', 'gold', [0, 0.15, 0], [0.29, 0.32, 0.3]); for (let i = 0; i < 7; i++) { const a = -0.7 + i * 0.27; P(head, 'limb', 'crest', [0, 0.2 + Math.cos(a) * 0.19, -Math.sin(a) * 0.2], [0.05, 0.16, 0.07], [-a - 0.4, 0, 0]); } break;
+      case 'iron': P(head, 'helm', 'iron', [0, 0, 0]); P(head, 'box', 'dark', [0, 0.15, 0.15], [0.19, 0.03, 0.03]); break;
+      case 'great': P(head, 'cyl', 'steel', [0, 0.11, 0], [0.33, 0.3, 0.33]); P(head, 'dome', 'steel', [0, 0.26, 0], [0.33, 0.1, 0.33]); P(head, 'box', 'dark', [0, 0.15, 0.16], [0.2, 0.025, 0.02]); P(head, 'box', 'gold', [0, 0.09, 0.166], [0.025, 0.2, 0.012]); P(head, 'box', 'crest', [0, 0.34, 0], [0.04, 0.12, 0.2]); break;
+      case 'bascinet': case 'plate': P(head, 'helm', 'steel', [0, 0, 0]); P(head, 'cone', 'steel', [0, 0.11, 0.14], [0.17, 0.13, 0.14], [PI / 2, 0, 0]); P(head, 'box', 'dark', [0, 0.17, 0.155], [0.18, 0.022, 0.02]); P(head, 'cone', 'crest', [0, 0.38, -0.02], [0.08, 0.14, 0.08]); break;
+      case 'kabuto': P(head, 'dome', 'lacquer', [0, 0.16, 0], [0.31, 0.3, 0.32]); P(head, 'cyl', 'lacquer', [0, 0.13, -0.05], [0.42, 0.04, 0.4]); for (const s of [-1, 1]) P(head, 'blade', 'gold', [s * 0.05, 0.24, 0.12], [0.035, 0.24, 0.01], [0, 0, -s * 0.55]); break;
+      case 'shako': P(head, 'cyl', 'dark', [0, 0.29, 0], [0.25, 0.2, 0.25]); P(head, 'box', 'dark', [0, 0.2, 0.13], [0.2, 0.015, 0.09]); P(head, 'gem', 'gold', [0, 0.28, 0.127], [0.07, 0.07, 0.02]); P(head, 'ball', 'crest', [0, 0.42, 0.09], [0.07, 0.1, 0.07]); break;
+      case 'steel': P(head, 'dome', 'olive', [0, 0.15, 0], [0.33, 0.3, 0.35]); P(head, 'cyl', 'olive', [0, 0.155, 0], [0.36, 0.018, 0.38]); break;
+      case 'gas': P(head, 'ball', 'dark', [0, 0.11, 0], [0.25, 0.28, 0.26]); P(head, 'dome', 'olive', [0, 0.15, 0], [0.33, 0.3, 0.35]); for (const s of [-1, 1]) P(head, 'cyl', 'steel', [s * 0.05, 0.13, 0.13], [0.07, 0.02, 0.07], [PI / 2, 0, 0]); P(head, 'cyl', 'olive', [0, 0.04, 0.15], [0.09, 0.09, 0.09], [PI / 2, 0, 0]); break;
+      default: break;
+    }
+  }
+
+  /* 背負い物・腰の装備 */
+  function kit(b, chest, hips, look) {
+    const P = b.P;
+    switch (look) {
+      case 'quiver': P(chest, 'cyl', 'leather', [-0.1, 0.16, -0.27], [0.13, 0.55, 0.13], [0, 0, 0.45]); for (let i = 0; i < 4; i++) P(chest, 'gem', 'white', [-0.2 - i * 0.025, 0.46 + (i % 2) * 0.04, -0.27], [0.05, 0.09, 0.05]); break;
+      case 'pouch': P(hips, 'ball', 'leather', [0.23, -0.03, 0.06], [0.14, 0.17, 0.13]); P(hips, 'ball', 'leather', [-0.23, -0.03, 0.02], [0.11, 0.13, 0.1]); break;
+      case 'flag': P(chest, 'cyl', 'wood', [0, 0.75, -0.26], [0.035, 2.0, 0.035]); P(chest, 'box', 'cloth', [0.3, 1.5, -0.26], [0.56, 0.42, 0.015]); P(chest, 'box', 'crest', [0.3, 1.5, -0.26], [0.34, 0.08, 0.025]); P(chest, 'gem', 'gold', [0, 1.8, -0.26], [0.1, 0.14, 0.1]); break;
+      case 'drum': P(hips, 'cyl', 'cloth', [0, 0.04, 0.34], [0.42, 0.3, 0.42]); P(hips, 'cyl', 'canvas', [0, 0.2, 0.34], [0.4, 0.02, 0.4]); P(hips, 'ring', 'gold', [0, 0.18, 0.34], [0.43, 0.43, 0.3], [PI / 2, 0, 0]); break;
+      case 'radio': P(chest, 'box', 'olive', [0, 0.14, -0.29], [0.34, 0.42, 0.18]); P(chest, 'cyl', 'dark', [0.13, 0.65, -0.29], [0.012, 0.7, 0.012]); break;
+      case 'medkit': P(chest, 'box', 'white', [0, 0.1, -0.28], [0.32, 0.3, 0.14]); P(chest, 'box', 'red', [0, 0.1, -0.355], [0.18, 0.055, 0.012]); P(chest, 'box', 'red', [0, 0.1, -0.355], [0.055, 0.18, 0.012]); break;
+      case 'box': P(chest, 'box', 'wood', [0, 0.12, -0.3], [0.38, 0.3, 0.2]); P(chest, 'box', 'iron', [0, 0.12, -0.3], [0.4, 0.05, 0.22]); break;
+      case 'pack': P(chest, 'box', 'canvas', [0, 0.1, -0.29], [0.36, 0.38, 0.19]); P(chest, 'limb', 'leather', [0, 0.34, -0.29], [0.14, 0.42, 0.14], [0, 0, PI / 2]); break;
+      case 'tools': P(chest, 'cyl', 'wood', [0.06, 0.12, -0.27], [0.04, 0.8, 0.04], [0, 0, -0.5]); P(chest, 'box', 'iron', [0.25, 0.46, -0.27], [0.2, 0.09, 0.05], [0, 0, -0.5]); P(chest, 'cyl', 'wood', [-0.06, 0.12, -0.3], [0.04, 0.8, 0.04], [0, 0, 0.5]); P(chest, 'blade', 'iron', [-0.24, 0.42, -0.3], [0.14, 0.2, 0.012], [0, 0, 0.5]); break;
+      case 'horn': P(hips, 'cone', 'bone', [0.26, 0.02, 0], [0.12, 0.42, 0.12], [1.2, 0, 0.3]); break;
+      case 'scope': P(chest, 'cyl', 'dark', [-0.05, 0.1, 0.23], [0.075, 0.13, 0.075], [PI / 2, 0, 0]); P(chest, 'cyl', 'dark', [0.05, 0.1, 0.23], [0.075, 0.13, 0.075], [PI / 2, 0, 0]); break;
+      case 'ladder': for (const s of [-0.2, 0.2]) P(chest, 'box', 'wood', [s, 0.3, -0.32], [0.05, 2.0, 0.05]); for (let i = 0; i < 7; i++) P(chest, 'box', 'wood', [0, -0.55 + i * 0.28, -0.32], [0.42, 0.04, 0.04]); break;
+      case 'tent': P(chest, 'limb', 'canvas', [0, 0.36, -0.28], [0.18, 0.56, 0.18], [0, 0, PI / 2]); break;
+      default: break;
+    }
+  }
+
+  /* ---------- 人 ---------- */
+  function human(b, parent, f, o) {
+    const P = b.P, J = b.joint;
+    const look = f.body ? f.body.look : 'none';
+    const [bm, lm] = BODY[look] || BODY.none;
+    const body = J(parent, 0, 0, 0);
+    const hips = J(body, 0, 0.98, 0), waist = J(hips, 0, 0.08, 0), chest = J(waist, 0, 0.16, 0);
+    const neck = J(chest, 0, 0.4, 0), head = J(neck, 0, 0.02, 0);
+    P(hips, 'hips', bm === 'skin' ? 'leather' : bm);
+    P(hips, 'skirt', 'cloth', null, [1, 1, 0.82]);
+    P(waist, 'waist', bm); P(chest, 'torso', bm); P(neck, 'cyl', 'skin', [0, 0.02, 0], [0.16, 0.09, 0.16]);
+    P(chest, 'box', 'cloth', [0, 0.1, look === 'coat' ? 0.19 : 0.205], [0.15, 0.34, 0.02]); // 軍の色の前垂れ
+    if (look === 'scale' || look === 'yoroi' || look === 'bone') for (let i = 0; i < 4; i++) P(chest, 'box', look === 'bone' ? 'bone' : look === 'yoroi' ? 'cloth' : 'bronze', [0, -0.02 + i * 0.075, 0], [0.5, 0.018, 0.4]);
+    if (look === 'plate') { P(chest, 'box', 'gold', [0, 0.16, 0.2], [0.02, 0.24, 0.02]); P(waist, 'ring', 'gold', [0, 0.01, 0], [0.4, 0.31, 0.4], [PI / 2, 0, 0]); }
+    if (look === 'vest') P(chest, 'box', 'olive', [0, 0.14, 0], [0.5, 0.34, 0.42]);
+    if (look === 'fur') P(chest, 'ring', 'fur', [0, 0.31, 0], [0.42, 0.34, 1.6], [PI / 2, 0, 0]);
+    headgear(b, head, f.head ? f.head.look : 'hair');
+    const limbArmor = f.limb ? (f.limb.look === 'glove' ? 'leather' : f.limb.J > 100 ? 'steel' : 'bronze') : null;
+    const arm = (x) => {
+      const clav = J(chest, x * 0.2, 0.29, 0);
+      const upper = J(clav, x * 0.11, 0, 0); upper.rotation.order = 'YXZ';
+      const fore = J(upper, 0, -0.29, 0), hand = J(fore, 0, -0.28, 0);
+      if (bm === 'steel' || bm === 'bronze' || look === 'yoroi' || look === 'scale') P(clav, 'dome', bm, [x * 0.12, -0.01, 0], [0.27, 0.22, 0.27], [0, 0, -x * 0.5]);
+      P(upper, 'limb', lm, [0, -0.145, 0], [0.14, 0.19, 0.14]); P(fore, 'limb', lm, [0, -0.135, 0], [0.12, 0.18, 0.12]);
+      if (limbArmor) P(fore, 'limb', limbArmor, [0, -0.14, 0], [0.15, 0.13, 0.15]);
+      P(hand, 'box', limbArmor === 'leather' ? 'leather' : 'skin', [0, -0.05, 0], [0.085, 0.1, 0.085]);
+      return { clav, upper, fore, hand };
+    };
+    const R = arm(-1), L = arm(1);
+    const legs = [-0.13, 0.13].map((x) => {
+      const thigh = J(hips, x, -0.04, 0); thigh.rotation.order = 'ZXY';
+      const shin = J(thigh, 0, -0.44, 0), foot = J(shin, 0, -0.43, 0);
+      P(thigh, 'limb', lm, [0, -0.22, 0], [0.19, 0.28, 0.19]); P(shin, 'limb', lm, [0, -0.2, 0], [0.15, 0.27, 0.15]);
+      if (limbArmor && limbArmor !== 'leather') P(shin, 'limb', limbArmor, [0, -0.2, 0.012], [0.18, 0.22, 0.18]);
+      P(foot, 'box', look === 'none' || look === 'fur' ? 'fur' : look === 'plate' ? 'steel' : 'leather', [0, -0.04, 0.055], [0.14, 0.09, 0.27]);
+      return { thigh, shin, foot };
+    });
+    const shape = o.weapon;
+    const leftHeld = shape === 'bow' || shape === 'longbow';
+    let held = null, blade = null;
+    if (leftHeld) {
+      held = J(L.hand, 0, -0.06, 0);
+      const h = shape === 'longbow' ? 1.6 : 1.1;
+      P(held, 'arc', 'wood', [0, 0, -h * 0.33], [h, h, 1.6], [0, -PI / 2, 0]).rotation.set(0, -PI / 2, -PI * 0.4);
+      P(held, 'cyl', 'white', [0, 0, -h * 0.18], [0.008, h * 0.92, 0.008]);
+    } else { held = J(R.hand, 0, -0.06, 0.02); held.rotation.x = 0.35; weapon(b, held, shape); blade = held; }
+    let sh = null;
+    if (f.shield) { sh = J(L.fore, 0.02, -0.19, 0.13); shield(b, sh, f.shield.look); }
+    kit(b, chest, hips, o.kit);
+    let cape = null;
+    if (o.cape) { cape = J(chest, 0, 0.37, -0.23); P(cape, 'cape', 'cloth'); }
+    return { body, hips, waist, chest, neck, head, R, L, legs, shield: sh, cape, held, blade };
+  }
+
+  /* ---------- 動き ---------- */
+  const REST = { sx: -0.35, sy: 0, sz: -0.22, se: -0.85, wr: 0.15, lx: -0.55, ly: 0.1, lz: 0.22, le: -0.95, tw: 0, lean: 0.03, cr: 0, shield: 0 };
+  const mix = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
+  const blend = (a, b, t) => { t = Math.max(0, Math.min(1, t)); const o = {}; for (const k in REST) o[k] = mix(a[k] ?? REST[k], b[k] ?? REST[k], t * t * (3 - 2 * t)); return o; };
+  const AIM = { sx: -1.25, sy: 0.35, sz: -0.15, se: -0.35, wr: 0.9, lx: -1.45, ly: -0.45, lz: 0.1, le: -0.35, tw: -0.25, lean: 0.06 };
+  const DRAW = { sx: -1.5, sy: -0.6, sz: -0.5, se: -2.1, lx: -1.55, ly: 0.05, lz: 0.05, le: -0.05, tw: -0.55 };
+
+  function pose(f) {
+    const shape = f.shot ? f.shot.shape : null;
+    const a = f.atk && f.atk[f.state];
+    if (a) {
+      const heavy = f.state === 'heavy', thrust = f.melee.type === 'thrust';
+      const up = thrust ? { sx: 0.35, sy: 0, sz: -0.25, se: -1.9, wr: 1.3, tw: -0.5, lean: -0.05 } : heavy ? { sx: -2.95, sy: -0.15, sz: -0.3, se: -0.7, wr: -0.5, tw: -0.35, lean: -0.2 } : { sx: -1.5, sy: -1.35, sz: -0.2, se: -0.55, wr: 0, tw: -0.65 };
+      const end = thrust ? { sx: -1.45, sy: 0.15, sz: -0.05, se: -0.1, wr: 1.15, tw: 0.45, lean: heavy ? 0.4 : 0.22, cr: heavy ? 0.14 : 0.05 } : heavy ? { sx: -0.6, sy: 0.15, sz: -0.1, se: -0.15, wr: 0.45, tw: 0.3, lean: 0.45, cr: 0.16 } : { sx: -1.35, sy: 0.85, sz: -0.1, se: -0.15, wr: 0.15, tw: 0.6, lean: 0.16, cr: 0.05 };
+      if (f.t < a.wind) return blend(REST, up, f.t / (a.wind * 0.8));
+      if (f.t < a.wind + a.act) return blend(up, end, (f.t - a.wind) / a.act);
+      return blend(end, REST, (f.t - a.wind - a.act) / a.rec);
+    }
+    if (f.state === 'guard') return blend(REST, { lx: -1.25, ly: -0.55, lz: 0.1, le: -0.9, sx: -0.2, se: -1.2, tw: -0.12, lean: 0.12, cr: 0.12, shield: 1 }, 1);
+    if (f.state === 'dodge') return blend(REST, { lean: 0.55, cr: 0.32, sx: 0.5, lx: -0.2 }, Math.sin((f.t / 0.42) * PI));
+    if (f.state === 'hit') return blend(REST, { lean: -0.38, sx: 0.25, sz: -0.6, lx: 0, lz: 0.65, tw: 0.25 }, 1 - f.t / 0.34);
+    if (f.state === 'stun') return blend(REST, { lean: 0.3, sx: 0.1, se: -0.2, lx: -0.1, le: -0.2, cr: 0.14, tw: Math.sin(f.t * 9) * 0.2 }, 1);
+    if (f.state === 'dead') return blend(REST, { sx: -0.4, sz: -1, lz: 1, se: -0.2 }, f.t / 0.8);
+    if (shape) {
+      const bow = shape === 'bow' || shape === 'longbow';
+      if (shape === 'javelin' || shape === 'grenade' || shape === 'sling' || shape === 'axe') {
+        const cock = { sx: -2.6, sz: -0.4, se: -1.3, wr: shape === 'javelin' ? 1.4 : 0, tw: -0.6, lean: -0.15 };
+        if (f.state === 'shoot') return blend(cock, { sx: -0.8, se: -0.2, tw: 0.5, lean: 0.3 }, f.t / 0.2);
+        return f.cd < 0.7 && f.target >= 0 ? blend(REST, cock, 1 - f.cd / 0.7) : REST;
+      }
+      const up = bow ? DRAW : AIM;
+      if (f.state === 'shoot') return blend(up, { ...up, sx: up.sx - 0.2, lean: -0.08 }, Math.sin((f.t / 0.35) * PI));
+      if (f.moving > 0.2) return blend(REST, { sx: -0.6, se: -1.1, lx: -0.9, ly: -0.5, le: -0.8 }, 1);
+      return f.cd < 1.5 ? blend(REST, up, 1) : blend(REST, { sx: -0.55, se: -1.3, lx: -0.9, ly: -0.6, le: -1.1, lean: 0.12 }, 1); // 装填中
+    }
+    return REST;
+  }
+
+  const L1 = 0.44, L2 = 0.43;
+  function legIK(dz, dy) {
+    const d = Math.max(0.25, Math.min(L1 + L2 - 0.001, Math.hypot(dz, dy)));
+    const cos = (v) => Math.acos(Math.max(-1, Math.min(1, v)));
+    return [-Math.atan2(dz, -dy) - cos((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)), PI - cos((L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2))];
+  }
+
+  /* 人の姿勢を当てはめる。seat: 'ride' なら脚を開いて座る */
+  function animateHuman(h, f, m, dt, time, seat) {
+    const p = pose(f), k = m.snap ? 1 : 1 - Math.exp(-dt * (f.atk && f.atk[f.state] ? 45 : 14));
+    const cur = m.cur;
+    for (const key in cur) cur[key] += (p[key] - cur[key]) * k;
+    const sw = Math.sin(m.walk) * m.amount * m.dirZ * (seat ? 0 : 1);
+    h.R.upper.rotation.set(cur.sx - sw * 0.14, cur.sy, cur.sz); h.R.fore.rotation.x = cur.se; h.R.hand.rotation.x = cur.wr;
+    h.L.upper.rotation.set(cur.lx + sw * 0.1, cur.ly, cur.lz); h.L.fore.rotation.x = cur.le; h.L.hand.rotation.x = -0.15;
+    h.R.clav.rotation.z = -Math.max(0, -cur.sx - 1) * 0.22; h.L.clav.rotation.z = Math.max(0, -cur.lx - 1) * 0.3;
+    if (h.shield) h.shield.rotation.set(-(cur.lx + cur.le) * 0.85 - cur.lean, -cur.ly * 0.7 - 0.15 * (1 - cur.shield), -cur.lz);
+    h.hips.rotation.y = cur.tw * 0.15; h.waist.rotation.set(cur.lean * 0.45, cur.tw * 0.35, 0); h.chest.rotation.set(cur.lean * 0.55, cur.tw * 0.5, 0);
+    h.neck.rotation.set(-cur.lean * 0.3, -cur.tw * 0.5, 0); h.head.rotation.set(-cur.lean * 0.25, -cur.tw * 0.4, 0);
+    h.hips.position.y = 0.98 - (seat ? 0 : cur.cr) - Math.abs(Math.sin(m.walk)) * 0.025 * m.amount + Math.sin(time * 2 + f.i) * 0.005;
+    h.legs.forEach((leg, i) => {
+      const side = i ? 1 : -1;
+      if (seat) { leg.thigh.rotation.set(-1.25, 0, side * 0.55); leg.shin.rotation.x = 1.35; leg.foot.rotation.set(-0.1, 0, -side * 0.55); return; }
+      const t = ((m.walk / (PI * 2) + i * 0.5) % 1 + 1) % 1;
+      const along = t < 0.5 ? 1 - t * 4 : -1 + (t - 0.5) * 4, lift = t < 0.5 ? 0 : Math.sin((t - 0.5) * PI * 2);
+      const fz = (i ? 0.15 : -0.15) * (1 - m.amount) + along * 0.3 * m.amount * m.dirZ, fx = side * 0.02 + along * 0.18 * m.amount * m.dirX;
+      const fy = 0.085 + lift * 0.14 * m.amount - (h.hips.position.y - 0.04);
+      const [thigh, knee] = legIK(fz, fy), spread = Math.atan2(fx, -fy);
+      leg.thigh.rotation.set(thigh, -h.hips.rotation.y, spread); leg.shin.rotation.x = knee;
+      leg.foot.rotation.set(-(thigh + knee) - lift * 0.35 * m.amount, 0, -spread);
+    });
+    if (h.cape) h.cape.rotation.x = (seat ? 0.5 : 0.08) + m.amount * 0.5 + Math.sin(time * (3 + m.amount * 5) + f.i) * 0.04;
+  }
+
+  /* ---------- 馬・象 ---------- */
+  function beast(b, parent, f, type) {
+    const P = b.P, J = b.joint;
+    const ele = type === 'elephant';
+    const coat = ele ? 'elephant' : f.i % 3 ? 'horse' : 'horse2';
+    const s = ele ? 2.1 : 1, body = J(parent, 0, 0, 0);
+    const trunk = J(body, 0, 1.05 * s, 0);
+    P(trunk, 'limb', coat, [0, 0, 0], [0.62 * s, 0.8 * s, 0.68 * s], [PI / 2, 0, 0]);
+    if (f.barding) { const m = f.barding.J > 80 ? 'steel' : 'leather'; P(trunk, 'box', m, [0, 0.05 * s, 0], [0.68 * s, 0.5 * s, 1.0 * s]); P(trunk, 'box', 'cloth', [0, -0.17 * s, 0], [0.7 * s, 0.16 * s, 1.04 * s]); }
+    else P(trunk, 'box', 'cloth', [0, 0.14 * s, 0], [0.66 * s, 0.34 * s, 0.6 * s]);
+    const neck = J(trunk, 0, 0.12 * s, 0.6 * s), head = J(neck, 0, ele ? 0.3 : 0.48, ele ? 0.4 : 0.22);
+    if (ele) {
+      P(head, 'ball', coat, [0, 0, 0], [1.0, 1.1, 0.95]);
+      for (const x of [-1, 1]) { P(head, 'ball', coat, [x * 0.62, 0, -0.1], [0.12, 1.1, 0.85], [0, x * 0.5, 0]); P(head, 'cone', 'ivory', [x * 0.26, -0.45, 0.55], [0.13, 0.9, 0.13], [2.2, 0, 0]); }
+    } else {
+      P(neck, 'limb', coat, [0, 0.24, 0.11], [0.25, 0.42, 0.34], [0.42, 0, 0]);
+      P(head, 'limb', coat, [0, 0, 0.13], [0.2, 0.3, 0.24], [PI / 2 + 0.55, 0, 0]);
+      for (const x of [-0.07, 0.07]) P(head, 'cone', coat, [x, 0.16, -0.02], [0.07, 0.16, 0.07]);
+      P(neck, 'box', 'hair', [0, 0.3, -0.04], [0.05, 0.6, 0.16], [0.42, 0, 0]);
+      if (f.barding) P(head, 'box', 'steel', [0, 0.06, 0.16], [0.21, 0.08, 0.3], [0.55, 0, 0]);
+    }
+    const parts = [];
+    let joint = null;
+    if (ele) { joint = J(head, 0, -0.45, 0.45); let at = joint; for (let i = 0; i < 4; i++) { P(at, 'limb', coat, [0, -0.19, 0], [0.34 - i * 0.055, 0.26, 0.34 - i * 0.055]); parts.push(at); at = J(at, 0, -0.34, 0); } }
+    const tail = J(trunk, 0, 0.14 * s, -0.66 * s);
+    P(tail, 'limb', ele ? coat : 'hair', [0, -0.28 * s, -0.05], [0.09 * s, 0.34 * s, 0.09 * s]);
+    const legs = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([x, z]) => {
+      const hip = J(trunk, x * 0.2 * s, -0.15 * s, z * 0.46 * s), knee = J(hip, 0, -0.45 * s, 0);
+      P(hip, 'limb', coat, [0, -0.22 * s, 0], [0.17 * s, 0.3 * s, 0.2 * s]); P(knee, 'limb', coat, [0, -0.2 * s, 0], [0.11 * s * (ele ? 1.5 : 1), 0.29 * s, 0.11 * s * (ele ? 1.5 : 1)]);
+      P(knee, 'cyl', ele ? coat : 'dark', [0, -0.42 * s, 0.01], [0.14 * s, 0.08 * s, 0.15 * s]);
+      return { hip, knee };
+    });
+    let seatY = 1.36 - 0.98, howdah = null;
+    if (ele) {
+      howdah = J(trunk, 0, 0.66, -0.1);
+      P(howdah, 'box', 'wood', [0, 0, 0], [1.1, 0.12, 1.1]);
+      for (const [x, z, w, d] of [[0.55, 0, 0.08, 1.1], [-0.55, 0, 0.08, 1.1], [0, 0.55, 1.1, 0.08], [0, -0.55, 1.1, 0.08]]) P(howdah, 'box', 'cloth', [x, 0.3, z], [w, 0.5, d]);
+      seatY = 2.95 - 0.98;
+    }
+    return { body, trunk, neck, tail, legs, parts, seatY, type };
+  }
+  function animateBeast(a, f, m, time) {
+    const speed = a.type === 'elephant' ? 0.45 : 0.7;
+    a.legs.forEach((leg, i) => {
+      const ph = m.walk * speed + [0, PI, PI * 0.6, PI * 1.6][i];
+      leg.hip.rotation.x = Math.sin(ph) * 0.55 * m.amount;
+      leg.knee.rotation.x = (i < 2 ? 1 : -1) * Math.max(0, Math.cos(ph)) * 0.7 * m.amount;
+    });
+    a.trunk.position.y = (a.type === 'elephant' ? 2.1 * 1.05 : 1.05) + Math.abs(Math.sin(m.walk * speed)) * 0.07 * m.amount;
+    a.neck.rotation.x = Math.sin(m.walk * speed) * 0.12 * m.amount + Math.sin(time * 1.3 + f.i) * 0.03;
+    a.tail.rotation.x = -0.25 - m.amount * 0.5 + Math.sin(time * 2 + f.i) * 0.1;
+    a.parts.forEach((p, i) => { p.rotation.x = Math.sin(time * 1.6 + i * 0.9 + f.i) * 0.14 + (i === 0 ? -0.1 : 0.12); });
+  }
+
+  /* ---------- 車両・兵器 ---------- */
+  function machine(b, parent, f) {
+    const P = b.P, J = b.joint, v = f.veh;
+    const body = J(parent, 0, 0, 0), wheels = [], arms = {};
+    const wheel = (x, y, z, r, w, mat) => {
+      const g = J(body, x, y, z);
+      P(g, 'cyl', mat || 'rubber', [0, 0, 0], [r * 2, w, r * 2], [0, 0, PI / 2]);
+      P(g, 'box', 'iron', [0, 0, 0], [w * 1.15, r * 1.5, r * 0.22]); P(g, 'box', 'iron', [0, 0, 0], [w * 1.15, r * 0.22, r * 1.5]);
+      wheels.push({ g, r }); return g;
+    };
+    const turretAt = (y, z) => J(body, 0, y, z);
+    const gun = (at, len, r, z, mat) => { P(at, 'cyl', mat || 'olive', [0, 0, z + len / 2], [r, len, r], [PI / 2, 0, 0]); P(at, 'cyl', 'iron', [0, 0, z + len], [r * 1.5, r * 1.6, r * 1.5], [PI / 2, 0, 0]); };
+    const flag = (x, y, z) => { P(body, 'cyl', 'wood', [x, y, z], [0.04, 1.2, 0.04]); P(body, 'box', 'cloth', [x + 0.22, y + 0.42, z], [0.42, 0.3, 0.015]); P(body, 'box', 'crest', [x + 0.22, y + 0.42, z], [0.26, 0.06, 0.025]); };
+    let turret = null;
+    const tracked = { tankette: [2.4, 1.6, 0.55, 0.9, 0.8], ltank: [3.4, 2.1, 0.7, 1.3, 1.6], mtank: [4.3, 2.6, 0.8, 1.7, 2.4], htank: [5, 3.1, 0.9, 2.0, 3.0], shtank: [6.4, 3.6, 1.1, 2.5, 3.6], td: [4.3, 2.6, 0.8, 0, 3.0], assault: [4.2, 2.6, 0.75, 0, 1.8], spg: [4.3, 2.6, 0.75, 0, 3.2], spaa: [3.8, 2.3, 0.7, 1.5, 1.6] };
+    if (tracked[v]) {
+      const [L, W, H, tw, gl] = tracked[v], paint = f.i % 2 ? 'olive' : 'grey';
+      for (const s of [-1, 1]) {
+        P(body, 'limb', 'dark', [s * (W / 2 - 0.22), 0.38, 0], [0.42, L * 0.62, 0.66], [PI / 2, 0, 0]);
+        for (let i = 0; i < 5; i++) wheel(s * (W / 2), 0.34, -L * 0.36 + i * L * 0.18, 0.27, 0.12, 'iron');
+        P(body, 'box', paint, [s * (W / 2 - 0.2), 0.76, 0], [0.55, 0.08, L * 0.98]);
+      }
+      P(body, 'box', paint, [0, 0.55 + H / 2, -0.1], [W * 0.72, H, L * 0.86]);
+      P(body, 'box', paint, [0, 0.55 + H * 0.5, L * 0.4], [W * 0.72, H * 0.7, L * 0.22], [0.55, 0, 0]);
+      P(body, 'box', 'cloth', [0, 0.57 + H, -L * 0.34], [W * 0.5, 0.04, 0.5]);
+      for (const s of [-0.25, 0.25]) P(body, 'cyl', 'dark', [s * W, 0.8, -L * 0.5], [0.18, 0.4, 0.18], [PI / 2, 0, 0]);
+      if (tw) {
+        turret = turretAt(0.55 + H, 0.1);
+        P(turret, v === 'spaa' ? 'box' : 'cyl', paint, [0, 0.28, 0], [tw, 0.55, v === 'spaa' ? tw * 0.7 : tw]);
+        P(turret, 'dome', paint, [0, 0.55, 0], [tw * 0.45, 0.25, tw * 0.45]);
+        if (v === 'spaa') for (const x of [-0.25, 0.25]) { const g = J(turret, x, 0.55, 0.2); g.rotation.x = -0.7; gun(g, gl, 0.08, 0, 'iron'); }
+        else gun(J(turret, 0, 0.3, 0), gl, tw * 0.09 + 0.02, tw * 0.45, paint);
+      } else {
+        turret = turretAt(0.55 + H, -0.1);
+        P(turret, 'box', paint, [0, 0.28, -0.2], [W * 0.66, 0.6, L * 0.42]);
+        const g = J(turret, 0, 0.3, 0); if (v === 'spg') g.rotation.x = -0.35; gun(g, gl, 0.2, 0.2, paint);
+      }
+      if (f.coax) P(turret, 'cyl', 'dark', [0.3, 0.3, (tw || 1.4) * 0.7], [0.05, 0.6, 0.05], [PI / 2, 0, 0]);
+      flag(-W * 0.3, 1.6 + H, -L * 0.3);
+      return { body, wheels, turret, arms, fixed: !tw };
+    }
+    if (v === 'car' || v === 'truck' || v === 'armcar' || v === 'apc') {
+      const L = v === 'truck' ? 4.6 : v === 'car' ? 3 : 4.2, W = v === 'car' ? 1.6 : 2, p = v === 'car' || v === 'truck' ? 'olive' : 'grey';
+      for (const s of [-1, 1]) for (const z of v === 'car' ? [-0.95, 0.95] : [-L * 0.34, -L * 0.1, L * 0.33]) wheel(s * W / 2, 0.44, z, 0.44, 0.28);
+      P(body, 'box', p, [0, 0.72, 0], [W * 0.9, 0.35, L]);
+      if (v === 'truck') { P(body, 'box', p, [0, 1.45, L * 0.3], [W, 1.1, 1.2]); P(body, 'box', 'dark', [0, 1.65, L * 0.3 + 0.61], [W * 0.8, 0.45, 0.02]); P(body, 'limb', 'canvas', [0, 1.6, -L * 0.17], [W * 1.02, L * 0.33, 1.35], [PI / 2, 0, 0]); }
+      else if (v === 'car') { P(body, 'box', p, [0, 1.05, 0.95], [W * 0.8, 0.35, 1.0]); P(body, 'box', 'dark', [0, 1.4, 0.45], [W * 0.82, 0.5, 0.05], [-0.2, 0, 0]); P(body, 'box', p, [0, 1.0, -0.8], [W, 0.4, 1.1]); }
+      else { P(body, 'box', p, [0, 1.25, -0.2], [W, 0.75, L * 0.78]); P(body, 'box', p, [0, 1.1, L * 0.42], [W, 0.6, 0.8], [0.6, 0, 0]); }
+      turret = turretAt(v === 'armcar' ? 1.65 : v === 'apc' ? 1.65 : v === 'car' ? 1.35 : 2.0, v === 'truck' ? L * 0.3 : -0.3);
+      if (v === 'armcar') { P(turret, 'cyl', p, [0, 0.22, 0], [1.2, 0.45, 1.2]); gun(J(turret, 0, 0.25, 0), 1.3, 0.09, 0.5, 'iron'); }
+      else if (v !== 'truck') { P(turret, 'box', 'iron', [0, 0.15, 0.2], [0.5, 0.35, 0.05]); gun(J(turret, 0, 0.22, 0), 0.8, 0.07, 0.1, 'iron'); }
+      P(body, 'box', 'cloth', [0, 0.93, -L * 0.46], [W * 0.92, 0.12, 0.3]);
+      flag(-W * 0.4, v === 'truck' ? 2.6 : 2.0, -L * 0.4);
+      return { body, wheels, turret, arms };
+    }
+    if (v === 'moto') {
+      for (const z of [-0.65, 0.65]) wheel(0, 0.36, z, 0.36, 0.13);
+      P(body, 'box', 'olive', [0, 0.62, 0], [0.24, 0.26, 0.9]); P(body, 'ball', 'olive', [0, 0.82, 0.18], [0.3, 0.24, 0.45]); P(body, 'cyl', 'iron', [0, 0.78, 0.6], [0.05, 0.75, 0.05], [-0.4, 0, 0]); P(body, 'cyl', 'iron', [0, 1.14, 0.48], [0.04, 0.7, 0.04], [0, 0, PI / 2]);
+      return { body, wheels, turret: null, arms };
+    }
+    if (v === 'train') {
+      for (let c = 0; c < 2; c++) {
+        const z = 2.3 - c * 4.8;
+        P(body, 'box', 'grey', [0, 1.35, z], [2.2, 1.6, 4.4]); P(body, 'box', 'iron', [0, 0.55, z], [1.8, 0.3, 4.4]); P(body, 'box', 'cloth', [0, 2.18, z], [1.2, 0.08, 2.6]);
+        for (const s of [-1, 1]) for (let i = 0; i < 4; i++) wheel(s * 0.95, 0.4, z - 1.6 + i * 1.05, 0.4, 0.18, 'iron');
+        for (let i = 0; i < 5; i++) for (const s of [-1.11, 1.11]) P(body, 'box', 'dark', [s, 1.5, z - 1.6 + i * 0.8], [0.02, 0.16, 0.4]);
+      }
+      for (let i = -8; i < 9; i++) P(body, 'box', 'wood', [0, 0.04, i * 0.8], [2.4, 0.06, 0.25]);
+      turret = turretAt(2.2, 2.4); P(turret, 'cyl', 'grey', [0, 0.35, 0], [1.7, 0.7, 1.7]); gun(J(turret, 0, 0.35, 0), 2.4, 0.17, 0.8, 'grey'); flag(0.8, 3, -4);
+      return { body, wheels, turret, arms };
+    }
+    const spoke = (y, z, r, x) => { for (const s of [-1, 1]) wheel(s * x, y, z, r, 0.12, 'wood'); };
+    if (v === 'chariot') {
+      spoke(0.55, -0.9, 0.55, 0.95);
+      P(body, 'box', 'wood', [0, 0.62, -0.9], [1.5, 0.12, 1.1]); P(body, 'box', 'bronze', [0, 1.0, -0.35], [1.5, 0.7, 0.08]);
+      for (const s of [-0.72, 0.72]) P(body, 'box', 'cloth', [s, 0.92, -0.85], [0.07, 0.5, 0.95]);
+      P(body, 'box', 'wood', [0, 0.75, 0.6], [0.1, 0.1, 2.4]);
+      return { body, wheels, turret: null, arms };
+    }
+    if (v === 'ram' || v === 'tower' || v === 'hospital' || v === 'wagon') {
+      spoke(0.45, 0.9, 0.45, 1.05); spoke(0.45, -0.9, 0.45, 1.05);
+      P(body, 'box', 'wood', [0, 0.65, 0], [1.9, 0.18, 2.6]);
+      if (v === 'ram') { for (const x of [-0.85, 0.85]) for (const z of [-1.1, 1.1]) P(body, 'box', 'wood', [x, 1.4, z], [0.12, 1.5, 0.12]); for (const s of [-1, 1]) P(body, 'box', 'leather', [s * 0.5, 2.3, 0], [1.25, 0.1, 2.8], [0, 0, -s * 0.55]); arms.ram = J(body, 0, 1.25, 0); P(arms.ram, 'cyl', 'wood', [0, 0, 0.3], [0.45, 3.2, 0.45], [PI / 2, 0, 0]); P(arms.ram, 'cone', 'bronze', [0, 0, 2.05], [0.55, 0.5, 0.55], [PI / 2, 0, 0]); }
+      if (v === 'tower') { P(body, 'box', 'wood', [0, 2.6, -0.1], [1.8, 3.8, 1.9]); for (let i = 0; i < 4; i++) P(body, 'box', 'leather', [0, 1.2 + i * 0.95, 0.87], [1.9, 0.7, 0.06]); P(body, 'box', 'wood', [0, 4.6, 0], [2.3, 0.14, 2.3]); for (const [x, z, w, d] of [[1.12, 0, 0.1, 2.3], [-1.12, 0, 0.1, 2.3], [0, 1.12, 2.3, 0.1]]) P(body, 'box', 'cloth', [x, 5.0, z], [w, 0.7, d]); }
+      if (v === 'wagon') { P(body, 'limb', 'canvas', [0, 1.35, -0.1], [1.8, 1.25, 1.5], [PI / 2, 0, 0]); for (const x of [-0.6, 0.6]) P(body, 'cyl', 'wood', [x, 0.9, 1.6], [0.45, 0.7, 0.45]); }
+      if (v === 'hospital') { P(body, 'box', 'white', [0, 1.45, 0], [2.2, 1.4, 2.8]); for (const s of [-1, 1]) P(body, 'box', 'canvas', [s * 0.62, 2.45, 0], [1.5, 0.08, 3.0], [0, 0, -s * 0.55]); for (const x of [-1.12, 1.12]) { P(body, 'box', 'red', [x, 1.5, 0], [0.02, 0.22, 0.75]); P(body, 'box', 'red', [x, 1.5, 0], [0.02, 0.75, 0.22]); } }
+      flag(-0.8, v === 'tower' ? 5.6 : 2.6, -1.2);
+      return { body, wheels, turret: null, arms };
+    }
+    /* 砲・投射兵器 */
+    if (v === 'catapult' || v === 'trebuchet') {
+      const big = v === 'trebuchet' ? 1.8 : 1;
+      spoke(0.35, 0.9 * big, 0.35, 0.8 * big); spoke(0.35, -0.9 * big, 0.35, 0.8 * big);
+      for (const x of [-0.65, 0.65]) { P(body, 'box', 'wood', [x * big, 0.5, 0], [0.18, 0.18, 2.6 * big]); P(body, 'box', 'wood', [x * big, 0.5 + 0.8 * big, 0], [0.16, 1.7 * big, 0.16]); }
+      P(body, 'box', 'wood', [0, 0.5 + 1.6 * big, 0], [1.5 * big, 0.14, 0.14]);
+      arms.throw = J(body, 0, 0.5 + 1.55 * big, 0);
+      P(arms.throw, 'box', 'wood', [0, 0, -0.6 * big], [0.14, 0.14, 2.8 * big]); P(arms.throw, 'ball', 'grey', [0, 0.14, -1.95 * big], [0.34 * big, 0.3 * big, 0.34 * big]);
+      P(arms.throw, 'box', 'iron', [0, -0.3 * big, 0.75 * big], [0.6 * big, 0.6 * big, 0.5 * big]);
+      flag(-0.9 * big, 2, -1);
+      return { body, wheels, turret: null, arms };
+    }
+    if (v === 'ballista') {
+      spoke(0.42, -0.2, 0.42, 0.6);
+      P(body, 'box', 'wood', [0, 0.7, 0], [0.25, 0.2, 1.9]); P(body, 'box', 'wood', [0, 0.45, -0.7], [0.16, 0.8, 0.16]);
+      for (const s of [-1, 1]) { P(body, 'box', 'wood', [s * 0.65, 0.95, 0.55], [1.2, 0.12, 0.1], [0, s * 0.3, 0]); P(body, 'cyl', 'bronze', [s * 0.22, 0.95, 0.7], [0.2, 0.5, 0.2]); }
+      P(body, 'cyl', 'wood', [0, 0.9, 0.4], [0.06, 1.7, 0.06], [PI / 2, 0, 0]); P(body, 'cone', 'iron', [0, 0.9, 1.35], [0.12, 0.26, 0.12], [PI / 2, 0, 0]);
+      return { body, wheels, turret: null, arms };
+    }
+    if (v === 'mortar') {
+      P(body, 'cyl', 'iron', [0, 0.06, -0.3], [0.7, 0.1, 0.7]);
+      const g = J(body, 0, 0.1, -0.3); g.rotation.x = -PI / 2 + 0.6; arms.recoil = g; gun(g, 1.1, 0.24, 0, 'olive');
+      for (const s of [-1, 1]) P(body, 'cyl', 'iron', [s * 0.25, 0.42, 0.25], [0.05, 0.9, 0.05], [-0.3, 0, s * 0.35]);
+      for (let i = 0; i < 4; i++) P(body, 'limb', 'olive', [-0.6 + i * 0.13, 0.2, -0.7], [0.1, 0.25, 0.1]);
+      return { body, wheels, turret: null, arms };
+    }
+    if (v === 'fort') {
+      P(body, 'cyl', 'grey', [0, 0.55, 0], [5.4, 1.1, 5.4]); P(body, 'dome', 'grey', [0, 1.1, 0], [3.6, 2.2, 3.6]);
+      turret = turretAt(1.6, 0); gun(J(turret, 0, 0, 0), 3.2, 0.42, 1.0, 'iron'); flag(0, 2.8, -1.8);
+      return { body, wheels, turret, arms };
+    }
+    if (v === 'railgun') {
+      for (let i = -8; i < 9; i++) P(body, 'box', 'wood', [0, 0.04, i * 0.8], [2.4, 0.06, 0.25]);
+      P(body, 'box', 'iron', [0, 0.9, 0], [2.0, 0.6, 8]); for (const s of [-1, 1]) for (let i = 0; i < 8; i++) wheel(s * 0.95, 0.4, -3.5 + i, 0.4, 0.18, 'iron');
+      P(body, 'box', 'grey', [0, 1.7, -0.8], [2.2, 1.2, 3]);
+      const g = J(body, 0, 2.1, 0); g.rotation.x = -0.45; arms.recoil = g; gun(g, 7, 0.55, 0, 'grey'); flag(-1, 2.8, -3);
+      return { body, wheels, turret: null, arms };
+    }
+    // cannon / howitzer / atgun / aagun / rocket / multigun
+    spoke(0.55, 0, v === 'atgun' ? 0.4 : 0.55, 0.75);
+    for (const s of [-1, 1]) P(body, 'box', v === 'cannon' || v === 'multigun' ? 'wood' : 'olive', [s * 0.35, 0.35, -0.9], [0.14, 0.14, 1.9], [-0.3, s * 0.18, 0]);
+    const g = J(body, 0, 0.82, 0); arms.recoil = g;
+    if (v === 'rocket') { g.rotation.x = -0.4; P(g, 'box', 'iron', [0, 0, 0], [1.2, 0.1, 1.6]); for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) P(g, 'cyl', 'olive', [-0.42 + i * 0.28, 0.17 + j * 0.24, 0], [0.19, 1.8, 0.19], [PI / 2, 0, 0]); }
+    else if (v === 'multigun') { for (let i = 0; i < 6; i++) P(g, 'cyl', 'iron', [Math.cos(i * PI / 3) * 0.11, Math.sin(i * PI / 3) * 0.11, 0.55], [0.07, 1.3, 0.07], [PI / 2, 0, 0]); P(g, 'cyl', 'bronze', [0, 0, 0.1], [0.34, 0.5, 0.34], [PI / 2, 0, 0]); }
+    else {
+      const len = v === 'howitzer' ? 1.5 : v === 'aagun' ? 2.6 : v === 'atgun' ? 2.2 : 1.8, r = v === 'howitzer' ? 0.34 : v === 'aagun' ? 0.17 : 0.24;
+      g.rotation.x = v === 'howitzer' ? -0.5 : v === 'aagun' ? -0.75 : -0.04;
+      gun(g, len, r, -0.3, v === 'cannon' ? 'bronze' : 'olive');
+      if (v !== 'cannon') P(body, 'box', 'olive', [0, 1.0, 0.25], [1.5, 0.75, 0.06], [-0.1, 0, 0]);
+    }
+    return { body, wheels, turret: null, arms };
+  }
+
+  /* ---------- ユニット1体分 ---------- */
+  const NO_CREW = { tankette: 1, ltank: 1, mtank: 1, htank: 1, shtank: 1, td: 1, assault: 1, spaa: 1, apc: 1, armcar: 1, train: 1, hospital: 1 };
+  function unit(f) {
+    const b = builder();
+    const m = { walk: 0, amount: 0, dirX: 0, dirZ: 1, cur: Object.assign({}, REST), snap: true, fall: 0 };
+    const gearLook = f.def.back || (f.gear && f.gear.look);
+    const shape = f.shot && !f.veh ? f.shot.shape : f.melee && f.melee.shape ? f.melee.shape : f.shot ? f.shot.shape : f.def.support ? 'none' : 'short';
+    const people = []; let steed = null, mach = null, height = 2.1;
+    if (f.veh) {
+      mach = machine(b, b.root, f);
+      height = { tower: 6, mtank: 3, htank: 3.3, shtank: 3.8, train: 3.6, truck: 2.8, fort: 3.6, railgun: 3.6, trebuchet: 4.6, catapult: 2.8, hospital: 3.2, wagon: 2.6, ram: 3 }[f.veh] || 2.2;
+      const add = (x, y, z, wpn, seat) => { const at = b.joint(mach.body, x, y, z); people.push({ h: human(b, at, f, { weapon: wpn, kit: people.length ? null : gearLook }), seat }); };
+      if (f.veh === 'chariot') { add(-0.35, 0.68, -1.0, 'none'); add(0.35, 0.68, -0.95, f.shot ? f.shot.shape : 'spear'); steed = [-0.45, 0.45].map((x) => { const at = b.joint(mach.body, x, 0, 1.1); return beast(b, at, f, 'horse'); }); height = 2.7; }
+      else if (f.veh === 'tower') add(0, 4.66, 0.4, f.shot ? f.shot.shape : 'spear');
+      else if (f.veh === 'ram') { add(-1.25, 0, -0.6, 'none'); add(1.25, 0, -0.6, 'none'); }
+      else if (f.veh === 'wagon') { add(0, 0.55, 1.15, 'none', true); steed = [beast(b, b.joint(mach.body, 0, 0, 2.6), f, 'horse')]; }
+      else if (f.veh === 'moto') add(0, 0.82 - 0.98, -0.15, shape === 'smg' ? 'none' : shape, true);
+      else if (f.veh === 'car' || f.veh === 'truck') add(f.veh === 'car' ? 0.35 : 1.6, f.veh === 'car' ? 0.2 : 0, f.veh === 'car' ? -0.1 : 0, 'none', f.veh === 'car');
+      else if (!NO_CREW[f.veh]) { add(-1.1, 0, -0.9, 'none'); if (f.radius > 1) add(1.1, 0, -0.8, 'none'); }
+    } else if (f.mount) {
+      steed = [beast(b, b.root, f, f.mount)];
+      const at = b.joint(steed[0].body, 0, steed[0].seatY, f.mount === 'elephant' ? -0.1 : -0.05);
+      people.push({ h: human(b, at, f, { weapon: shape, kit: gearLook, cape: f.head && f.head.look === 'crest' }), seat: true });
+      height = f.mount === 'elephant' ? 4.7 : 2.8;
+    } else {
+      const cape = f.head && (f.head.look === 'crest' || f.head.look === 'great' || f.head.look === 'bascinet');
+      people.push({ h: human(b, b.root, f, { weapon: shape, kit: gearLook, cape }), seat: false });
+    }
+    /* 頭上の印: 熟練度 1〜7 */
+    const mark = [];
+    for (let i = 0; i <= f.rank; i++) mark.push(b.P(b.root, 'gem', 'crest', [(i - f.rank / 2) * 0.09, height, 0], [0.075, 0.075, 0.075]));
+    const size = f.veh ? 1 : 1 + f.rank * 0.012;
+    let fired = 0;
+    return {
+      root: b.root, nodes: b.nodes, mark, blade: people[0] && people[0].h.blade,
+      update(u, dt, time) {
+        const r = b.root, vx = u.x - r.position.x, vz = u.z - r.position.z, moved = m.snap ? 0 : Math.hypot(vx, vz);
+        r.position.set(u.x, 0, u.z); r.rotation.y = u.yaw; r.scale.setScalar(size);
+        const walking = u.state !== 'dead' && u.state !== 'hit' ? Math.min(1, moved / Math.max(dt, 1e-4) / Math.max(1.5, u.speed * 0.7)) : 0;
+        m.amount += (walking - m.amount) * (1 - Math.exp(-dt * 10));
+        if (moved > 1e-4 && moved < 2) {
+          const s = Math.sin(u.yaw), c = Math.cos(u.yaw);
+          m.dirX = (vx * c - vz * s) / moved; m.dirZ = (vx * s + vz * c) / moved;
+          m.walk += moved * (u.mount || u.veh ? 2.6 : 4.2);
+        }
+        m.fall += ((u.hp > 0 ? 0 : 1) - m.fall) * Math.min(1, dt * 5);
+        if (m.snap) m.fall = u.hp > 0 ? 0 : 1;
+        for (const p of people) animateHuman(p.h, u, m, dt, time, p.seat);
+        if (steed) for (const s of steed) animateBeast(s, u, m, time);
+        if (mach) {
+          for (const w of mach.wheels) w.g.rotation.x += (moved * m.dirZ) / w.r;
+          const rel = Math.atan2(Math.sin(u.aim - u.yaw), Math.cos(u.aim - u.yaw));
+          if (mach.turret && !mach.fixed && u.hp > 0) mach.turret.rotation.y = rel;
+          if (u.state === 'shoot' && u.t < 0.1) fired = 1;
+          fired = Math.max(0, fired - dt * 1.2);
+          if (mach.arms.recoil) mach.arms.recoil.position.z = -fired * 0.3;
+          if (mach.arms.throw) mach.arms.throw.rotation.x = u.state === 'shoot' ? Math.min(1, u.t / 0.18) * 1.5 : 1.5 * Math.min(1, u.cd / (u.shot ? u.shot.reload * 0.9 : 1)) - 0.55;
+          if (mach.arms.ram) mach.arms.ram.position.z = u.atk && u.atk[u.state] ? Math.sin(Math.min(1, u.t / (u.atk[u.state].wind + 0.14)) * PI) * 0.9 : 0;
+        }
+        /* 倒れる: 人は後ろへ、動物は横へ、車両は傾いて止まる */
+        for (const p of people) if (!steed && !mach) p.h.body.rotation.x = -m.fall * 1.45, p.h.body.position.y = m.fall * 0.2;
+        if (steed && !mach) { steed[0].body.rotation.z = m.fall * 1.4; steed[0].body.position.y = m.fall * 0.25; }
+        if (mach) mach.body.rotation.z = m.fall * 0.14;
+        for (const g of mark) g.visible = u.hp > 0;
+        m.snap = false;
+        r.updateMatrixWorld(true);
+      },
+      snap() { m.snap = true; },
+    };
+  }
+
+  /* ---------- まとめて描く ---------- */
+  function createArmy(scene, rankColors, teamColors) {
+    const mats = {};
+    for (const [k, [c, metal, rough]] of Object.entries(MATS)) mats[k] = new T.MeshStandardMaterial({ color: c, metalness: metal, roughness: rough, side: k === 'cloth' ? T.DoubleSide : T.FrontSide });
+    const geos = [shapes(0), shapes(1)];
+    const colors = { cloth: teamColors.map((c) => new T.Color(c)), crest: rankColors.map((c) => new T.Color(c)) };
+    let models = [], meshes = new Map();
+    function clear() { for (const e of meshes.values()) { scene.remove(e.mesh); e.mesh.dispose(); } meshes = new Map(); }
+    return {
+      reset(units) {
+        clear();
+        models = units.map(unit);
+        const count = new Map();
+        for (const m of models) for (const [, shape, mat] of m.nodes) count.set(shape + '|' + mat, (count.get(shape + '|' + mat) || 0) + 1);
+        for (const [key, n] of count) {
+          const [shape, mat] = key.split('|');
+          geos.forEach((set, level) => {
+            const mesh = new T.InstancedMesh(set[shape], mats[mat], n);
+            mesh.instanceMatrix.setUsage(T.DynamicDrawUsage); mesh.frustumCulled = false; mesh.count = 0; mesh.castShadow = level === 0; mesh.receiveShadow = level === 0;
+            if (mat === 'cloth' || mat === 'crest') mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+            scene.add(mesh); meshes.set(key + '|' + level, { mesh, mat });
+          });
+        }
+        for (const m of models) for (const node of m.nodes) node[3] = [meshes.get(node[1] + '|' + node[2] + '|0'), meshes.get(node[1] + '|' + node[2] + '|1')];
+      },
+      get models() { return models; },
+      /* dt=0 のときは位置だけを即座に合わせる */
+      update(units, dt, time, snap) { units.forEach((f, i) => { if (snap) models[i].snap(); models[i].update(f, dt, time); }); },
+      draw(units, levels) {
+        for (const e of meshes.values()) e.mesh.count = 0;
+        for (let i = 0; i < units.length; i++) {
+          const f = units[i];
+          for (const [node, , mat, pair] of models[i].nodes) {
+            if (!node.visible) continue;
+            const e = pair[levels[i]], at = e.mesh.count++;
+            e.mesh.setMatrixAt(at, node.matrixWorld);
+            if (e.mesh.instanceColor) e.mesh.setColorAt(at, mat === 'cloth' ? colors.cloth[f.team] : colors.crest[f.rank]);
+          }
+        }
+        for (const e of meshes.values()) {
+          e.mesh.visible = e.mesh.count > 0; e.mesh.instanceMatrix.needsUpdate = true;
+          if (e.mesh.instanceColor) e.mesh.instanceColor.needsUpdate = true;
+        }
+      },
+    };
+  }
+  root.Models = { createArmy, unit };
+})(globalThis.MSF);

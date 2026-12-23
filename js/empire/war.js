@@ -32,7 +32,7 @@
       if (!g.siege || !l.some(a => a.own === g.siege.by)) { g.siege = { by: l[0].own, p: 0, hurt: 0 }; if (g.own === this.s.me && g.occ < 0) { this.note(`${this.rname(r)}が${this.s.nat[l[0].own].name}に包囲されました`, { bad: 1, r }); this.ev.push({ type: 'siege', r }); } }
       const P = this.siegePow(l), Gp = this.garPow(r), rate = this.siegeRate(r, l, P, Gp); g.gar = Math.max(0, this.gar(r) - rate); g.siege.p = clamp(1 - g.gar / (this.garMax(r) || 1), 0, 1);
       // 守備隊の反撃：包囲側が少しずつ倒れる
-      g.siege.hurt = (g.siege.hurt || 0) + Math.min(.4, E.WAR.BITE * this.gar(r)); while (g.siege.hurt >= 1) { g.siege.hurt -= 1; const a = l.sort((x, y) => sum(y.u) - sum(x.u))[0], k = ['inf', 'rng', 'cav', 'sie'].find(k => a.u[k] >= 1); if (k) { a.u[k]--; this.trimGear(a); } if (!sum(a.u)) this.drop(a); }
+      g.siege.hurt = (g.siege.hurt || 0) + Math.min(.4, E.WAR.BITE * this.gar(r)); while (g.siege.hurt >= 1) { g.siege.hurt -= 1; const a = l.sort((x, y) => sum(y.u) - sum(x.u))[0], k = ['inf', 'rng', 'cav', 'sie'].find(k => a.u[k] > 0); if (k) { a.u[k] = Math.max(0, Math.round((a.u[k] - 1)*10)/10); this.trimGear(a); } if (!sum(a.u)) this.drop(a); }
       if (g.gar <= 0) this.capture(r, g.siege.by);
     },
     /* 強襲の相手は今の守備隊 */
@@ -45,10 +45,11 @@
     reinforce(i) {
       const n = this.s.nat[i], R = E.WAR.REIN; if ((this.s.e + i) % R.every) return; if (!this.regsOf[i].some(r => this.count(r, 'camp'))) return;
       for (const a of this.s.arm) { if (a.own !== i || a.norein || a.bat || a.path.length || this.ctrl(a.r) !== i || this.besieged(a.r) || !a.pk) continue; const g = this.s.reg[a.r]; if (g.pop < 2 || this.army(i) >= this.cap(i)) continue;
-        const k = E.ROLES.filter(k => (a.pk[k] || 0) - a.u[k] >= 1 && (E.ROLE[k].era || 0) <= n.era).sort((x, y) => (a.pk[y] - a.u[y]) - (a.pk[x] - a.u[x]))[0]; if (!k) continue;
-        const c = a.corps ? this.specialistCost(i,a.corps) : this.unitCost(i, k); for (const x in c) c[x] = Math.ceil(c[x] * R.cost); if (!this.pay(i, c)) continue; const t = sum(a.u); a.u[k] = Math.round(a.u[k]) + 1; if (a.xp) a.xp *= t/(t+1); a.mor = (a.mor * t + .7) / (t + 1); g.pop -= .2; this.fitPop(a.r); }
+        const k = E.ROLES.filter(k => (a.pk[k] || 0) - a.u[k] > .05 && (E.ROLE[k].era || 0) <= n.era).sort((x, y) => (a.pk[y] - a.u[y]) - (a.pk[x] - a.u[x]))[0]; if (!k) continue;
+        const add = Math.min(1, Math.round((a.pk[k] - a.u[k])*10)/10); // 1回に最大10名、費用は人数に比例
+        const c = a.corps ? this.specialistCost(i,a.corps) : this.unitCost(i, k); for (const x in c) c[x] = Math.ceil(c[x] * R.cost * add); if (!this.pay(i, c)) continue; const t = sum(a.u); a.u[k] = Math.round((a.u[k] + add)*10)/10; if (a.xp) a.xp *= t/(t+add); a.mor = (a.mor * t + .7*add) / (t + add); g.pop -= .2*add; this.fitPop(a.r); }
     },
     /* 減った兵の数（補充できる数） */
-    lost(a) { if (!a.pk) return 0; let x = 0; for (const k of E.ROLES) x += Math.max(0, (a.pk[k] || 0) - a.u[k]); return Math.floor(x); },
+    lost(a) { if (!a.pk) return 0; let x = 0; for (const k of E.ROLES) x += Math.max(0, (a.pk[k] || 0) - a.u[k]); return Math.round(x*10)/10; },
   });
 })(globalThis.MS);

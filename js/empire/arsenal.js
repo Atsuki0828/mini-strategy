@@ -109,9 +109,9 @@
     // 同じ部位の装備は兵数まで。異なる武器の混在と一部配備に対応。
     vacant(a,k) {
       const g = gear[k];
-      let n = Math.floor(a.u[g.role]);
+      let n = a.u[g.role];
       for (const v in a.kit) if (gear[v].role === g.role && gear[v].slot === g.slot) n -= a.kit[v];
-      return Math.max(0,n);
+      return Math.max(0,Math.floor(n + 1e-6));
     },
     issue(i,id,k,qty) {
       const a = this.arm(id), err = this.readyError(i,a);
@@ -119,9 +119,13 @@
       if (!valid(k) || !Number.isInteger(qty) || !qty) return '装備を確認してください';
       const n = this.s.nat[i], count = a.kit?.[k] || 0;
       if (qty > 0) {
-        if (gear[k].era > n.era || qty > this.vacant(a,k)) return '対象の兵種に空きがありません';
+        // 鹵獲した装備は、自国の時代より新しくても使える
+        if (qty > this.vacant(a,k)) return '対象の兵種に空きがありません';
         if ((n.depot[k] || 0) < qty) return '在庫が足りません';
-      } else if (count + qty < 0) return '返却できる数を超えています';
+      } else if (count + qty < 0) {
+        if (count > 0 && -qty < count + 1) qty = -count; // 損耗で端数になった分はまとめて返す
+        else return '返却できる数を超えています';
+      }
       n.depot[k] = (n.depot[k] || 0) - qty;
       a.kit ??= {};
       a.kit[k] = count + qty;
@@ -139,11 +143,11 @@
       const left = {};
       for (const k of Object.keys(a.kit)) {
         const g = gear[k], slot = g.role + g.slot;
-        left[slot] ??= Math.max(0,Math.round(a.u[g.role]));
+        left[slot] ??= Math.max(0,Math.round(a.u[g.role]*10)/10);
         const move = Math.max(0,a.kit[k] - left[slot]);
         if (to && move) { to.kit ??= {}; to.kit[k] = (to.kit[k]||0) + move; }
-        a.kit[k] -= move;
-        left[slot] -= a.kit[k];
+        a.kit[k] = Math.round((a.kit[k] - move)*10)/10;
+        left[slot] = Math.round((left[slot] - a.kit[k])*10)/10;
         if (!a.kit[k]) delete a.kit[k];
       }
     },
@@ -153,10 +157,10 @@
       const u = {};
       for (const k of E.ROLES) {
         const v = counts?.[k] ?? 0;
-        if (!Number.isInteger(v) || v < 0 || v > a.u[k]) return '兵数を確認してください';
+        if (!(v >= 0) || Math.abs(v*10 - Math.round(v*10)) > 1e-6 || v > a.u[k] + 1e-6) return '兵数を確認してください';
         u[k] = v;
       }
-      if (!sum(u) || sum(u) >= sum(a.u)) return '双方に兵を1以上残してください';
+      if (!sum(u) || sum(u) >= sum(a.u) - 1e-6) return '双方に兵を残してください';
       if (name && (!name.trim() || [...name].length > 12 || /[<>"&'\x00-\x1f]/.test(name))) return '分隊名を確認してください';
       const b = this.addArmy(i,a.r,u);
       if (name) b.name = name.trim();
@@ -166,7 +170,7 @@
       if (a.xp) b.xp = a.xp;
       a.pk ??= {...a.u};
       for (const k of E.ROLES) {
-        a.u[k] -= u[k];
+        a.u[k] = Math.max(0, Math.round((a.u[k] - u[k])*10)/10);
         a.pk[k] = Math.max(a.u[k], (a.pk[k] || 0)-u[k]);
       }
       this.trimGear(a,b);
@@ -215,7 +219,7 @@
       for (const a of this.s.arm) {
         if (a.own !== i || this.readyError(i,a)) continue;
         for (const k of E.GEAR_ART.slice().reverse()) {
-          if (gear[k].era > n.era || !this.vacant(a,k)) continue;
+          if (gear[k].era > n.era && !(n.depot[k] >= 1) || !this.vacant(a,k)) continue;
           if (n.depot[k]) return this.issue(i,a.id,k,1);
           if (!n.forge.length && Object.entries(gear[k].cost).every(([key,v]) => n.stock[key] >= 4*v)) return this.produce(i,k);
         }

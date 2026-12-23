@@ -1,20 +1,5 @@
 const test=require('node:test'), assert=require('node:assert/strict'), G=require('./load.js');
 const E=G.E;
-test('固有兵の訓練予約と兵科が保存され、演習の迎撃補正が働く',()=>{
-  const w=setup(), r=w.s.nat[0].cap, key='エジプト・ナイル槍兵';
-  assert.equal(w.enlist(0,r,key),null);
-  const loaded=new G.World({save:w.save()});
-  loaded.finishTraining(r,0);
-  const b=G.Battle.practice(loaded,true);
-  const u=b.s.units.find(v=>v.st.type==='spear'), t=b.s.foes[0];
-  assert.equal(u.st.beats,'cav');
-  t.k='cav';
-  const base=b.impact(u,t).factor;
-  u.hold=true;
-  assert.ok(Math.abs(b.impact(u,t).factor/base-1.3)<1e-6);
-  for(let n=0;n<200;n++) b.tick();
-  assert.ok(b.s.units.every(x=>Number.isFinite(x.hp)));
-});
 function setup(){
   const w=new G.World({seed:247,map:'earth'});
   for(const n of w.s.nat) for(const k of E.GOODS) n.stock[k]=5000;

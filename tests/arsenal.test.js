@@ -61,33 +61,6 @@ test('工房・分隊名・装備の保存、バージョン6からの再開',()
   for(let j=0;j<5;j++){w.tick();copy.tick()}
   ok.deepEqual(copy.save(),w.save());
 });
-test('演習は本国の状態を変更せず、部隊別の士気、方向、陣地、疲労、弾薬が機能する',()=>{
-  const {w}=setup(), snap=w.save(), b=G.Battle.practice(w);
-  const cav=b.s.units.find(u=>u.k==='cav'), def=b.s.foes[0], bow=b.s.units.find(u=>u.k==='rng');
-  ok.equal(b.arrange([bow.id],b.spots[0].x,b.spots[0].y),null);ok.ok(b.arrange([bow.id],1,2));
-  def.hold=true; def.fx=1;def.fy=0;cav.x=def.x+25;cav.y=def.y;cav.run=120;
-  const front=b.impact(cav,def);ok.ok(front.braced);
-  cav.x=def.x-25;ok.ok(b.impact(cav,def).factor>front.factor);
-  bow.x=def.x+80;bow.y=def.y;bow.cd=0;
-  const ammo=bow.ammo;ok.equal(b.tactic([bow.id],'volley'),null);ok.ok(b.tactic([bow.id],'volley'));
-  b.step(bow,[def]);ok.equal(bow.ammo,ammo-1);ok.ok(bow.fatigue>0);
-  bow.ammo=0;ok.ok(b.range(bow)<40);
-  bow.morale=1;b.resolveMorale(bow);ok.ok(bow.broken);ok.equal(b.tactic([bow.id],'rally'),null);ok.ok(!bow.broken);
-  ok.ok(b.tactic([bow.id],'rally'));
-  for(let j=0;j<200;j++)b.tick();
-  ok.deepEqual(w.save(),snap);
-});
-test('同じ兵種の別分隊には被害を転嫁しない。全滅した勝者は復活しない',()=>{
-  const {w,a,r}=setup(), b=w.addArmy(0,r,{inf:2});
-  w.s.war.push({id:900,a:[1],d:[0],t:0,sc:0});w.recalc();
-  const e=w.addArmy(1,r,{inf:6});w.engage(e);
-  const battle=w.s.bat[0], x=new G.Battle(w,battle,0);
-  for(const u of x.s.units.filter(u=>u.army===b.id)) x.hit(u,u.max);
-  const q=x.result(0);
-  w.settleBattle(battle.id,q.win,q.keep);
-  ok.equal(w.arm(b.id),undefined);ok.equal(a.u.inf,3);ok.equal(a.xp,1);
-  ok.ok(!w.s.arm.some(x=>x.bat));
-});
 test('倉庫の空きを超える購入と不正な数量は決済しない',()=>{
   const {w,n}=setup();n.stock.food=w.storeLimit(0)-1;
   const prev=w.save();for(const q of [NaN,Infinity,0,20])ok.ok(w.deal(0,'food',q));

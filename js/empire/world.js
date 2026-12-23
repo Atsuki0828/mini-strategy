@@ -2,6 +2,7 @@
    命令系の関数は、成功なら null、失敗なら理由の文字列を返す */
 (function (G) {
   const E = G.E, clamp = (v, a, b) => v < a ? a : v > b ? b : v, sum = u => u.inf + u.rng + u.cav + u.sie, none = () => ({ inf: 0, rng: 0, cav: 0, sie: 0 });
+  const r1 = v => Math.round(v * 10) / 10; // 兵は0.1（=1名）単位
   const REL_WORD = v => v >= 60 ? '盟友' : v >= 25 ? '友好的' : v > -25 ? '中立' : v > -60 ? '険悪' : '敵意';
 
   class World {
@@ -178,10 +179,10 @@
     split(id) {
       const a = this.arm(id);
       if (!a || a.bat || a.path.length || a.gar) return '待機中の分隊を選んでください';
-      if (sum(a.u) < 2) return '兵が少なすぎます';
+      if (sum(a.u) < .2 - 1e-9) return '兵が少なすぎます';
       const u = none();
-      for (const k of E.ROLES) u[k] = Math.floor(a.u[k]/2);
-      if (!sum(u)) u[E.ROLES.find(k => a.u[k])] = 1;
+      for (const k of E.ROLES) u[k] = Math.floor(a.u[k]*5 + 1e-6)/10;
+      if (!sum(u)) u[E.ROLES.find(k => a.u[k])] = .1;
       return this.detach(a.own,id,u);
     }
     disband(id) {
@@ -223,10 +224,10 @@
       const q = this.addArmy(c, r, this.garrison(r)); q.gar = 1; q.n0=sum(q.u); this.engage(l[0]); const b = this.s.bat.find(b => b.id === l[0].bat); if (!b) { this.drop(q); return '攻められません'; } b.assault = i; b.fort = this.s.reg[r].own === c; b.n0 = this.sides(b).map(side => side.reduce((v,a) => v + sum(a.u),0)); return null;
     }
     /* 指揮した戦いの結果を反映する。keep = [攻め手, 守り手] の兵種ごとの残存率 */
-    settleBattle(id, win, keep) { const b = this.s.bat.find(x => x.id === id); if (!b) return; b.hold = false; this.sides(b).forEach((l, i) => { for (const x of l) { for (const k of E.ROLES) x.u[k] *= keep[i].byArmy?.[x.id]?.[k] ?? keep[i][k]; x.mor = i === win ? Math.max(.5, x.mor * .9) : .3; } }); this.endBattle(b, win); }
+    settleBattle(id, win, keep) { const b = this.s.bat.find(x => x.id === id); if (!b) return; b.hold = false; this.remember(b); this.sides(b).forEach((l, i) => { for (const x of l) { for (const k of E.ROLES) x.u[k] *= keep[i].byArmy?.[x.id]?.[k] ?? keep[i][k]; x.mor = i === win ? Math.max(.5, x.mor * .9) : .3; } }); this.endBattle(b, win); }
     friendly(i, j) { if (i === j) return true; if (i < 0 || j < 0) return false; const n = this.s.nat[i]; return !!n.ally[j] || n.lord === j || this.s.nat[j].lord === i; }
     tickBattle(b) {
-      const [A, D] = this.sides(b); if (!A.length || !D.length) return this.endBattle(b, A.length ? 0 : 1); b.t++;
+      const [A, D] = this.sides(b); if (!A.length || !D.length) return this.endBattle(b, A.length ? 0 : 1); b.t++; this.remember(b);
       const pa = this.sidePow(A, D) * (b.luck || 1) * (.85 + this.rnd() * .3), pd = this.sidePow(D, A) * this.terrain(b) * (.85 + this.rnd() * .3), hp = l => this.sideHp(l);
       const hit = (l, p) => { const f = clamp(.055 * p / (hp(l) || 1), 0, .4); for (const x of l) { for (const k of E.ROLES) x.u[k] = x.u[k] * (1 - f); x.mor = clamp(x.mor - f * 1.5 - .004, 0, 1); } }; hit(A, pd); hit(D, pa);
       const mor = l => l.reduce((s, x) => s + x.mor * sum(x.u), 0) / (l.reduce((s, x) => s + sum(x.u), 0) || 1), ma = mor(A), md = mor(D), na = A.reduce((s, x) => s + sum(x.u), 0), nd = D.reduce((s, x) => s + sum(x.u), 0);
@@ -235,6 +236,8 @@
     /* win: 0 なら攻め手、1 なら守り手の勝ち */
     endBattle(b, win) {
       const S = this.sides(b), W = S[win], L = S[1 - win], wo = W[0]?.own ?? -1, lo = L[0]?.own ?? -1; this.s.bat.splice(this.s.bat.indexOf(b), 1);
+      // 鹵獲の計算用に、敗者が戦い始めに持っていた装備と攻城兵器を控える
+      const before = L.map(x => ({ x, kit: { ...(x.kit || {}) }, sie: b.sie0?.[x.id] ?? x.u.sie }));
       // 損失は分隊別。全滅した分隊が歩兵1で復活しないようにする。
       for (const [sd, list] of S.entries()) for (const x of list) {
         x.bat = 0;
@@ -245,8 +248,8 @@
         }
         const best = E.ROLES.reduce((a,k) => x.u[a] >= x.u[k] ? a : k);
         const left = sum(x.u);
-        for (const k of E.ROLES) x.u[k] = Math.round(x.u[k] * (sd === win ? 1 : .85));
-        if (sd === win && !sum(x.u) && left > 0) x.u[best] = 1;
+        for (const k of E.ROLES) x.u[k] = r1(x.u[k] * (sd === win ? 1 : .85));
+        if (sd === win && !sum(x.u) && left > 0) x.u[best] = .1;
         this.trimGear(x);
         if (!sum(x.u)) { this.drop(x); continue; }
         if (sd === win) {
@@ -254,6 +257,7 @@
           x.xp = Math.min(E.SUPPLY.maxXP, (x.xp || 0) + 1);
         } else this.retreat(x);
       }
+      if (wo >= 0) this.salvage(b, wo, W, before);
       if (wo >= 0 && lo >= 0) { const w = this.warOf(wo, lo); if (w) { const v = clamp((b.n0[1 - win]) * .7, 2, 14); w.sc += w.a.includes(wo) ? v : -v; w.sc = clamp(w.sc, -40, 40); } }
       if (lo >= 0) this.s.nat[lo].ww = Math.min(60, this.s.nat[lo].ww + 2); if (wo >= 0) this.s.nat[wo].ww = Math.min(60, this.s.nat[wo].ww + .6);
       const me = this.s.me;
@@ -264,11 +268,30 @@
       if (b.assault !== undefined && win === 0) return this.capture(b.r, b.assault); if (b.assault !== undefined) this.s.reg[b.r].siege = null;
       const g = this.s.reg[b.r]; if (lo < 0 && wo >= 0 && g.own < 0) this.claim(b.r, wo);
     }
+    /* 戦いに加わった時点の攻城兵器の数を控える */
+    remember(b) { b.sie0 ??= {}; for (const x of this.sides(b).flat()) b.sie0[x.id] ??= x.u.sie; }
+    /* 鹵獲: 敗者が失った装備の半分と攻城兵器の3割が勝者に渡る。端数は確率で切り上げる */
+    salvage(b, wo, winners, before) {
+      const n = this.s.nat[wo], got = {}; let sie = 0;
+      const round = v => Math.floor(v + this.rnd());
+      for (const { x, kit, sie: s0 } of before) {
+        const gone = !this.s.arm.includes(x);
+        for (const k in kit) { const lost = kit[k] - (gone ? 0 : x.kit?.[k] || 0); if (lost > 0) got[k] = (got[k] || 0) + lost * .5; }
+        sie += Math.max(0, s0 - (gone ? 0 : x.u.sie)) * .3;
+      }
+      const list = [];
+      for (const k in got) { const v = round(got[k]); if (v > 0) { n.depot[k] = (n.depot[k] || 0) + v; list.push(`${E.GEAR[k].name}${v * E.MEN}人分`); } }
+      const to = winners.filter(a => !a.gar && this.s.arm.includes(a)).sort((a, c) => sum(c.u) - sum(a.u))[0];
+      const num = n.era >= 1 && to ? round(sie) : 0;
+      if (num > 0) { to.u.sie = r1(to.u.sie + num); to.pk ??= { ...to.u }; to.pk.sie = Math.max(to.pk.sie || 0, to.u.sie); list.push(`攻城兵器${num * E.MEN}名分`); }
+      if (list.length && wo === this.s.me) this.note(`鹵獲しました：${list.join('、')}`, { good: 1, r: b.r });
+      return { gear: got, sie: num };
+    }
     claim(r, i) { const g = this.s.reg[r], touch = this.map.regs[r].adj.some(a => this.s.reg[a.id].own === i); if (!touch) { g.wild = 0; return; } g.pop += 1; this.take(r, i, .28, 55); if (i === this.s.me) this.note(`${this.rname(r)}の民を従えました。しばらくは不満が高いままです`, { good: 1, r }); }
     retreat(x) { if (!sum(x.u) || x.own < 0) return this.drop(x); x.mor = Math.max(.15, x.mor); x.path = []; x.go = 0; const l = this.map.regs[x.r].adj.filter(a => this.cross(x.own, a) && (this.friendly(x.own, this.ctrl(a.id)) || this.ctrl(a.id) < 0) && !this.foes(x, a.id).length).sort((a, b) => (this.ctrl(b.id) === x.own) - (this.ctrl(a.id) === x.own) || a.d - b.d); if (!l.length) return this.drop(x); x.r = l[0].id; x.flee = 10; }
     flee(id) { const a = this.arm(id); if (!a || !a.bat) return '戦闘中ではありません'; const b = this.s.bat.find(b => b.id === a.bat); if (b.t < 5) return '交戦直後は退却できません'; this.endBattle(b, b.a.includes(id) ? 1 : 0); return null; }
     tickArmy(a) {
-      if (a.bat) return; if (a.flee > 0) a.flee--; const dp = this.depth(a), n = this.s.nat[a.own], hc = this.ctrl(a.r); if (hc >= 0 && hc !== a.own && this.hos[a.own][hc] && this.rnd() < E.WAR.ATTR * Math.sqrt(sum(a.u))) { const k = E.ROLES.filter(k => a.u[k] >= 1).sort((x, y) => a.u[y] - a.u[x])[0]; if (k) { a.u[k]--; this.trimGear(a); } if (!sum(a.u)) return this.drop(a); } a.mor = clamp(a.mor + (dp === 0 ? .02 : dp === 1 ? .005 : -.004 * (dp - 1)), .3, 1); if (dp >= 2 && this.rnd() < .0035 * (dp - 1) * Math.sqrt(sum(a.u))) { const k = E.ROLES.filter(k => a.u[k] >= 1).sort((x, y) => a.u[y] - a.u[x])[0]; if (k) { a.u[k]--; this.trimGear(a); } if (!sum(a.u)) return this.drop(a); } if (n.hungry > 12 && this.rnd() < .04) { const k = E.ROLES.find(k => a.u[k] > 0); if (k) { a.u[k]--; this.trimGear(a); } if (!sum(a.u)) return this.drop(a); }
+      if (a.bat) return; if (a.flee > 0) a.flee--; const dp = this.depth(a), n = this.s.nat[a.own], hc = this.ctrl(a.r); if (hc >= 0 && hc !== a.own && this.hos[a.own][hc] && this.rnd() < E.WAR.ATTR * Math.sqrt(sum(a.u))) { const k = E.ROLES.filter(k => a.u[k] > 0).sort((x, y) => a.u[y] - a.u[x])[0]; if (k) { a.u[k] = r1(Math.max(0, a.u[k] - 1)); this.trimGear(a); } if (!sum(a.u)) return this.drop(a); } a.mor = clamp(a.mor + (dp === 0 ? .02 : dp === 1 ? .005 : -.004 * (dp - 1)), .3, 1); if (dp >= 2 && this.rnd() < .0035 * (dp - 1) * Math.sqrt(sum(a.u))) { const k = E.ROLES.filter(k => a.u[k] > 0).sort((x, y) => a.u[y] - a.u[x])[0]; if (k) { a.u[k] = r1(Math.max(0, a.u[k] - 1)); this.trimGear(a); } if (!sum(a.u)) return this.drop(a); } if (n.hungry > 12 && this.rnd() < .04) { const k = E.ROLES.find(k => a.u[k] > 0); if (k) { a.u[k] = r1(Math.max(0, a.u[k] - 1)); this.trimGear(a); } if (!sum(a.u)) return this.drop(a); }
       if (a.path.length) { const to = a.path[0], e = this.map.regs[a.r].adj.find(x => x.id === to); if (!this.canEnter(a.own, to)) { a.path = []; a.go = 0; return; } a.tot = this.stepCost(a, e); if (++a.go >= a.tot) { a.r = to; a.go = 0; a.path.shift(); const g = this.s.reg[to]; if (g.own < 0 && g.wild > 0 && !this.s.arm.some(x => x.r === to && x.own < 0)) { const w = this.addArmy(-1, to, { inf: g.wild, rng: Math.floor(g.wild / 2) }); g.wild = 0; w.own = -1; } this.engage(a); } return; }
       if (this.foes(a, a.r).length && !a.flee) this.engage(a);
     }

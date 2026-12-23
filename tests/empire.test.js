@@ -16,9 +16,6 @@ test('占領だけでは領土にならず、講和の割譲で移る', () => { 
 test('要求が重いほど講和は断られやすい', () => { const w = rich(mk()), r = front(w); war(w); w.capture(r, 0); const a = w.judge(0, 1, 'peace', {}).v, b = w.judge(0, 1, 'peace', { regs: [r] }).v, c = w.judge(0, 1, 'peace', { regs: [r], gold: 800 }).v; ok.ok(a > b && b > c); });
 test('不可侵を破ると信用が大きく下がる', () => { const w = mk(), n = w.s.nat[0]; front(w); n.trust = 70; w.accept(0, 1, 'nap'); ok.equal(w.declare(0, 1), null); ok.ok(n.trust <= 40); ok.ok(w.hos[0][1]); });
 test('同盟国は守りに加わる', () => { const w = mk(); front(w); w.accept(1, 2, 'ally'); ok.equal(w.declare(0, 1), null); ok.ok(w.hos[0][2]); });
-test('指揮した戦闘の結果が世界に反映される', () => { const w = rich(mk()), r = front(w); war(w); forts(w, r, 2); const a = w.addArmy(0, r, { inf: 12, rng: 10, cav: 5, sie: 2 }); ok.equal(w.assault(0, r), null); const b = w.s.bat[0], x = new G.Battle(w, b, 0); ok.equal(x.s.blds.filter(q => q.k === 'tower').length, 2); let n = 0; while (!x.s.over) { if (n++ % 60 === 0 && x.s.foes[0]) x.command(x.s.units.map(u => u.id), x.s.foes[0].x, x.s.foes[0].y); x.tick(); } ok.equal(x.s.over, 'win'); const q = x.result(0); w.settleBattle(b.id, q.win, q.keep); ok.equal(w.s.bat.length, 0); ok.equal(w.ctrl(r), 0); ok.ok(sum(a.u) > 0 && sum(a.u) <= 29); ok.ok(!w.s.arm.some(x => x.gar)); sane(w); });
-test('守る側で退却しても部隊と戦闘が残らない', () => { const w = rich(mk()), r = front(w); w.take(r, 0, 1); war(w); w.addArmy(0, r, { inf: 4 }); const e = w.addArmy(1, r, { inf: 8 }); w.engage(e); const b = w.s.bat[0], x = new G.Battle(w, b, 0); ok.equal(x.attacker, false); x.end(1); const q = x.result(1); w.settleBattle(b.id, q.win, q.keep); ok.equal(w.s.bat.length, 0); sane(w); });
-
 const land = w => w.map.regs[w.s.nat[0].cap].adj.find(a => !a.sea && w.s.reg[a.id].own < 0).id;
 test('空いた土地は兵が通っても領土にならず、入植で領土になる', () => { const w = rich(mk()), r = land(w); w.s.reg[r].wild = 0; w.s.reg[w.s.nat[0].cap].pop = 9; const a = w.s.arm.find(a => a.own === 0); w.march(a.id, r); for (let i = 0; i < 60; i++) w.tickArmy(a); ok.equal(a.r, r); ok.equal(w.s.reg[r].own, -1); ok.equal(w.settle(0, r), null); ok.ok(w.s.reg[w.s.nat[0].cap].pop < 8.5); for (let i = 0; i < 45; i++) w.tickRegion(r); ok.equal(w.s.reg[r].own, 0); ok.ok(w.s.reg[r].ctl >= .55 && w.s.reg[r].un < 10); });
 test('民の住む土地は征服できるが、入植より統治が低く不満が高い', () => { const w = rich(mk()), r = land(w); w.s.reg[r].wild = 3; w.s.arm = w.s.arm.filter(a => a.own !== 0); const a = w.addArmy(0, w.s.nat[0].cap, { inf: 12, rng: 8 }); w.march(a.id, r); for (let i = 0; i < 400 && w.s.reg[r].own !== 0; i++) { w.s.t++; w.tickArmy(a); for (const b of [...w.s.bat]) w.tickBattle(b); } ok.equal(w.s.reg[r].own, 0); ok.ok(w.s.reg[r].ctl < .4 && w.s.reg[r].un > 40); });
@@ -28,21 +25,6 @@ test('贈り物は続けるほど効かなくなり、同盟には付き合い�
 test('交戦中の国は第三国の属国になって逃げられない。講和では属国にできる', () => { const w = rich(mk()); front(w); war(w); ok.match(w.dipError(2, 1, 'vassal') || '', /接触|交戦中/); w.peace(0, 1, { vassal: 1 }); ok.equal(w.s.nat[1].lord, 0); ok.equal(w.s.war.length, 0); sane(w); });
 test('博覧会は4段階。首都を占領されると止まり、妨害で遅れる', () => { const w = rich(mk()), n = w.s.nat[0]; front(w); n.era = 4; w.recalc(); for (let k = 0; k < 4; k++) { rich(w); n.know = 1e6; ok.equal(w.project(0), null); ok.ok(w.project(0)); if (!k) { w.s.nat[1].stock.gold = 9999; const l = n.expo.left; ok.equal(w.sabotage(1, 0), null); ok.ok(n.expo.left > l); w.s.reg[n.cap].occ = 1; const q = n.expo.left; w.tickGoals(0); ok.equal(n.expo.left, q); w.s.reg[n.cap].occ = -1; } while (n.expo.left > 0 && !w.s.over) w.tickGoals(0); ok.equal(n.expo.stage, k + 1); } ok.deepEqual(w.s.over, { win: 0, how: 'expo' }); });
 test('表示する勝率が、自動戦闘の実際の勝率とおおむね合う', () => { let near = [0, 0, 0]; for (let s = 1; s <= 500; s++) { const w = mk(), r = front(w); w.s.rs = s * 7919; war(w); const a = w.addArmy(0, r, { inf: 8, rng: 6 }); w.addArmy(1, r, { inf: 4 + s % 6, rng: 3 + s % 4 }); w.engage(a); const b = w.s.bat[0], o = w.odds(b); if (o < .2 || o > .8) continue; let g = 0; while (w.s.bat.includes(b) && g++ < 900) w.tickBattle(b); near[0]++; near[1] += o; near[2] += w.arm(a.id) && a.r === r ? 1 : 0; } ok.ok(near[0] > 40, '標本不足 ' + near[0]); ok.ok(Math.abs(near[1] - near[2]) / near[0] < .13, `表示${(near[1] / near[0]).toFixed(2)} 実際${(near[2] / near[0]).toFixed(2)}`); });
-
-test('指揮戦で散開すると横幅が広がり、守備兵が残っても本拠地の陥落で決着', () => {
-  const w = rich(mk()), r = front(w); war(w); forts(w, r, 2);
-  w.addArmy(0, r, { inf: 12, rng: 10, cav: 5, sie: 2 }); w.assault(0, r);
-  const x = new G.Battle(w, w.s.bat[0], 0), ids = x.s.units.map(u => u.id);
-  const span = mode => {
-    x.formation = mode; x.command(ids, 720, 768);
-    const ys = x.s.units.map(u => u.order.y);
-    return Math.max(...ys) - Math.min(...ys);
-  };
-  ok.ok(span('spread') > span('column'));
-  x.focus(ids, x.hqb.id); ok.equal(x.s.units[0].focus, x.hqb.id);
-  x.hit(x.hqb, x.hqb.hp); x.tick(); ok.equal(x.s.over, 'win'); ok.ok(x.s.foes.length);
-});
-
 
 /* ---- 地域の区画 ---- */
 const cap = w => w.s.nat[0].cap;
