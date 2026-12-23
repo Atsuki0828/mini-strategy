@@ -3,6 +3,10 @@
 (function (root) {
   'use strict';
   const D = root.DATA;
+  /* 騎兵を受け止める歩兵。pole=長柄の兵、foot=陣を組んだ歩兵隊。
+     hit: 騎乗の相手へ与える被害の倍率、take: 正面の騎兵から受ける被害の倍率、reach: 騎乗の相手に届く距離、
+     lance: 受け止められた騎兵槍の威力（乱戦では取り回せない）。値は tools/calibrate-field.js role で調整 */
+  const BRACE = { pole: { hit: 3, take: 0.35, reach: 4.6 }, foot: { hit: 2.4, take: 0.5, reach: 4.6 }, lance: 0.25, square: 1.15 };
   const C = { ST: 100, DT: 1 / 60, TURN: 7, X: 300, Z: 200, DODGE: { dur: 0.42, inv: 0.28, speed: 7.5, cost: 22 } };
   /* 熟練度(rank 0〜6)が1上がるごとの上乗せ。練習は全員 rank 0 */
   const BONUS = { power: 0.075, armor: -0.0625, speed: 0.024, regen: 0.075, acc: 0.08, reload: -0.05 };
@@ -170,7 +174,7 @@
 
   /* ---------- 被害の計算 ---------- */
   function harm(s, by, o, dmg, type) {
-    dmg = Math.min(o.hp, Math.max(0, dmg * body(o, 'armor') * o.guardMult));
+    dmg = Math.min(o.hp, Math.max(0, dmg * body(o, 'armor') * o.guardMult * (s.scale || 1)));
     if (dmg <= 0) return 0;
     o.hp -= dmg; o.taken += dmg; if (by) by.dealt += dmg; s.lastHurt = s.lastAct = s.time;
     if (!o.structure && !o.veh) {
@@ -333,6 +337,15 @@
     if (f.mount === 'elephant' && (f.trample -= dt) <= 0 && o && Math.hypot(o.x - f.x, o.z - f.z) < f.radius + o.radius + 0.8) { f.trample = 1.6; impact(s, f, o, 600, 'blunt', 0); }
   }
 
+  const LONG = { pike: 1, spear: 1, halberd: 1, bayonet: 1 };
+  /* 徒歩で白兵武器を持ち、逃げていない兵だけが受け止められる。散兵は構えを作れない */
+  function brace(s, f) {
+    if (f.mount || f.veh || f.broken || f.skirmish || !f.melee) return null;
+    const q = s.squads[f.squad], k = LONG[f.melee.shape] ? BRACE.pole : q && q.line ? BRACE.foot : null;
+    if (!k || !q || q.form !== 'square') return k;
+    return { hit: k.hit * BRACE.square, take: k.take / BRACE.square, reach: k.reach };
+  }
+
   /* 近接の1振りで当たる敵は1体だけ。味方には当たらない */
   function strikes(s) {
     const found = [];
@@ -340,10 +353,11 @@
       if (!isAttack(f.state) || f.hit || phase(f) !== 'act') continue;
       const a = f.atk[f.state];
       let best = null, bd = Infinity;
+      const k = brace(s, f); // 騎乗の相手には長柄で突ける
       near(s, f.x, f.z, a.reach + 8, (o) => {
         if (o.team === f.team || o.hp <= 0) return;
         const d = Math.hypot(o.x - f.x, o.z - f.z) - o.radius + 0.45;
-        if (d > a.reach || d > bd || Math.abs(wrap(Math.atan2(o.x - f.x, o.z - f.z) - f.yaw)) > a.arc) return;
+        if (d > (k && o.mount ? Math.max(a.reach, k.reach) : a.reach) || d > bd || Math.abs(wrap(Math.atan2(o.x - f.x, o.z - f.z) - f.yaw)) > a.arc) return;
         if (o.state === 'dodge' && o.t < C.DODGE.inv) { if (!f.evaded) { f.evaded = true; o.evades++; } return; }
         best = o; bd = d;
       });
@@ -355,19 +369,21 @@
       f.hit = true;
       if (o.hp <= 0) continue;
       const front = Math.abs(wrap(Math.atan2(f.x - o.x, f.z - o.z) - o.yaw)) < 1.2;
-      // 突撃は速さのぶん威力が増す。ただし長柄の穂先へ突っ込むと勢いが使えず、逆に受け止められる
-      const long = (u) => !!u.melee && (u.melee.shape === 'pike' || u.melee.shape === 'spear' || u.melee.shape === 'halberd');
+      // 突撃は速さのぶん威力が増す。受け止める構えの歩兵の正面では勢いが使えず、逆に打ち倒される
       const mud = ground(s, f) === 'mud', sq = s.squads[f.squad];
       const rush = !mud && sq && sq.chargeT > s.time && !f.mount && !f.veh ? 1.4 : 1;
       const high = ground(s, f) === 'hill' && ground(s, o) !== 'hill' ? 1.12 : 1;
-      const charge = mud ? 1 : f.mount && f.moving > 0.5 ? (long(o) ? 0.8 : f.melee.shape === 'lance' ? 2.2 : 1.5) : !f.mount && o.mount && long(f) ? 2.6 : 1;
+      const wall = f.mount && front ? brace(s, o) : null, spear = o.mount ? brace(s, f) : null;
+      const charge = mud ? 1 : f.mount && f.moving > 0.5 ? (wall ? 0.8 : f.melee.shape === 'lance' ? 2.2 : 1.5) : 1;
       let J = a.J * body(f, 'power') * f.powerMult * (1 + (f.buff.power || 0)) * charge * rush * high, type = f.melee.type, ev = 'hit';
       if (o.state === 'guard' && front) {
         o.st -= Math.min(60, 6 + J / 6); o.blocks++; ev = 'block';
         J = J * 0.6 - (o.shield ? o.shield.J : 60);
         if (o.st <= 0) { o.st = 0; set(o, 'stun'); ev = 'break'; f.breaks++; J = a.J * 0.4; }
       }
+      s.scale = (wall ? wall.take * (f.melee.shape === 'lance' ? BRACE.lance : 1) : 1) * (spear ? spear.hit : 1);
       const got = J > 0 ? impact(s, f, o, J, type, 0) : 0;
+      s.scale = 1;
       if (kind === 'heavy') f.heavyDealt += got;
       s.events.push({ type: got || ev !== 'hit' ? ev : 'block', by: f.i, to: o.i, x: (f.x + o.x) / 2, z: (f.z + o.z) / 2 });
     }
@@ -467,6 +483,6 @@
     }
   }
 
-  const api = { C, BONUS, VEH, create, resolve, step, phase, wrap, teams, near, index, ground };
+  const api = { brace, C, BONUS, VEH, create, resolve, step, phase, wrap, teams, near, index, ground };
   root.Sim = api;
 })(globalThis.MSF);

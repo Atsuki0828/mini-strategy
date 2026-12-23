@@ -11,6 +11,8 @@
   const GAMES = [100, 500, 1000, 2000, 3000, 5000, 10000];
 
   const reachOf = (f) => (f.atk ? f.atk.light.reach : 2.3);
+  /* 騎乗の相手には、受け止める構えの歩兵はより遠くから突ける */
+  const reachVs = (s, f, o) => { const k = o.mount && Sim.brace(s, f); return k ? Math.max(f.atk.light.reach, k.reach - 0.3) : f.atk.light.reach; };
   /* 距離は自分の武器の間合いを基準にそろえるので、どの武器でも同じ表が使える */
   const norm = (s, f, o) => (Math.hypot(o.x - f.x, o.z - f.z) - o.radius + 0.45) * 2.3 / reachOf(f);
   /* 相手の状態は delay 秒前の見え方を使う（反応の遅れ） */
@@ -189,7 +191,7 @@
           const gx = q.tx + f.ox, gz = q.tz + f.oz;
           if (Math.hypot(gx - f.x, gz - f.z) > 2) {
             const m = toward(gx, gz);
-            if (o && f.atk && !o.mm && d < f.atk.light.reach + o.radius - 0.3) return Object.assign(m, { light: f.state === 'free' });
+            if (o && f.atk && !o.mm && d < reachVs(s, f, o) + o.radius - 0.3) return Object.assign(m, { light: f.state === 'free' });
             return m;
           }
         }
@@ -217,7 +219,7 @@
         }
         if (!o) return {};
         const ux = (o.x - f.x) / d, uz = (o.z - f.z) / d;
-        const inReach = f.atk && !o.mm && d < f.atk.light.reach + o.radius - 0.3;
+        const inReach = f.atk && !o.mm && d < reachVs(s, f, o) + o.radius - 0.3;
         if (f.shot) {
           if (inReach && !f.veh) return { light: f.state === 'free' };
           // 撃ち始める距離まで近づく。その場で待機する分隊は、撃たれたら射程いっぱいで撃ち返す

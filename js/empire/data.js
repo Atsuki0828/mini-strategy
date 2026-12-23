@@ -69,8 +69,8 @@
     ERA: [
       { name: '石器時代', suffix: '族', know: 0, cost: {}, pow: 1, field: 1, icon: 'house' },
       { name: '古代', suffix: '都市国家', know: 1400, cost: { food: 180, wood: 160 }, pow: 1.5, field: 1.1, icon: 'barracks', culture: 0 },
-      { name: '中世', suffix: '王国', know: 22000, cost: { food: 380, stone: 260, copper: 130 }, pow: 2.2, field: 2.4, icon: 'hq' },
-      { name: '火薬時代', suffix: '帝国', know: 92000, cost: { gold: 420, iron: 260, spice: 60 }, pow: 3.2, field: 2.8, icon: 'cannon', culture: 1 },
+      { name: '中世', suffix: '王国', know: 22000, cost: { food: 380, stone: 260, copper: 130 }, pow: 2.2, field: 2.1, icon: 'hq' },
+      { name: '火薬時代', suffix: '帝国', know: 92000, cost: { gold: 420, iron: 260, spice: 60 }, pow: 3.2, field: 2.55, icon: 'cannon', culture: 1 },
       { name: '産業時代', suffix: '連邦', know: 205000, cost: { gold: 800, iron: 420, coal: 260 }, pow: 4.8, field: 24, icon: 'mine' },
     ],
     ERA_TIME: 40, TECH_NEED: 2,

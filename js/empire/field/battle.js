@@ -136,7 +136,7 @@
       const list = [], squads = [];
       for (const q of this.squads) {
         const a = this.world.arm(q.army), kit = a?.kit || {}, k = q.role;
-        squads.push({ team: q.team, order: q.order, yaw: q.yaw, form: q.form, fireAt: q.fireAt, id: q.id });
+        squads.push({ team: q.team, order: q.order, yaw: q.yaw, form: q.form, fireAt: q.fireAt, id: q.id, line: q.role === 'inf' });
         const mod = {};
         if (q.own >= 0) { const m = Math.sqrt(this.world.m(q.own, k)); mod.hp = m - 1; mod.power = m - 1; }
         /* 装備ごとに、何番目の兵が持つかを決める */
