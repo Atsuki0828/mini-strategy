@@ -17,7 +17,7 @@
       shell: { name:'榴弾箱', role:'sie', slot:0, era:3, cost:{iron:15,gold:15}, time:10, fee:.11, ammo:6, atk:.28, siege:.25 },
       belt:  { name:'給弾帯', role:'rng', slot:0, era:4, cost:{iron:12,coal:6}, time:10, fee:.1, ammo:24, atk:.3 },
     },
-    SUPPLY: { queue:12, maxXP:6, veteran:.029, unpaid:.3, extraCamp:.25, speedCap:2,
+    SUPPLY: { queue:12, maxXP:6, veteran:.083, unpaid:.3, extraCamp:.25, speedCap:2,
       wage:.115, ration:.17, march:.4, excess:.25, wageEra:.3, rationEra:.12 },
     /* 戦略の兵1は兵士10名。経済の数値は兵1単位のまま、画面と戦場は名数で扱う */
     MEN: 10,
@@ -65,12 +65,13 @@
     GOOD_SHARE: { food: .14, wood: .12, stone: .1, gold: .09, copper: .11, horse: .08, iron: .12, spice: .06, coal: .09, sugar: .045, tea: .045 },
     GOOD_LAND: { food: ['plain', 'marsh'], wood: ['forest', 'marsh'], stone: ['hill', 'mountain'], gold: ['mountain', 'hill', 'desert'], copper: ['hill', 'desert', 'mountain'], horse: ['plain', 'desert'], iron: ['mountain', 'hill', 'forest'], spice: ['desert', 'marsh', 'plain'], coal: ['hill', 'forest', 'mountain'], sugar: ['marsh', 'plain', 'forest'], tea: ['hill', 'forest', 'mountain'] },
 
+    /* pow は経済と攻城の時代差。field は野戦の時代差で、3Dの戦闘を繰り返して測った「互角になる兵数の比」に合わせる（tools/calibrate-field.js） */
     ERA: [
-      { name: '石器時代', suffix: '族', know: 0, cost: {}, pow: 1, icon: 'house' },
-      { name: '古代', suffix: '都市国家', know: 1400, cost: { food: 180, wood: 160 }, pow: 1.5, icon: 'barracks', culture: 0 },
-      { name: '中世', suffix: '王国', know: 22000, cost: { food: 380, stone: 260, copper: 130 }, pow: 2.2, icon: 'hq' },
-      { name: '火薬時代', suffix: '帝国', know: 92000, cost: { gold: 420, iron: 260, spice: 60 }, pow: 3.2, icon: 'cannon', culture: 1 },
-      { name: '産業時代', suffix: '連邦', know: 205000, cost: { gold: 800, iron: 420, coal: 260 }, pow: 4.8, icon: 'mine' },
+      { name: '石器時代', suffix: '族', know: 0, cost: {}, pow: 1, field: 1, icon: 'house' },
+      { name: '古代', suffix: '都市国家', know: 1400, cost: { food: 180, wood: 160 }, pow: 1.5, field: 1.1, icon: 'barracks', culture: 0 },
+      { name: '中世', suffix: '王国', know: 22000, cost: { food: 380, stone: 260, copper: 130 }, pow: 2.2, field: 2.4, icon: 'hq' },
+      { name: '火薬時代', suffix: '帝国', know: 92000, cost: { gold: 420, iron: 260, spice: 60 }, pow: 3.2, field: 2.8, icon: 'cannon', culture: 1 },
+      { name: '産業時代', suffix: '連邦', know: 205000, cost: { gold: 800, iron: 420, coal: 260 }, pow: 4.8, field: 24, icon: 'mine' },
     ],
     ERA_TIME: 40, TECH_NEED: 2,
     END: 10000,

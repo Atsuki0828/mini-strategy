@@ -177,7 +177,7 @@
       return null;
     },
     gearStats(a,k) {
-      const stat = {firearm:0,atk:(a.xp || 0)*R.veteran,hp:0,speed:0,range:0,ammo:0,guard:0,shock:0,siege:0};
+      const stat = {firearm:0,atk:0,hp:0,speed:0,range:0,ammo:0,guard:0,shock:0,siege:0};
       if (!a.u[k] || !a.kit) return stat;
       const pay = this.s.nat[a.own].stock.gold < 0 ? R.unpaid : 1;
       // 自動戦闘中の兵数は小数。装備の効果が損耗で増幅しないよう部位別に上限を設ける。

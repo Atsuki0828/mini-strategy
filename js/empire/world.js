@@ -67,9 +67,11 @@
     pow(i) { return this.s.arm.reduce((a, x) => a + (x.own === i ? this.strength(x) : 0), 0); }
     side(i) { let p = this.pow(i); const n = this.s.nat[i]; for (const j in n.ally) p += this.pow(+j) * .7; for (const j of this.vassals(i)) p += this.pow(j) * .7; if (n.lord >= 0) p += this.pow(n.lord) * .8; return p; }
     /* 1部隊の地力。数の2乗則に近づけるため、比較するときは ^1.5 して使う */
-    strength(a, vs) { const n = this.s.nat[a.own], e = a.own < 0 ? .8 : E.ERA[n.era].pow; let p = 0; for (const k of E.ROLES) { if (!a.u[k]) continue; const R = E.ROLE[k]; let x = a.u[k] * (R.atk + R.hp) / 2 * (a.own < 0 ? 1 : this.m(a.own, k)); if (a.kit || a.xp) x *= this.gearPower(a, k); const unit = E.CORPS[a.corps];
-      if (unit) x *= (unit.atk+unit.hp)*.5 * E.ERA[unit.era].pow/e;
-      if (vs) { const t = sum(vs.u) || 1; x *= 1 + .5 * (vs.u[unit?.beats || R.beats] || 0) / t; } p += x; } return p * e * (.4 + .6 * a.mor); }
+    strength(a, vs) { const n = this.s.nat[a.own], e = a.own < 0 ? .8 : E.ERA[n.era].field; let p = 0; for (const k of E.ROLES) { if (!a.u[k]) continue; const R = E.ROLE[k]; let x = a.u[k] * (R.atk + R.hp) / 2 * (a.own < 0 ? 1 : this.m(a.own, k)); if (a.kit || a.xp) x *= this.gearPower(a, k); const unit = E.CORPS[a.corps];
+      if (unit) x *= (unit.atk+unit.hp)*.5 * E.ERA[unit.era].field/e;
+      if (vs) { const t = sum(vs.u) || 1; x *= 1 + .5 * (vs.u[unit?.beats || R.beats] || 0) / t; } p += x; } return p * e * (.4 + .6 * a.mor) * this.vet(a); }
+    /* 熟練度の差（熟練度1→7で約1.5倍の兵に相当） */
+    vet(a) { return 1 + (a.xp || 0) * E.SUPPLY.veteran; }
     popOf(i) { return this.regsOf[i].reduce((a, r) => a + this.s.reg[r].pop, 0); }
     score(i) { const n = this.s.nat[i]; return n.dead ? 0 : Math.round(this.regsOf[i].length * 10 + this.popOf(i) + n.era * 50 + this.vassals(i).reduce((a, v) => a + this.regsOf[v].length * 4, 0)); }
     share(i) { let c = this.regsOf[i].length; for (const v of this.vassals(i)) c += this.regsOf[v].length; return c / this.s.reg.length; }
@@ -206,7 +208,7 @@
     oddsOf(a, d, b) {
       if (!a.length || !d.length) return a.length ? 1 : 0; const mor = l => Math.max(.02, l.reduce((s, x) => s + x.mor * sum(x.u), 0) / (l.reduce((s, x) => s + sum(x.u), 0) || 1) - .26); const q = this.sidePow(a, d) * this.sideHp(a) * mor(a) / (this.sidePow(d, a) * this.terrain(b) * this.sideHp(d) * mor(d) || 1), z = (Math.log(q) - .05) / .24; return clamp(1 / (1 + Math.exp(-1.7 * z)), .01, .99);
     }
-    sideHp(l) { return l.reduce((s, x) => s + E.ROLES.reduce((q, k) => q + x.u[k] * E.ROLE[k].hp, 0) * (x.own < 0 ? .8 : E.ERA[this.s.nat[x.own].era].pow), 0); }
+    sideHp(l) { return l.reduce((s, x) => s + E.ROLES.reduce((q, k) => q + x.u[k] * E.ROLE[k].hp, 0) * (x.own < 0 ? .8 : E.ERA[this.s.nat[x.own].era].field) * this.vet(x), 0); }
     engage(a) {
       const s = this.s; let b = this.s.bat.find(b => b.r === a.r); const f = this.foes(a, a.r); if (!f.length) return;
       if (a.bat || a.flee>0) return;

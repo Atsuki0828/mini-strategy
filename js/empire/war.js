@@ -12,7 +12,7 @@
     },
     gar(r) { const g = this.s.reg[r]; if (g.gar === undefined || g.gar === null) g.gar = this.garMax(r); return Math.min(g.gar, this.garMax(r)); },
     /* 包囲する力。攻城兵器が特に強い */
-    siegePow(l) { let p = 0; for (const a of l) { const e = E.ERA[this.s.nat[a.own].era].pow; for (const k of E.ROLES) p += a.u[k] * (a.corps ? (['engineer','ram'].includes(E.CORPS[a.corps].type)?1.65:E.CORPS[a.corps].atk)*(E.CORPS[a.corps].doctrine.siege||1)*E.ERA[E.CORPS[a.corps].era].pow/e:1) * E.WAR.SIEGE[k] * (a.kit || a.xp ? this.gearPower(a,k,true) : 1) * e * this.m(a.own, k) * (.5 + .5 * a.mor); } return p; },
+    siegePow(l) { let p = 0; for (const a of l) { const e = E.ERA[this.s.nat[a.own].era].pow; for (const k of E.ROLES) p += a.u[k] * (a.corps ? (['engineer','ram'].includes(E.CORPS[a.corps].type)?1.65:E.CORPS[a.corps].atk)*(E.CORPS[a.corps].doctrine.siege||1)*E.ERA[E.CORPS[a.corps].era].pow/e:1) * E.WAR.SIEGE[k] * (a.kit || a.xp ? this.gearPower(a,k,true) : 1) * e * (1 + (a.xp || 0) * .015) * this.m(a.own, k) * (.5 + .5 * a.mor); } return p; },
     /* 守備隊の強さ（包囲する力と同じ物差し） */
     garPow(r) { const c = this.ctrl(r); return c < 0 ? 0 : this.gar(r) * E.ERA[this.s.nat[c].era].pow; },
     besiegers(r) { const c = this.ctrl(r); if (c < 0) return []; return this.at(r).filter(a => !a.bat && !a.path.length && a.own >= 0 && this.hos[a.own][c]); },
