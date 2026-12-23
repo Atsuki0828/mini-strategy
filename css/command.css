@@ -37,7 +37,7 @@ body.empire {
 .strength-line canvas{width:26px;height:26px}
 .strength-line strong{font:700 19px var(--serif)}
 .strength-line strong canvas{width:36px;height:36px}
-.folio{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:12px}
+.folio{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:12px}
 .empire .arsenal .folio button{font:700 16px var(--serif);letter-spacing:.05em}
 .mcolumns{display:grid;grid-template-columns:minmax(230px,31%) minmax(0,1fr);gap:18px}
 .mcolumns.smith{grid-template-columns:minmax(0,1fr) minmax(243px,32%)}
@@ -182,3 +182,25 @@ body.browsing:has([data-sheet=army]) #news{visibility:hidden}
  .inbattle #bfoot .orders button.main{font-size:12px}
  .inbattle #btop .s b{font-size:11px}
 }
+
+.arsenal [data-entry][hidden]{display:none!important}
+.arsenal .filters{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 10px}
+.arsenal .filters input{min-width:110px;flex:1;width:135px}
+.arsenal select{background:#122137;color:#f3e5c2;border:1px solid #846c45;padding:7px;max-width:100%;font:14px var(--serif)}
+.arsenal .corps{display:grid;grid-template-columns:50px 1fr 86px;align-items:center;gap:9px;padding:10px 4px;border-bottom:1px solid #b699604d;font-size:14px}
+.corps>div:is(:first-child,:last-child){text-align:center}
+.corps>div:first-child :is(img,canvas){width:44px;height:44px}
+.corps>div:is(:first-child,:last-child) small,.corps .trait{display:block}
+.corps strong{color:#eebc6e;font:13px var(--serif)}
+.corps .counter{color:#a9d3c2;margin:3px 0}
+.corps .counter span{color:#decbab}
+.corps.future-unit{background:#080d1836}
+.corps.future-unit>div:first-child{filter:grayscale(.85)}
+@media(max-width:620px){
+ .arsenal .corps{grid-template-columns:1fr 66px;font-size:12px}
+ .corps>div:first-child{display:none}
+ .empire .arsenal .folio button{padding:5px 1px;letter-spacing:0}
+ .arsenal select{font-size:12px;padding:5px 2px}
+}
+.empire .arsenal input[type=search]{background:#0e1b2a;color:#f5e8cc;border:1px solid #846c45;padding:8px 10px;font:14px var(--serif);color-scheme:dark}
+.empire .arsenal input[type=search]::placeholder{color:#b6bec9}

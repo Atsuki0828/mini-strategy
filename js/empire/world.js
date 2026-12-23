@@ -66,7 +66,9 @@
     pow(i) { return this.s.arm.reduce((a, x) => a + (x.own === i ? this.strength(x) : 0), 0); }
     side(i) { let p = this.pow(i); const n = this.s.nat[i]; for (const j in n.ally) p += this.pow(+j) * .7; for (const j of this.vassals(i)) p += this.pow(j) * .7; if (n.lord >= 0) p += this.pow(n.lord) * .8; return p; }
     /* 1部隊の地力。数の2乗則に近づけるため、比較するときは ^1.5 して使う */
-    strength(a, vs) { const n = this.s.nat[a.own], e = a.own < 0 ? .8 : E.ERA[n.era].pow; let p = 0; for (const k of E.ROLES) { if (!a.u[k]) continue; const R = E.ROLE[k]; let x = a.u[k] * (R.atk + R.hp) / 2 * (a.own < 0 ? 1 : this.m(a.own, k)); if (a.kit || a.xp) x *= this.gearPower(a, k); if (vs) { const t = sum(vs.u) || 1; x *= 1 + .5 * (vs.u[R.beats] || 0) / t; } p += x; } return p * e * (.4 + .6 * a.mor); }
+    strength(a, vs) { const n = this.s.nat[a.own], e = a.own < 0 ? .8 : E.ERA[n.era].pow; let p = 0; for (const k of E.ROLES) { if (!a.u[k]) continue; const R = E.ROLE[k]; let x = a.u[k] * (R.atk + R.hp) / 2 * (a.own < 0 ? 1 : this.m(a.own, k)); if (a.kit || a.xp) x *= this.gearPower(a, k); const unit = E.CORPS[a.corps];
+      if (unit) x *= (unit.atk+unit.hp)*.5 * E.ERA[unit.era].pow/e;
+      if (vs) { const t = sum(vs.u) || 1; x *= 1 + .5 * (vs.u[unit?.beats || R.beats] || 0) / t; } p += x; } return p * e * (.4 + .6 * a.mor); }
     popOf(i) { return this.regsOf[i].reduce((a, r) => a + this.s.reg[r].pop, 0); }
     score(i) { const n = this.s.nat[i]; return n.dead ? 0 : Math.round(this.regsOf[i].length * 10 + this.popOf(i) + n.era * 50 + this.vassals(i).reduce((a, v) => a + this.regsOf[v].length * 4, 0)); }
     share(i) { let c = this.regsOf[i].length; for (const v of this.vassals(i)) c += this.regsOf[v].length; return c / this.s.reg.length; }
@@ -145,16 +147,16 @@
     arm(id) { return this.s.arm.find(a => a.id === id); }
     at(r) { return this.s.arm.filter(a => a.r === r); }
     canEnter(i, r) { const c = this.ctrl(r), o = this.s.reg[r].own; if (c < 0 || c === i || this.hos[i][c]) return true; const n = this.s.nat[i]; if (n.ally[c] || n.lord === c || this.s.nat[c].lord === i) return true; return o >= 0 && this.hos[i][o]; }
-    stepCost(a, adj) { let sp = 1.15 + (sum(a.u) && a.u.cav / sum(a.u) > .6 ? .5 : 0) - (a.u.sie ? .2 : 0); sp *= this.m(a.own, 'move') * (this.ctrl(adj.id) === a.own ? 1.15 : 1); return Math.max(3, adj.d / 15 * E.LAND[this.map.regs[adj.id].land].move * (adj.sea ? 1.5 : 1) * (this.map.march || 1) / sp); }
+    stepCost(a, adj) { let sp = 1.15 + (sum(a.u) && a.u.cav / sum(a.u) > .6 ? .5 : 0) - (a.u.sie ? .2 : 0); sp *= (E.CORPS[a.corps]?.speed || 1) * this.m(a.own, 'move') * (this.ctrl(adj.id) === a.own ? 1.15 : 1); return Math.max(3, adj.d / 15 * E.LAND[this.map.regs[adj.id].land].move * (adj.sea ? 1.5 : 1) * (this.map.march || 1) / sp); }
     path(a, to) {
       const d = { [a.r]: 0 }, p = {}, q = new Set([a.r]), own = a.own; while (q.size) { let x = -1; for (const k of q) if (x < 0 || d[k] < d[x]) x = k; q.delete(x); if (x === to) break; for (const e of this.map.regs[x].adj) { if (!this.cross(own, e)) continue; if (!this.canEnter(a.own, e.id)) continue; const c = d[x] + this.stepCost(a, e) + (e.id !== to && this.s.arm.some(o => o.r === e.id && o.own >= 0 && this.hos[a.own][o.own]) ? 25 : 0); if (d[e.id] === undefined || c < d[e.id]) { d[e.id] = c; p[e.id] = x; q.add(e.id); } } }
       if (d[to] === undefined) return null; const l = []; for (let x = to; x !== a.r; x = p[x]) l.unshift(x); return l;
     }
     march(id, to) { const a = this.arm(id); if (!a) return '部隊がありません'; if (a.bat) return '戦闘中です。退却させてください'; if (a.r === to) { a.path = []; a.go = 0; return null; } const p = this.path(a, to); if (!p) { const c = this.ctrl(to); return c >= 0 && c !== a.own && !this.hos[a.own][c] ? '平時は他国の領土に入れません' : this.s.nat[a.own].era < 1 ? 'たどり着けません（海路は古代から）' : this.s.nat[a.own].era < 3 && this.map.regs[a.r].adj.length ? 'たどり着けません（大洋は火薬時代から）' : 'たどり着けません'; } if (a.path[0] !== p[0]) { a.go = 0; } a.path = p; a.tot = this.stepCost(a, this.map.regs[a.r].adj.find(e => e.id === p[0])); return null; }
     setRein(id, on) { const a = this.arm(id); if (!a) return '部隊がありません'; a.norein = on ? 0 : 1; return null; }
-    merge(r, i) {
-      const l = this.at(r).filter(a => a.own === i && !a.bat && !a.path.length && !a.gar);
-      if (l.length < 2) return '同じ地域に待機中の分隊が2つ必要です';
+    merge(r, i, corps) {
+      const l = this.at(r).filter(a => a.own === i && !a.bat && !a.path.length && !a.gar && a.corps===corps);
+      if (l.length < 2) return '同じ地域に同系統の待機分隊が2つ必要です';
       const a = l[0];
       for (const b of l.slice(1)) {
         const x = sum(a.u), y = sum(b.u);
@@ -377,7 +379,7 @@
       if ((g.gov || i !== this.s.me) && (this.s.e + r * 7) % 30 === 0) this.govern(r);
       else if (!g.gov && i === this.s.me && g.fill !== false && (this.s.e + r) % 10 === 0) this.fill(r);
       const camp = this.count(r, 'camp'), cw = g.f.reduce((a, f) => a + (f.k === 'camp' ? f.w : 0), 0);
-      if (g.rq.length && camp && !this.besieged(r) && ++g.rp >= E.TRAIN / (1 + .25 * (camp - 1) + .3 * cw)) { g.rp = 0; const k = g.rq.shift(); let a = this.at(r).find(a => a.own === i && !a.bat && !a.path.length && !a.gar && !a.flee); if (!a) a = this.addArmy(i, r, none()); const t = sum(a.u); a.mor = (a.mor * t + .8) / (t + 1); a.u[k]++; if (a.xp) a.xp *= t/(t+1); if (a.pk) a.pk[k] = Math.max((a.pk[k] || 0) + 1, a.u[k]); }
+      if (g.rq.length && camp && !this.besieged(r) && ++g.rp >= (E.CORPS[g.rq[0]]?.train || E.TRAIN) / (1 + .25 * (camp - 1) + .3 * cw)) this.finishTraining(r,i);
     }
     /* 娯楽品の消費。種類があるほど満足しやすい。n.lux は満たされた割合 */
     luxUse(i) {
@@ -392,7 +394,7 @@
       const s = this.s; this.checkDead(); if (s.me >= 0 && s.nat[s.me].dead) { s.over = { win: -1, how: 'dead' }; this.ev.push({ type: 'over' }); return; } for (let i = 0; i < s.nat.length; i++) { const n = s.nat[i]; if (n.dead) continue; if (n.lord < 0 && n.era >= E.WIN_ERA && this.share(i) >= E.WIN_SHARE) { if (!n.hege) this.note(`${this.nname(i)}が世界の半分を治めました。このまま${this.yrs(this.hold())}続くと覇権が確定します`, { bad: i !== s.me, good: i === s.me, r: n.cap }); n.hege += 10; if (n.hege >= this.hold()) return this.win(i, 'land'); } else n.hege = 0; }
       if (s.e >= this.END) { const b = s.nat.map((n, i) => [this.score(i), i]).sort((a, b) => b[0] - a[0])[0][1]; s.over = { win: b, how: 'time' }; this.ev.push({ type: 'over' }); }
     }
-    resolveEvent(k) { const s = this.s, e = E.EVENT.find(x => x.k === s.event); s.event = null; if (!e) return; const f = e.opt[k][1], i = s.me, n = s.nat[i], q = 1 + n.era * .8, R = this.regsOf[i].map(r => s.reg[r]); for (const x in f) { if (E.GOOD[x]) n.stock[x] = Math.max(0, n.stock[x] + f[x] * q); if (x === 'ctl') R.forEach(g => g.ctl = Math.min(1, g.ctl + f[x])); if (x === 'pop') s.reg[n.cap].pop += f[x]; if (x === 'popPct') R.forEach(g => g.pop *= 1 + f[x]); if (x === 'trust') n.trust = Math.min(100, n.trust + f[x]); if (x === 'knowPct') n.know += (E.ERA[n.era + 1] ? this.eraCost(n.era + 1).know : 4000) * f[x]; if (x === 'units') { const a = this.at(n.cap).find(a => a.own === i && !a.bat) || this.addArmy(i, n.cap, none()); a.u.inf += f[x]; if (a.pk) a.pk.inf += f[x]; } if (x === 'rel') s.nat.forEach((m, j) => { if (j !== i && !m.dead) this.rel(i, j, f[x]); }); } }
+    resolveEvent(k) { const s = this.s, e = E.EVENT.find(x => x.k === s.event); s.event = null; if (!e) return; const f = e.opt[k][1], i = s.me, n = s.nat[i], q = 1 + n.era * .8, R = this.regsOf[i].map(r => s.reg[r]); for (const x in f) { if (E.GOOD[x]) n.stock[x] = Math.max(0, n.stock[x] + f[x] * q); if (x === 'ctl') R.forEach(g => g.ctl = Math.min(1, g.ctl + f[x])); if (x === 'pop') s.reg[n.cap].pop += f[x]; if (x === 'popPct') R.forEach(g => g.pop *= 1 + f[x]); if (x === 'trust') n.trust = Math.min(100, n.trust + f[x]); if (x === 'knowPct') n.know += (E.ERA[n.era + 1] ? this.eraCost(n.era + 1).know : 4000) * f[x]; if (x === 'units') { const a = this.at(n.cap).find(a => a.own === i && !a.bat && !a.corps) || this.addArmy(i, n.cap, none()); a.u.inf += f[x]; if (a.pk) a.pk.inf += f[x]; } if (x === 'rel') s.nat.forEach((m, j) => { if (j !== i && !m.dead) this.rel(i, j, f[x]); }); } }
   }
   World.sum = sum; G.World = World;
 })(globalThis.MS);

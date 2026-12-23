@@ -71,7 +71,7 @@
         const groups = armies.filter(a => a.u[k]>0).map(a => ({a,n:Math.max(1,Math.round(a.u[k]/scale))}));
         const count = this.full[sd][k] = groups.reduce((v,g) => v + g.n,0);
         for (const {a,n} of groups) {
-          const own = a.own, era = own < 0 ? 0 : this.world.s.nat[own].era;
+          const own = a.own, spec=E.CORPS[a.corps], era = spec?.era ?? (own < 0 ? 0 : this.world.s.nat[own].era);
           const stats = this.world.gearStats(a,k), weight = a.u[k]/n;
           const squad = {army:a.id,k,side:sd,original:a.u[k],name:this.world.squadName(a),own,era,
             gear:Object.keys(a.kit || {}).filter(v => E.GEAR[v].role === k), members:[]};
@@ -82,11 +82,23 @@
             const y = center.y + (k==='cav' ? (index%2 ? 1 : -1)*(160+Math.floor(index/2)%5*30) : slot);
             const x = center.x + sign*((k==='cav' ? Math.floor(index/10) : row)*30 + (k==='sie' ? 120 : k==='rng' ? 72 : 0));
             const st = this.stat(own,era,k);
+            if (spec) {
+              st.type=spec.type; st.beats=spec.beats; st.terrain=spec.doctrine.terrain;
+              st.hp*=spec.hp; st.dmg*=spec.atk; st.speed*=spec.speed;
+              st.range=spec.range; st.rate*=spec.reload;
+              st.shot=spec.range>=55 ? (st.shot || 380) : 0;
+              if (spec.type==='bolt') st.aoe=0;
+              if (['flame','assault'].includes(st.type)) st.aoe=25;
+              if (['ram','engineer'].includes(st.type)) st.wreck=5;
+              if (spec.doctrine.siege) st.wreck=(st.wreck||.55)*spec.doctrine.siege;
+              if (st.type==='shield') st.guard=.09;
+            }
+            if (j < Math.round(stats.firearm*n) && !st.shot) { st.shot=380; st.range=90; }
             st.hp *= weight*(1+stats.hp);
             st.dmg *= weight*(1+stats.atk);
             st.speed *= 1+stats.speed;
             st.range += stats.range;
-            st.guard = stats.guard;
+            st.guard = (st.guard||0)+stats.guard;
             st.shock = stats.shock;
             if (st.wreck) st.wreck *= 1+stats.siege;
             const ammo = st.shot ? F.ammo[k] + Math.round(stats.ammo) : 0;
@@ -256,7 +268,14 @@
       const dot=(dx*t.fx+dy*t.fy)/(Math.hypot(dx,dy)||1);
       const flank=dot<F.flank, rear=dot<F.rear, braced=t.hold && !flank && t.k==='inf';
       const charge=!u.st.shot && u.run>=F.front*1.5 && (u.rush>this.s.t || u.k==='cav');
-      let factor=E.ROLE[u.k].beats===t.k ? 1.5 : 1;
+      let factor=(u.st.beats||E.ROLE[u.k].beats)===t.k ? 1.5 : 1;
+      const type=u.st.type;
+      if (u.st.terrain && this.terrainAt(u)===u.st.terrain || type==='forest' && this.terrainAt(u)==='forest' || type==='hill' && this.terrainAt(u)==='hill') factor*=1.35;
+      if (type==='spear' && t.k==='cav' && u.hold) factor*=1.3;
+      if (type==='shock' && flank) factor*=1.17;
+      if (type==='anti' && t.k==='cav') factor*=1.3;
+      if (type==='lancer' && charge) factor*=1.26;
+      if (type==='beast') t.morale=Math.max(0,t.morale-4);
       if (flank) factor*=rear?F.rearHit:F.sideHit;
       if (braced) factor*= (u.k==='cav'?F.braceCav:F.brace) - t.st.guard;
       if (charge && !braced && this.terrainAt(u)!=='mud') factor*=F.rush+u.st.shock;
@@ -288,6 +307,16 @@
       if (u.hp<=0 || this.resolveMorale(u)) return;
       if (u.rush<=this.s.t) u.rush=0;
       const d=u.st, s=this.s, range=this.range(u), shooting=d.shot && u.ammo>0;
+      if (['medic','supply','morale','engineer'].includes(d.type) && s.t>=(u.aid||0)) {
+        u.aid=s.t+6;
+        for(const v of u.side?s.foes:s.units) {
+          if(v.hp<=0 || Math.hypot(v.x-u.x,v.y-u.y)>110) continue;
+          if(d.type==='medic') v.hp=Math.min(v.max,v.hp+v.max*.045);
+          if(d.type==='morale') v.morale=Math.min(100,v.morale+7);
+          if(d.type==='supply') v.ammo=Math.min(v.stock,v.ammo+2);
+          if(d.type==='engineer' && ['sie','cav'].includes(v.k)) v.hp=Math.min(v.max,v.hp+v.max*.055);
+        }
+      }
       u.cd-=DT;
       const run=u.order && !u.order.attack;
       let t=u.focus ? this.byId.get(u.focus) : null;
@@ -295,10 +324,10 @@
         u.focus=0; t=null; u.post={x:u.x,y:u.y};
       }
       if (!t && !run) {
-        const ag=u.hold ? range+14 : Math.max(range+55,165);
+        const ag=u.hold ? range+14 : Math.max(range+55,d.type==='recon'||d.type==='scout'?240:165);
         t=this.near(foes,u.x,u.y,ag,e=>e.hp>0 && !e.broken && (!u.hold || (e.x-u.x)*u.fx+(e.y-u.y)*u.fy >= -d.r));
         if (t && !shooting && !u.hold) {
-          const c=this.near(foes,u.x,u.y,ag,e=>e.hp>0 && !e.broken && E.ROLE[u.k].beats===e.k);
+          const c=this.near(foes,u.x,u.y,ag,e=>e.hp>0 && !e.broken && (u.st.beats||E.ROLE[u.k].beats)===e.k);
           if (c && Math.hypot(c.x-u.x,c.y-u.y)<Math.hypot(t.x-u.x,t.y-u.y)+50) t=c;
         }
         if (!t || u.k==='sie' && shooting) {

@@ -4,6 +4,45 @@
   const bonus = ['hp','atk','speed','ammo','range','siege','guard','shock'];
   const valid = k => Object.hasOwn(gear, k);
   Object.assign(G.World.prototype, {
+    specialistError(i,r,key) {
+      const spec=E.CORPS[key], n=this.s.nat[i], g=this.s.reg[r];
+      if (!Object.hasOwn(E.CORPS,key)) return '兵科を選んでください';
+      if (spec.civ && (this.s.mapk!=='earth' || spec.civ!==n.name)) return spec.civ+'固有';
+      if (spec.era>n.era) return E.ERA[spec.era].name+'から';
+      if (!g || g.own!==i || g.occ>=0 || !this.count(r,'camp') || this.besieged(r)) return '稼働中の兵営が必要です';
+      if (g.rq.length>=6) return '訓練待ちがいっぱいです';
+      if (this.army(i)>=this.cap(i)) return '兵力上限です';
+      if (g.pop<2) return '人口不足';
+      const cost=this.specialistCost(i,key);
+      return this.has(i,cost)?null:this.lack(i,cost);
+    },
+    specialistCost(i,key) {
+      const rate=this.m(i,'recruit');
+      return Object.fromEntries(Object.entries(E.CORPS[key].cost).map(([k,v])=>[k,Math.ceil(v*rate)]));
+    },
+    enlist(i,r,key) {
+      const err=this.specialistError(i,r,key);
+      if (err) return err;
+      const g=this.s.reg[r];
+      this.pay(i,this.specialistCost(i,key)); g.pop-=.25;
+      this.fitPop(r); g.rq.push(key);
+      return null;
+    },
+    finishTraining(r,i) {
+      const g=this.s.reg[r], key=g.rq.shift(), spec=E.CORPS[key], role=spec?.role || key;
+      g.rp=0;
+      let a=this.at(r).find(o=>o.own===i && !o.bat && !o.gar && !o.path.length && !o.flee && o.corps===spec?.key);
+      if (!a) {
+        a=this.addArmy(i,r,{});
+        if (spec) a.corps=key;
+      }
+      const t=sum(a.u);
+      a.mor=(a.mor*t+.8)/(t+1);
+      a.u[role]++;
+      if (a.xp) a.xp*=t/(t+1);
+      if (a.pk) a.pk[role]=Math.max((a.pk[role]||0)+1,a.u[role]);
+      if (spec && i===this.s.me) this.note(spec.name+'の訓練が完了しました',{r,good:1});
+    },
     storeLimit(i) { return 600 * (1 + this.s.nat[i].era) + this.regsOf[i].length * 60; },
     forgeRate(i) {
       let camps = 0;
@@ -48,6 +87,7 @@
     },
     squadName(a) {
       if (a.name) return a.name;
+      if (a.corps) return E.CORPS[a.corps].name+' 第'+a.id+'隊';
       if (a.gar) return '守備隊';
       const k = E.ROLES.reduce((p,q) => a.u[p] >= a.u[q] ? p : q);
       return '第' + a.id + E.ROLE[k].name + '隊';
@@ -121,6 +161,8 @@
       const b = this.addArmy(i,a.r,u);
       if (name) b.name = name.trim();
       b.mor = a.mor;
+      if (a.corps) b.corps=a.corps;
+      if (a.norein) b.norein=1;
       if (a.xp) b.xp = a.xp;
       a.pk ??= {...a.u};
       for (const k of E.ROLES) {
@@ -131,16 +173,17 @@
       return null;
     },
     gearStats(a,k) {
-      const stat = {atk:(a.xp || 0)*R.veteran,hp:0,speed:0,range:0,ammo:0,guard:0,shock:0,siege:0};
+      const stat = {firearm:0,atk:(a.xp || 0)*R.veteran,hp:0,speed:0,range:0,ammo:0,guard:0,shock:0,siege:0};
       if (!a.u[k] || !a.kit) return stat;
       const pay = this.s.nat[a.own].stock.gold < 0 ? R.unpaid : 1;
       // 自動戦闘中の兵数は小数。装備の効果が損耗で増幅しないよう部位別に上限を設ける。
-      const strength=[Math.max(1,a.u[k]),Math.max(1,a.u[k])], occupied=[0,0];
+      const strength=Math.max(1,a.u[k]), occupied=[0,0,0];
       for (const key in a.kit) if (gear[key].role === k) occupied[gear[key].slot]+=a.kit[key];
       for (const key in a.kit) {
         const g = gear[key];
         if (g.role !== k) continue;
-        const share = pay * a.kit[key] / Math.max(occupied[g.slot],strength[g.slot]);
+        const share = pay * a.kit[key] / Math.max(occupied[g.slot],strength);
+        if (g.firearm) stat.firearm+=share;
         for (const attr of bonus) if (g[attr]) stat[attr] += share * g[attr];
       }
       return stat;
@@ -156,21 +199,22 @@
     },
     armyBill(i,one) {
       const n = this.s.nat[i], total = this.army(i), size = one ? sum(one.u) : total;
-      let far = 0, kit = 0;
+      let far = 0, kit = 0, specialist = 0;
       for (const a of one ? [one] : this.s.arm) if (a.own === i) {
         far += sum(a.u)*R.march*Math.max(0,this.depth(a)-1);
         if (a.kit) kit += this.kitFee(a);
+        if (a.corps) specialist+=sum(a.u)*(E.CORPS[a.corps].fee-R.wage*(1+n.era*R.wageEra));
       }
       const rate = this.m(i,'upkeep'), base = R.wage*(1+n.era*R.wageEra)*rate;
       const extra = Math.max(0,total-this.cap(i))*R.excess*rate*size/(total || 1);
       const food = size*R.ration*(1+n.era*R.rationEra);
-      return {food,wage:size*base,far:far*base,extra,kit,gold:(size+far)*base+extra+kit};
+      return {food,wage:size*base+specialist*rate,far:far*base,extra,kit,gold:(size+far)*base+extra+kit+specialist*rate};
     },
     supplyAI(i) {
       const n = this.s.nat[i];
       for (const a of this.s.arm) {
         if (a.own !== i || this.readyError(i,a)) continue;
-        for (const k of Object.keys(gear).reverse()) {
+        for (const k of E.GEAR_ART.slice().reverse()) {
           if (gear[k].era > n.era || !this.vacant(a,k)) continue;
           if (n.depot[k]) return this.issue(i,a.id,k,1);
           if (!n.forge.length && Object.entries(gear[k].cost).every(([key,v]) => n.stock[key] >= 4*v)) return this.produce(i,k);

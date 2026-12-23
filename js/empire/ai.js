@@ -32,6 +32,15 @@
     const wilds = [...new Set(R.flatMap(r => adj(r).filter(e => s.reg[e.id].own < 0 && s.reg[e.id].wild > 0 && w.cross(i, e)).map(e => e.id)))], reb = w.rebels(i), hunt = kind === 'war' && room > reach && wilds.length ? Math.min(...wilds.map(r => s.reg[r].wild)) * 2 + 2 : 0;
     const threat = Math.max(0, ...s.nat.map((m, j) => j !== i && !m.dead && !w.friendly(i, j) && n.rel[j] < 25 && w.known(i, j) ? w.pow(j) : 0)), want = Math.min(w.cap(i), Math.max(3 + R.length * .6, hunt, reb.length ? 7 + era * 3 : 0, war ? w.cap(i) : 0, threat > w.pow(i) * 1.1 ? w.cap(i) * .9 : w.cap(i) * (kind === 'war' && st.gold > 130 && net.gold > 0 ? .58 : Math.min(.6, .48 * P.war))));
     if (s.t % 60 === 0 && st.gold > 90 && st.food > 80 && net.gold > 0) w.supplyAI(i);
+    if (s.t % 60===0 && w.army(i)<want && st.gold>60 && st.food>65 && !s.arm.some(a=>a.own===i&&a.corps)) {
+      const r=R.find(r=>w.count(r,'camp')&&!s.reg[r].rq.length);
+      if (r!==undefined) {
+        const options=Object.values(E.CORPS).filter(x=>x.era===era && (!x.civ || x.civ===n.name) && !w.specialistError(i,r,x.key));
+        const preferred=options.filter(x=>x.civ);
+        const choices=preferred.length?preferred:options;
+        if(choices.length) w.enlist(i,r,choices[(s.e+i)%choices.length].key);
+      }
+    }
     if (w.army(i) < want && st.food > 45 && (net.gold > -.6 || st.gold > 120 + (war ? 0 : 60)) && net.food > (hunt ? -.4 : .25)) { const c = R.filter(r => w.count(r, 'camp') && s.reg[r].occ < 0 && s.reg[r].rq.length < 3).sort((a, b) => s.reg[b].pop - s.reg[a].pop)[0]; if (c !== undefined) { const t = { inf: 0, rng: 0, cav: 0, sie: 0 }; for (const a of s.arm) if (a.own === i) for (const k of E.ROLES) t[k] += a.u[k]; const T = sum(t) + 1, mix = { inf: .4, rng: .3, cav: n.cult.includes('steppe') ? .35 : .2, sie: .12 }; for (const k of E.ROLES.slice().sort((a, b) => t[a] / T - mix[a] - (t[b] / T - mix[b]))) if (!w.recruit(i, c, k)) break; } }
     if (n.hungry > 4 || (!war && (net.food < -1 && st.food < 30 || w.army(i) > w.cap(i) * 1.2 && st.gold < 0))) { const a = s.arm.filter(a => a.own === i && !a.bat).sort((a, b) => sum(a.u) - sum(b.u))[0]; if (a) w.disband(a.id); }
 
