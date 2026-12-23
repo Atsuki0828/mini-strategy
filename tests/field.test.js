@@ -36,7 +36,7 @@ test('装備を配った人数だけ武器が変わり、戦歴が熟練度に�
   const b = new G.Battle(w, w.s.bat[0], 0);
   const mine = b.sim.f.filter((f) => f.team === 0);
   ok.ok(mine.every((f) => f.rank === 6));
-  const weapons = new Set(mine.map((f) => f.w?.name));
+  const weapons = new Set(mine.map((f) => f.melee?.name));
   ok.equal(weapons.size, 2);
 });
 
