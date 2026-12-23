@@ -3,26 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#0b151e">
+<meta name="theme-color" content="#111e30">
 <title>国家と時代 — Mini Strategy</title>
 <link rel="preload" as="image" href="assets/empire/valley.webp">
-<link rel="icon" href="assets/ui/crest.svg">
+<link rel="preload" as="image" href="assets/empire/regalia.webp">
+<link rel="icon" href="assets/empire/astrolabe.svg">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/empire.css">
+<link rel="stylesheet" href="css/command.css">
 </head>
 <body class="empire loading">
 <canvas id="wv" aria-label="世界地図"></canvas>
 <canvas id="bv" aria-label="戦場" hidden></canvas>
 <header id="etop">
-  <button id="who" data-act="sheet" data-k="nation"><canvas id="crest" width="72" height="72"></canvas><span><b id="nn"></b><small id="yr"></small></span></button>
+  <button id="who" data-act="sheet" data-k="nation"><canvas id="crest" width="72" height="72"></canvas><span><b id="nn"></b><small id="age"></small></span></button>
   <div id="eres"></div>
-  <div id="time"><button data-act="pause" id="bp"></button><button data-act="speed" id="bs"></button><button data-act="sheet" data-k="menu" aria-label="設定">設定</button></div>
+  <div id="time"><span id="yr" data-tip="date"></span><button data-act="pause" id="bp"></button><button data-act="speed" id="bs"></button><button data-act="sheet" data-k="menu" aria-label="設定" title="設定"><canvas width="64" height="64" data-art="insignia|menu"></canvas></button></div>
 </header>
-<aside id="left"><canvas id="emini" width="192" height="128" aria-label="ミニマップ"></canvas><button id="admin" data-act="sheet" data-k="nation" data-tip="admin"></button>
-  <div id="legend" hidden></div><div id="news"></div></aside>
-<nav id="modes" aria-label="地図の表示"></nav>
+<aside id="left"><canvas id="emini" title="地図を移動" width="192" height="128" aria-label="ミニマップ"></canvas>
+  <nav id="modes" aria-label="地図の表示"></nav>
+  <button id="admin" data-act="sheet" data-k="nation" data-tip="admin"></button>
+  <div id="legend" hidden></div></aside>
+<div id="news"></div>
+<nav id="mapTools" aria-label="地図の操作">
+  <button data-act="capital" aria-label="首都へ移動" title="首都へ移動"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l5 5 4-8 4 8 5-5-2 11H5zM5 20h14"/></svg></button>
+  <button data-act="zoom" data-k="in" aria-label="拡大" title="拡大">＋</button>
+  <button data-act="zoom" data-k="out" aria-label="縮小" title="縮小">−</button>
+</nav>
 <div id="toast" role="status"></div>
-<footer id="foot"><section id="epanel"></section><nav id="tabs"></nav></footer>
+<footer id="foot"><section id="epanel"></section><nav id="tabs" aria-label="国の運営"></nav></footer>
 <header id="btop" hidden></header>
 <footer id="bfoot" hidden></footer>
 <div id="modal" hidden></div>
@@ -39,6 +48,7 @@
 <script src="js/empire/world.js"></script>
 <script src="js/empire/region.js"></script>
 <script src="js/empire/war.js"></script>
+<script src="js/empire/arsenal.js"></script>
 <script src="js/empire/rule.js"></script>
 <script src="js/empire/ai.js"></script>
 <script src="js/empire/battle.js"></script>

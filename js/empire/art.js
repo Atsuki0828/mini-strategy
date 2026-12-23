@@ -33,18 +33,80 @@
   function tint(src, color) { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(src, 0, 0); try { const d = x.getImageData(0, 0, c.width, c.height), p = d.data, [H, Sx] = hsl(...hex(color)); for (let i = 0; i < p.length; i += 4) { if (p[i + 3] < 20) continue; const [h, s, l] = hsl(p[i], p[i + 1], p[i + 2]); if (h > 95 && h < 250 && s > .24 && l > .06 && l < .85) { const o = rgb(H, Math.min(1, Sx * (.65 + s * .5)), Math.min(.9, l * 1.08 + .02)); p[i] = o[0]; p[i + 1] = o[1]; p[i + 2] = o[2]; } } x.putImageData(d, 0, 0); } catch (e) { /* file:// では塗り替えられない。足元の輪で国を示す */ } return c; }
   function metal(src, h, s, k) { const c = cv(96, 96, x => x.drawImage(src, 0, 0, 96, 96)); try { const x = c.getContext('2d'), d = x.getImageData(0, 0, 96, 96), p = d.data; for (let i = 0; i < p.length; i += 4) if (p[i + 3]) { const l = hsl(p[i], p[i + 1], p[i + 2])[2], o = rgb(h, s, Math.min(1, l * k)); p[i] = o[0]; p[i + 1] = o[1]; p[i + 2] = o[2]; } x.putImageData(d, 0, 0); } catch (e) { /* 同上 */ } return c; }
   const memo = (k, f) => cache[k] || (cache[k] = f());
+  // 色ごとの紋章。輪郭と金具は共通、意匠は国ごとに変える。
+  const devices = [
+    'M24 10l2.6 7 7-3-3 7 6 3-7 2 2 7-7-4-7 4 2-7-7-2 6-3-3-7 7 3z',
+    'M24 10l11 11-11 12-11-12z M24 16l-5 5 5 6 5-6z',
+    'M24 11q-7 6 0 16-2-12-11-12 0 13 11 15 11-2 11-15-9 0-11 12 7-10 0-16z',
+    'M12 14h6l3 10 2-9-2-3h6l-2 3 2 9 3-10h6l-5 13h-5v6h-4v-6h-5z',
+    'M22 11h4v7h7v5h-7v10h-4V23h-7v-5h7z',
+    'M12 26h4v-5h4v-5h3v-5h3v5h3v5h4v5h3v4H12z',
+    'M12 14l10 3 2-5 2 5 10-3-3 7-6 2-3 9-3-9-6-2z',
+    'M14 15h20v4H14z M17 21h14v4H17z M21 27h6v4h-6z',
+    'M21 10q-13 13 2 21 10 1 12-9-14 7-14-12z',
+    'M33 21a9 9 0 1 1-18 0 9 9 0 1 1 18 0',
+    'M13 16q6-6 11 0t11 0v5q-6 6-11 0t-11 0z M13 24q6-6 11 0t11 0v4q-6 6-11 0t-11 0z'
+  ];
+  function arms(x, color) {
+    const shield = new Path2D('M5 7Q17 8 24 3Q31 8 43 7L41 23Q40 36 24 45Q8 36 7 23Z');
+    const metal = x.createLinearGradient(8,3,36,44);
+    ['#a06628','#fff1ae','#a1682b','#ffe196','#825024'].forEach((c,i) => metal.addColorStop(i/4,c));
+    x.fillStyle = color;
+    x.fill(shield);
+    x.save();
+    x.clip(shield);
+    const satin = x.createLinearGradient(4,0,44,0);
+    ['#0d061380','#fff3c637','#33140133','#0e0a1659','#ffffdd30','#10091890'].forEach((c,i) => satin.addColorStop(i/5,c));
+    x.fillStyle = satin;
+    x.fillRect(0,0,48,48);
+    x.restore();
+    x.strokeStyle = '#231709';
+    x.lineWidth = 5;
+    x.stroke(shield);
+    x.strokeStyle = metal;
+    x.lineWidth = 2.8;
+    x.stroke(shield);
+    const i = G.EARTH.civs.findIndex(c => c.color === color);
+    const emblem = new Path2D(devices[i] || devices[parseInt(color.slice(1),16) % devices.length] || devices[0]);
+    x.strokeStyle = '#381e0b';
+    x.lineWidth = 1.6;
+    x.stroke(emblem);
+    x.fillStyle = '#ffe5a1';
+    x.fill(emblem,'evenodd');
+  }
+  const tiles = {nation:0, era:1, dip:2, market:3, army:4, gold:5, food:6, wood:7, stone:8, know:9, compass:10, menu:11};
+  function insignia(name) {
+    if (!real.regalia || !(name in tiles)) return null;
+    return memo('regalia:'+name, () => cv(128,128,x => {
+      const i = tiles[name], img = real.regalia, cell = img.width / 4;
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(img, (i%4)*cell, Math.floor(i/4)*cell, cell, cell, 2,2,124,124);
+    }));
+  }
+
   const X = G.eart = {
+    insignia,
     unit(role, era, color) { const k = role + era; return memo('u' + k + color, () => tint(real['units/' + k] || cv(96, 48, UNIT[k] || UNIT.inf0), color || '#777777')); },
-    good(g) { return memo('g' + g, () => real['goods/' + g] || (g === 'copper' ? metal(im('../assets/ui/gold'), 20, .62, .88) : g === 'iron' ? metal(im('../assets/ui/gold'), 212, .16, .95) : g === 'coal' ? metal(im('../assets/ui/stone'), 225, .12, .38) : cv(96, 48, GOODS[g]))); },
+    fieldUnit(role,era,color,side) {
+      return memo('field'+role+era+color+side, () => cv(96,96,x=>{
+        const sprite=X.unit(role,era,color);
+        // ローカル起動で画素の読出しが制限されても、敵味方を区別できるようにする。
+        x.drawImage(sprite,0,0,96,96);
+        x.globalCompositeOperation='source-atop';
+        x.fillStyle=side?'rgba(201,48,22,.34)':'rgba(4,99,133,.12)';
+        x.fillRect(0,0,96,96);
+      }));
+    },
+    good(g) { return insignia(g) || memo('g' + g, () => real['goods/' + g] || (g === 'copper' ? metal(im('../assets/ui/gold'), 20, .62, .88) : g === 'iron' ? metal(im('../assets/ui/gold'), 212, .16, .95) : g === 'coal' ? metal(im('../assets/ui/stone'), 225, .12, .38) : cv(96, 48, GOODS[g]))); },
     city(era, color) { return memo('c' + era + color, () => tint(real['city/era' + era] || cv(128, 64, x => S(x, 'buildings/' + ['house', 'barracks', 'hq', 'hq', 'hq'][era], 0, 0, 64)), color)); },
     /* 地域の施設。fac/ の絵がなければ、近い既存の絵を使う */
     fac(k) { return real['fac/' + k] || real[{ farm: 'bld/farm', spec: 'bld/work', market: 'bld/market', school: 'bld/school' }[k]] || im('buildings/' + (E.FAC[k]?.icon || 'house')); },
     bld(k) { return X.fac(k); },
     tile(k) { return real['tile/' + k] || null; },
-    crest(color) { return memo('s' + color, () => cv(96, 48, x => { P(x, [[8, 6], [40, 6], [40, 26], [24, 44], [8, 26]], color, 2.4); P(x, [[24, 6], [40, 6], [40, 26], [24, 44]], 'rgba(255,255,255,.16)', 0); L(x, [[8, 6], [40, 6], [40, 26], [24, 44], [8, 26], [8, 6]], '#eac37d', 2); P(x, [[24, 13], [28, 22], [24, 31], [20, 22]], '#fff3d9', 1.2); })); },
+    crest(color) { return memo('s'+color, () => cv(144,48,x => arms(x,color))); },
     paint(el) { const [t, a, b, c] = el.dataset.art.split('|'), i = X[t](a, t === 'unit' ? +b : b, c), x = el.getContext('2d'); x.clearRect(0, 0, el.width, el.height); x.imageSmoothingQuality = 'high'; if (i) x.drawImage(i, 0, 0, el.width, el.height); },
     all(root) { root.querySelectorAll('[data-art]').forEach(X.paint); },
     /* 既存の絵と追加の絵をすべて読み終えてから始める */
-    load(done) { const jobs = A.keys.map(k => ['a', k, k.startsWith('../') ? k.slice(3) + '.png' : 'assets/' + k + '.png']).concat((G.EMPIRE_ART || []).map(k => ['e', k, 'assets/empire/' + k + '.png'])); let n = jobs.length; const end = () => { if (!--n) done(); }; for (const [t, k, src] of jobs) { const i = new Image(); i.onload = () => { if (t === 'a') { A.put(k, i); } else real[k] = i; end(); }; i.onerror = end; i.src = src; } },
+    load(done) { const jobs = A.keys.map(k => ['a', k, k.startsWith('../') ? k.slice(3) + '.png' : 'assets/' + k + '.png']).concat((G.EMPIRE_ART || []).map(k => ['e', k, 'assets/empire/' + k + '.png'])); jobs.push(['e','regalia','assets/empire/regalia.webp']); let n = jobs.length; const end = () => { if (!--n) done(); }; for (const [t, k, src] of jobs) { const i = new Image(); i.onload = () => { if (t === 'a') { A.put(k, i); } else real[k] = i; end(); }; i.onerror = end; i.src = src; } },
   };
 })(globalThis.MS);

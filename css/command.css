@@ -1,0 +1,184 @@
+/* 和文の見出しは明朝、数字・小さな操作説明はゴシック。外部フォントに依存しない。 */
+body.empire {
+  --serif:"Noto Serif JP","Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP",serif;
+  --gothic:"Noto Sans JP","Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif;
+  --figures:"Segoe UI",var(--gothic);
+  font-family:var(--gothic);
+  font-variant-numeric:tabular-nums lining-nums;
+  font-kerning:normal;
+}
+.empire :is(.box h2,.box h3,.ph b,#tabs button,#who b,#yr,.vista b,.title-menu button){
+  font-family:var(--serif);font-weight:750;letter-spacing:.045em
+}
+.empire :is(.box p,.box small,dl,#epanel p,#tip,.tip,#news,.li span){font-family:var(--gothic);line-height:1.65}
+.empire :is(.ledger b,#eres b,#eres small,.quote .quantity,.quote button,.gc,.box dd,#admin){
+  font-family:var(--figures);font-variant-numeric:tabular-nums
+}
+.empire #eres b{font-weight:700}
+.empire :is(.box h2,.box h3){text-wrap:balance}
+.empire :is(.box p,.box small){line-break:strict;overflow-wrap:anywhere}
+.empire #modal[data-sheet=army] .box{width:min(100%,1020px);--gutter:20px}
+.empire #modal[data-sheet=bres] .box{width:min(100%,560px)}
+.arsenal{font-size:14px;font-variant-numeric:tabular-nums}
+.arsenal :is(section,aside,div,span){min-width:0}
+.arsenal small,.report small{font:450 12px/1.55 var(--gothic);color:#c3ccda}
+.arsenal :is(b,strong),.report b{color:var(--gold)}
+.empire .arsenal :is(button,input){font:600 14px/1.4 var(--gothic);min-height:38px;padding:5px 12px}
+.empire .arsenal .main,.arsenal b{font:700 15px/1.4 var(--serif);letter-spacing:.025em}
+.empire .arsenal h3{margin:5px 0 9px}
+.empire .arsenal p{font-size:13px;margin:9px 0}
+.empire .arsenal .vista{margin:0;min-height:88px;aspect-ratio:auto;width:100%;padding:10px 16px;border:1px solid #a88a5a}
+.empire .arsenal .vista small{color:#ffedbf}
+.strength-line,.strength-line>*,
+.manoeuvre,.manoeuvre>div,.equipment-row,.roster-line>span,.naming,.report{
+  display:flex;align-items:center;gap:8px
+}
+.strength-line{justify-content:space-between;flex-wrap:wrap;padding:0 4px 12px}
+.strength-line canvas{width:26px;height:26px}
+.strength-line strong{font:700 19px var(--serif)}
+.strength-line strong canvas{width:36px;height:36px}
+.folio{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:12px}
+.empire .arsenal .folio button{font:700 16px var(--serif);letter-spacing:.05em}
+.mcolumns{display:grid;grid-template-columns:minmax(230px,31%) minmax(0,1fr);gap:18px}
+.mcolumns.smith{grid-template-columns:minmax(0,1fr) minmax(243px,32%)}
+.mcolumns aside{background:#08152582;padding:10px 13px;border:1px solid var(--rule)}
+.mcolumns aside>button{margin-top:9px;width:100%}
+.empire .arsenal .roll{
+  display:grid;align-items:center;grid-template-columns:44px 1fr auto;gap:8px;text-align:left;
+  padding:7px 10px;width:100%;margin-bottom:4px;min-height:60px
+}
+.roll>canvas{width:44px;height:44px;filter:drop-shadow(0 3px 3px #080e12)}
+.roll small,.mqueue small,.equipment-item div>small:nth-child(3),.equipment-item div>small:nth-child(4){display:block}
+.roll b{overflow-wrap:anywhere}
+.roll strong{font:700 20px var(--figures)}
+.equipment-row{padding:8px 0;justify-content:space-between;border-bottom:1px solid var(--rule);min-height:40px}
+.equipment-row>span:first-child,.smith .equipment-row>b:first-child{margin-right:auto}
+.roster-line{display:grid;grid-template-columns:1.2fr 1fr 1.1fr;text-align:center;align-items:center;gap:6px;border-bottom:1px solid var(--rule);padding:5px 0}
+.roster-line.subtitles{font-size:12px;color:var(--gold);background:#081626;padding:6px}
+.roster-line>span:last-child{justify-content:center}
+.roster-line canvas{width:34px;height:34px}
+.roster-line b{min-width:1.8em}
+.naming{margin:10px 0;flex-wrap:wrap}
+.naming input{background:#0b1623;color:#fff1cb;flex:1;min-width:130px;box-shadow:inset 0 1px 6px #0006;border:1px solid #b8955b;border-radius:2px}
+.naming input::placeholder{color:#b2bdc8}
+.manoeuvre{background:linear-gradient(90deg,#111b28d9,#2c475986);padding:10px 14px;margin-top:13px;border-block:1px solid var(--brass)}
+.manoeuvre>div{margin-right:auto}
+.manoeuvre small{display:block}
+.manoeuvre canvas{width:52px;height:52px}
+.weapon{display:block;width:54px;height:54px;background:url(../assets/empire/arsenal.webp) no-repeat;background-size:400% 300%;filter:drop-shadow(0 3px 3px #080d14)}
+.mqueue,.muster,.equipment-list{overflow:auto;max-height:clamp(238px,39vh,460px);scrollbar-color:var(--brass) #0e1826;scrollbar-width:thin}
+.mqueue{max-height:210px}
+.equipment-item,.mqueue>div,.casualties{
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:10px;
+  border-bottom:1px solid var(--rule);padding:8px 6px
+}
+.equipment-item.recipe,.mqueue>div{grid-template-columns:auto minmax(0,1fr) auto}
+.equipment-item em{font-style:normal;color:#ffb08b}
+.equipment-item:nth-child(odd),.casualties:nth-child(odd){background:#09152266}
+.equipment-item .gc{vertical-align:middle;color:#f5e3c2;font-size:13px;margin-right:12px}
+.equipment-item .gc canvas{width:20px;height:20px}
+.mqueue .weapon,.equipment-row .weapon{width:34px;height:34px}
+.mqueue .bar{height:4px;margin-top:3px}
+.report{justify-content:space-around;gap:8px;flex-wrap:wrap;background:#08192b;padding:12px 4px;border-block:1px solid var(--rule);font-size:13px}
+.report b{font:700 18px var(--figures)}
+.casualties{grid-template-columns:1.5fr 1fr 1fr 1fr;font-size:13px;text-align:center}
+.casualties>span:first-child{text-align:left}
+@media(min-width:901px) and (min-height:651px){
+  .browsing #modal[data-sheet=army]{place-items:start center}
+}
+@media(max-width:800px){
+  .mcolumns,.mcolumns.smith{grid-template-columns:1fr;gap:10px}
+  .muster,.mcolumns.smith .equipment-list{max-height:242px}
+  .strength-line small{display:none}
+  .manoeuvre{flex-wrap:wrap}
+  .manoeuvre>div{width:100%}
+}
+@media(max-width:540px){
+  .empire #modal[data-sheet=army] .box{--gutter:12px}
+  .arsenal,.arsenal small{font-size:12px}
+  .empire .arsenal :is(button,input),.empire .arsenal .folio button,.empire .arsenal .main,.arsenal b{font-size:12px;padding:4px 6px}
+  .arsenal b{padding:0}
+  .strength-line strong{display:none}
+  .weapon{width:35px;height:35px}
+  .equipment-item{gap:5px;padding:5px 0}
+  .muster{max-height:130px}
+  .mcolumns aside{padding:8px}
+  .roster-line,.roster-line>span{gap:2px}
+  .roster-line canvas{width:24px;height:24px}
+  .roster-line.subtitles{font-size:10px}
+  .empire .arsenal .vista{padding:6px 10px;aspect-ratio:auto}
+  .naming input{flex-basis:100%}
+  .manoeuvre{padding:8px}
+}
+
+/* 戦場の指揮卓 */
+.inbattle #btop,.inbattle #bfoot{z-index:4}
+.inbattle #btop{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:24px;padding-inline:clamp(14px,7vw,160px)}
+.inbattle #btop .s b{font:700 16px var(--serif);letter-spacing:.025em}
+.inbattle #btop .t{display:grid;text-align:center;line-height:1.15;font-family:var(--figures)}
+.inbattle #btop .t small{font:600 13px var(--serif)}
+.inbattle #btop .bar{margin:6px 0 0;height:6px;box-shadow:0 0 0 1px #c4a46e52}
+.inbattle #bfoot{grid-template-columns:minmax(0,1fr);padding-inline:max(10px,calc((100vw - 1220px)/2));gap:7px}
+.briefing,.formations,.orders{display:flex;gap:6px;align-items:center;justify-content:center}
+.briefing{font-size:13px;color:#e6e1d7;justify-content:space-between}
+.briefing b{color:var(--gold)}
+.briefing small{color:#becddd;font-size:12px}
+.formations{justify-content:safe center;overflow-x:auto;scrollbar-color:#b99458 #121b28;scrollbar-width:thin;padding:2px}
+.inbattle .formations button{height:84px;flex:none;display:grid;gap:6px;place-items:center;line-height:1.1;padding:5px 8px;font-family:var(--serif)}
+.inbattle .formations button.unit-card{width:202px;grid-template-columns:52px minmax(0,1fr);text-align:left;letter-spacing:0}
+.unit-card>div{width:100%;position:relative;overflow:hidden}
+.inbattle #bfoot .formations canvas{width:44px;height:44px;filter:drop-shadow(1px 2px 2px #0b1219)}
+.inbattle #bfoot .unit-card canvas{width:52px;height:52px}
+.unit-card kbd{position:absolute;top:0;left:0;background:#142335ed;border:1px solid var(--brass);padding:1px 3px;color:var(--gold)}
+.unit-card b,.unit-card span,.unit-card small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.unit-card b{font:700 14px var(--serif);color:var(--gold)}
+.unit-card span,.unit-card small{font:500 12px/1.5 var(--gothic)}
+.unit-card i{display:block;height:4px;background:#0a1420;margin:3px 0}
+.unit-card em{display:block;height:100%}
+.inbattle #bfoot .orders button{flex:1;min-height:40px;font:650 14px var(--gothic);white-space:nowrap}
+.inbattle #bfoot .orders button.main{font:750 17px var(--serif)}
+@media(max-width:860px){
+  .inbattle #btop{padding-inline:10px;gap:10px}
+  .inbattle #btop .s b{font-size:13px}
+  .briefing small,.briefing b{display:none}
+  .briefing{font-size:11px;justify-content:center}
+  .orders{display:grid;grid-template-columns:repeat(6,1fr);gap:3px}
+  .inbattle #bfoot .orders button{font-size:12px;min-height:34px;min-width:0}
+  .inbattle #bfoot .orders button.main{font-size:14px;grid-column:span 2}
+  .inbattle #bfoot .orders [data-act=btactic]{white-space:normal}
+}
+@media(max-height:550px){
+  .briefing{display:none}
+  .inbattle #bfoot{gap:2px;padding-block:4px}
+  .inbattle .formations button{height:56px;grid-auto-flow:column}
+  .inbattle .formations button.unit-card{width:168px;grid-template-columns:34px minmax(0,1fr)}
+  .inbattle #bfoot .formations canvas,.inbattle #bfoot .unit-card canvas{width:34px;height:34px}
+  .unit-card span,.unit-card small,.unit-card b{font-size:10px;line-height:1.2}
+  .inbattle #bfoot .orders button{min-height:29px}
+  .inbattle #btop .t small{display:none}
+  .orders{display:flex;gap:2px}
+  .inbattle #bfoot .orders button{font-size:10px}
+}
+
+
+
+.inbattle .orders [data-act=bface]{flex:.9}
+.empire #bfoot .orders button{cursor:pointer}
+.inbattle #bfoot .orders button:disabled{cursor:default}
+.inbattle .orders [data-act=bpause]{grid-column:auto!important}
+body.browsing:has([data-sheet=army]) #news{visibility:hidden}
+.arsenal .mcolumns .equipment-row span:only-of-type{overflow-wrap:anywhere}
+.arsenal .muster .roll[aria-pressed=true]{border-left:3px solid #ffcf77}
+.arsenal .muster .roll strong{font-family:var(--figures)}
+.arsenal .manoeuvre small{color:#dfdfdb}
+.arsenal .insight{padding:7px 0;display:block}
+.arsenal .loadout{display:flex;flex-wrap:wrap;gap:4px 12px;padding:8px 0}
+.arsenal .loadout span{font-size:12px;color:#e4e2ce}
+.arsenal .loadout b{font:600 12px var(--gothic)}
+.arsenal .equipment-item>div>small{font-family:var(--gothic);font-weight:400}
+.arsenal .equipment-item.recipe div>small:last-child{display:inline}
+@media(max-width:520px){
+ .inbattle #bfoot .orders button{font-size:11px}
+ .inbattle #bfoot .orders button.main{font-size:12px}
+ .inbattle #btop .s b{font-size:11px}
+}

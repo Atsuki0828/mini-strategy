@@ -1,7 +1,31 @@
 /* 「国家と時代」モードの数値。バランス調整はここだけで完結する。時間の単位は 1刻（1倍速で1秒） */
 (function (G) {
   const E = G.E = {
-    VERSION: 6,
+    VERSION: 7,
+    // 装具は兵1につき武器・防具を各1点。費用は経済1刻あたり。
+    GEAR: {
+      spear: { name:'石槍', role:'inf', slot:0, era:0, cost:{wood:7,stone:4}, time:4, fee:.025, atk:.18, guard:.06 },
+      shield:{ name:'革張り盾', role:'inf', slot:1, era:0, cost:{wood:9,food:6}, time:5, fee:.035, hp:.24, speed:-.06 },
+      pouch: { name:'投射弾袋', role:'rng', slot:0, era:0, cost:{stone:6,food:4}, time:4, fee:.025, ammo:8, atk:.1 },
+      vest:  { name:'革の胸当て', role:'rng', slot:1, era:0, cost:{food:12,wood:4}, time:5, fee:.03, hp:.2 },
+      bow:   { name:'複合弓', role:'rng', slot:0, era:1, cost:{wood:14,copper:4}, time:7, fee:.06, atk:.2, range:25 },
+      lance: { name:'騎槍', role:'cav', slot:0, era:1, cost:{wood:12,copper:6}, time:7, fee:.06, atk:.14, shock:.45 },
+      frame: { name:'補強架台', role:'sie', slot:1, era:1, cost:{wood:22,copper:8}, time:9, fee:.075, hp:.22, siege:.35 },
+      plate: { name:'板金鎧', role:'inf', slot:1, era:2, cost:{iron:10,gold:7}, time:9, fee:.08, hp:.45, speed:-.14 },
+      bard:  { name:'馬鎧', role:'cav', slot:1, era:2, cost:{iron:8,food:12}, time:8, fee:.07, hp:.3, speed:-.08 },
+      gun:   { name:'精密銃身', role:'inf', slot:0, era:3, cost:{iron:14,gold:12}, time:10, fee:.09, range:28, atk:.24 },
+      shell: { name:'榴弾箱', role:'sie', slot:0, era:3, cost:{iron:15,gold:15}, time:10, fee:.11, ammo:6, atk:.28, siege:.25 },
+      belt:  { name:'給弾帯', role:'rng', slot:0, era:4, cost:{iron:12,coal:6}, time:10, fee:.1, ammo:24, atk:.3 },
+    },
+    SUPPLY: { queue:12, maxXP:5, veteran:.035, unpaid:.3, extraCamp:.25, speedCap:2,
+      wage:.115, ration:.17, march:.4, excess:.25, wageEra:.3, rationEra:.12 },
+    FIELD: { max:36, duration:200, group:8, front:32, prep:160, flank:.12, rear:-.55, sideHit:1.22, rearHit:1.5,
+      brace:.68, braceCav:.45, rush:1.8, high:1.17, cover:.72, chargeTime:5, chargeCD:18,
+      rallyCD:36, rally:32, regroup:7, fatigue:.29, exhaustion:.32, loss:14, support:84, panic:17,
+      ammo:{inf:22,rng:18,cav:16,sie:10}, breakAt:15, close:32, volley:1.28, volleyCD:14,
+      recover:5, runCost:5, stride:1.15, meleeCost:2, bowCost:1, rest:1.6, moraleDmg:78,
+      aiThink:1.5, drillAdvance:3, chargeSpeed:1.6, highGround:1.12, flankShock:2, rearShock:5 },
+
     /* 暦：始まりと終わりの年、歴史が進むほど1年が短くなる度合い */
     CAL: [-4000, 1950], CAL_K: 5.2,
     /* 地図の大きさ。regions: 地域数  nations: 国の数  w,h: 地図の幅と高さ  pace: 時間の伸び（終わりの時期・勝利の時間にかかる）
