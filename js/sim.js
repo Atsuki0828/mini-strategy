@@ -266,7 +266,7 @@
 
     // ---- Wave ---------------------------------------------------------
     waveDef(n) {
-      const r = G.rng(this.s.seed ^ n * 7919), df = D.DIFF[this.s.diff], out = {}; let p = D.wavePoints(n) * df.pt;
+      const r = G.rng(this.s.seed ^ n * 7919), df = D.DIFF[this.s.diff], out = {}; let p = D.wavePoints(n) * df.pt * (1 + (df.late || 0) * Math.min(1, Math.max(0, n - 8) / 12));
       const ks = Object.keys(D.ENEMY).filter(k => D.ENEMY[k].pt > 0 && D.ENEMY[k].from <= n); const w = ks.map(k => k === 'grunt' ? 1.6 : .5 + r() * 1.2);
       // 2,3波に一度は特定の敵が多い「偏った波」にして、対策を考えさせる
       if (n > 3 && n % 3 === 0) w[1 + (r() * (ks.length - 1) | 0)] += 2.5;

@@ -976,3 +976,7 @@ details{border:1px solid #33414a;border-radius:3px;background:#13202a}summary{di
   .future{grid-template-columns:1fr}
   .scholar button.main{font-size:13px;padding:5px}
 }
+/* 戦争の一覧・市場の量・指で押しやすい大きさ */
+.wcard{border-top:1px solid #cab38340;padding-top:4px;margin-top:10px}.wcard .wl{margin:8px 0 4px;color:var(--dim);font-size:13px}.wcard .pick button small,.wcard .stack small,.acts button small{display:block;font-size:11px;opacity:.85}
+.lots{margin-bottom:10px}
+@media(max-width:820px){#admin{min-height:40px}}

@@ -54,7 +54,7 @@
     const fixed = D.regions.map(([name, lon, lat]) => ({ x: px(lon), y: py(lat), name, g: grp(lon, lat) }));
     const m = build({ r, W, H, CW, CH, S, land: i => c0[i] > 0, height, moist, wob: 60, minComp: 6, fixed, seaReach: 115, wrap: true, links: [...D.land.map(([a, b]) => [ix.get(a), ix.get(b), 2]), ...D.sea.map(([a, b]) => [ix.get(a), ix.get(b), 0]), ...D.ocean.map(([a, b]) => [ix.get(a), ix.get(b), 1])] });
     m.regs.forEach((g, i) => { const d = D.regions[i]; g.name = d[0]; g.land = d[3]; g.good = d[4]; });
-    m.regs.forEach((g, i) => g.newWorld = D.regions[i][1] < -30); m.caps = D.civs.map(c => ix.get(c.cap)); m.nations = D.civs.map(c => ({ name: c.name, color: c.color, type: c.type, stars: c.stars, note: c.note })); m.kind = 'earth'; m.size = 'l'; m.pace = D.pace; m.know = D.know || D.pace;
+    m.regs.forEach((g, i) => g.newWorld = D.regions[i][1] < -30); m.caps = D.civs.map(c => ix.get(c.cap)); m.nations = D.civs.map(c => ({ name: c.name, color: c.color, type: c.type, stars: c.stars, note: c.note })); m.kind = 'earth'; m.size = 'l'; m.pace = D.pace; m.know = D.know || D.pace; m.march = D.march;
     return m;
   };
 

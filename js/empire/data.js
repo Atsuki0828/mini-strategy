@@ -77,11 +77,11 @@
       { name: '石器時代', suffix: '族', know: 0, cost: {}, pow: 1, icon: 'house' },
       { name: '古代', suffix: '都市国家', know: 1400, cost: { food: 180, wood: 160 }, pow: 1.5, icon: 'barracks', culture: 0 },
       { name: '中世', suffix: '王国', know: 22000, cost: { food: 380, stone: 260, copper: 130 }, pow: 2.2, icon: 'hq' },
-      { name: '火薬時代', suffix: '帝国', know: 78000, cost: { gold: 420, iron: 260, spice: 60 }, pow: 3.2, icon: 'cannon', culture: 1 },
-      { name: '産業時代', suffix: '連邦', know: 150000, cost: { gold: 800, iron: 420, coal: 260 }, pow: 4.8, icon: 'mine' },
+      { name: '火薬時代', suffix: '帝国', know: 92000, cost: { gold: 420, iron: 260, spice: 60 }, pow: 3.2, icon: 'cannon', culture: 1 },
+      { name: '産業時代', suffix: '連邦', know: 205000, cost: { gold: 800, iron: 420, coal: 260 }, pow: 4.8, icon: 'mine' },
     ],
     ERA_TIME: 40, TECH_NEED: 2,
-    YEARS: [[0, -4000], [1500, -800], [3200, 500], [5200, 1400], [7400, 1780], [10000, 1950]], END: 10000,
+    END: 10000,
 
     /* 各時代に二択が2組。片方を学ぶと、もう片方は学べなくなる。tag はCPUが好みで選ぶための目印。
        eff: [項目, 倍率]。項目の一覧は README を参照 */
@@ -156,20 +156,20 @@
 
     /* 国の気質。war: 好戦性 gold: 商売 know: 学問 grow: 内政。cult: 好む文化 */
     TYPE: {
-      settle: { name: '開拓の国', trait: '人口上限 +6%', eff: [['cap', 1.06]], war: .8, gold: 1, know: 1, grow: 1.4, cult: [['river'], ['craft', 'crown']] },
+      settle: { name: '開拓の国', trait: '人口上限 +4%', eff: [['cap', 1.04]], war: .8, gold: 1, know: 1, grow: 1.4, cult: [['river'], ['craft', 'crown']] },
       war:    { name: '征服の国', trait: '兵の強さ +35%・維持費 -20%', eff: [['inf', 1.35], ['rng', 1.35], ['cav', 1.35], ['sie', 1.35], ['upkeep', .8]], war: 1.8, gold: 1.1, know: 1.15, grow: 1.1, cult: [['steppe', 'legion'], ['crown', 'levee']] },
-      trade:  { name: '交易の国', trait: '交易 +25%', eff: [['trade', 1.25]], war: .7, gold: 1.5, know: 1, grow: 1, cult: [['sea'], ['parl', 'craft']] },
+      trade:  { name: '交易の国', trait: '交易 +40%・知識 +15%・統治力 +10%', eff: [['trade', 1.4], ['know', 1.15], ['adm', 1.1]], war: .7, gold: 1.5, know: 1, grow: 1, cult: [['sea'], ['parl', 'craft']] },
       sage:   { name: '学問の国', trait: '不満 -10%', eff: [['calm', .9]], war: .65, gold: 1, know: 1.4, grow: 1.05, cult: [['river', 'sea'], ['parl']] },
     },
     /* 戦争。SIEGE: 兵種ごとの包囲する力  GAR: 守備隊（基本・人口1あたり・砦1つあたり・時代ごとの伸び・首都の倍率・1刻の回復・占領地の倍率）
-       DMG: 包囲の力1あたり1刻に削る守備兵  MIN: 守備の何倍の力がないと包囲が進まないか  FORT: 砦1つで包囲が遅くなる割合  SIE_FORT: 攻城兵器1台で速まる割合
+       DMG: 包囲の力1あたり1刻に削る守備兵  SLOW: どんな大軍でも落とすのに最低かかる刻  MIN: 守備の何倍の力がないと包囲が進まないか  FORT: 砦1つで包囲が遅くなる割合  SIE_FORT: 攻城兵器1台で速まる割合
        BITE: 守備兵1人が1刻に包囲側を倒す数  OCC_OUT: 占領地の産出のうち占領国に入る割合  OCC_UN: 占領中に1刻で増える不満
        LOOT: 占領したときの略奪の上限  REIN: 補充（何刻ごと・費用の割合）  ATTR: 敵地で1刻に兵が倒れる割合（兵数の平方根あたり） */
-    WAR: { SIEGE: { inf: 1, rng: .8, cav: .7, sie: 3 }, GAR: { base: 3, pop: .35, fort: 3.5, era: .25, cap: 1.5, regen: .03, occ: .4 }, DMG: .035, MIN: .35, FORT: .4, SIE_FORT: .25, BITE: .004, OCC_OUT: .3, OCC_UN: .04,
-      LOOT: { gold: 60, food: 80 }, REIN: { every: 4, cost: .7 }, ATTR: .0018 },
+    WAR: { SIEGE: { inf: 1, rng: .8, cav: .7, sie: 3 }, GAR: { base: 3, pop: .35, fort: 3.5, era: .25, cap: 1.5, regen: .03, occ: .4 }, DMG: .022, SLOW: 14, MIN: .35, FORT: .4, SIE_FORT: .25, BITE: .0024, OCC_OUT: .3, OCC_UN: .04,
+      LOOT: { gold: 60, food: 80 }, REIN: { every: 4, cost: .7 }, ATTR: .0013 },
     /* 統治力。地域の数がこれを超えると、全土の統治が下がり不満が増える */
     ADM: { base: 5, era: 3.2, fresh: .6, vassal: 1.2, ctl: .04, unrest: 8 },
-    REBEL: { at: 40, max: 2, time: 110 },
+    REBEL: { at: 40, max: 2, time: 110, rest: 500 },
 
     /* ランダム地図の国。地図の大きさに応じて前から使う */
     NATION: [
@@ -191,7 +191,7 @@
     DIFF: { easy: { name: 'やさしい', ai: .82, war: .35, calm: 2000 }, normal: { name: 'ふつう', ai: 1, war: .58, calm: 1300 }, hard: { name: 'むずかしい', ai: 1.2, war: 1, calm: 700 } },
     WIN_SHARE: .5, WIN_ERA: 3, HOLD: 300,
     PROJECT: { name: '万国博覧会', stage: 4, names: ['招致', '会場の建設', '各国の招待', '開催'], cost: { gold: 600, iron: 170, coal: 170, spice: 50, know: 16000 }, time: 220, calm: 45 },
-    COUNCIL: { name: '世界会議', need: .68, time: 900, friends: 3, rel: 55 },
+    COUNCIL: { name: '世界会議', need: .68, time: 950, friends: 3, rel: 55 },
 
 
     EVENT: [

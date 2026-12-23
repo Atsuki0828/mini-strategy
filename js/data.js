@@ -53,9 +53,10 @@
       ram:    { name: '破城槌', hp: 260, speed: 30, range: 26, dmg: 46, rate: 2.0, r: 14, pt: 5.5, from: 9,  gold: 14, heavy: true, siege: true },
       boss:   { name: '将軍',   hp: 1800, speed: 27, range: 40, dmg: 60, rate: 1.6, r: 22, pt: 0,  from: 99, gold: 150, heavy: true },
     },
+    // late: 8波より後に少しずつ増える敵の割合（最後の波で最大）
     DIFF: {
       easy:   { name: 'やさしい', pt: .7,  hp: .85 },
-      normal: { name: 'ふつう',   pt: 1.0, hp: 1.15 },
+      normal: { name: 'ふつう',   pt: 1.0, hp: 1.15, late: .5 },
       hard:   { name: 'むずかしい', pt: 1.32, hp: 1.32 },
     },
     wavePoints: n => 3 + n * 2.5 + Math.pow(n, 1.6) * .45,

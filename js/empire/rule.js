@@ -25,10 +25,10 @@
     calm(i) { const R = this.regsOf[i]; if (!R.length) return 0; return Math.round(100 - R.reduce((a, r) => a + this.s.reg[r].un, 0) / R.length); }, // 安定度
     rebels(i) { return this.regsOf[i].filter(r => this.s.reg[r].reb > 0); },
     tickUnrest(r) {
-      const s = this.s, g = s.reg[r], i = g.own, n = s.nat[i], guard = this.at(r).some(a => a.own === i && !a.bat); if ((s.t + r) % 5 === 0) { g.ut = clamp(this.unrestWhy(r).reduce((a, x) => a + x[1], 0), 0, 100); }
+      const s = this.s, g = s.reg[r], i = g.own, n = s.nat[i], guard = this.at(r).some(a => a.own === i && !a.bat); if ((s.e + r) % 5 === 0) { g.ut = clamp(this.unrestWhy(r).reduce((a, x) => a + x[1], 0), 0, 100); }
       const t = g.ut || 0; g.un = g.un < t ? Math.min(t, g.un + .1) : Math.max(t, g.un - (guard ? .26 : .13));
-      if (g.reb > 0) { if (!s.arm.some(a => a.own < 0 && a.r === r)) { g.reb = 0; g.un = Math.min(g.un, 25); if (i === s.me) this.note(`${this.rname(r)}の反乱を鎮めました`, { good: 1, r }); } else if (!s.bat.some(b => b.r === r) && --g.reb <= 0) this.secede(r); return; }
-      if (g.un > E.REBEL.at && n.cap !== r && !guard && s.t > 200 && this.rnd() < .006 * (g.un - E.REBEL.at) / 15 && this.rebels(i).length < E.REBEL.max) { g.reb = E.REBEL.time; const k = 2 + g.pop * .14 * (1 - .08 * n.era); this.addArmy(-1, r, { inf: Math.round(k), rng: Math.round(k * .4) }); if (i === s.me) { this.note(`${this.rname(r)}で反乱が起きました`, { bad: 1, r }); } }
+      if (g.reb > 0) { if (!s.arm.some(a => a.own < 0 && a.r === r)) { g.reb = 0; g.un = Math.min(g.un, 25); g.rest = s.e + E.REBEL.rest; if (i === s.me) this.note(`${this.rname(r)}の反乱を鎮めました`, { good: 1, r }); } else if (!s.bat.some(b => b.r === r) && --g.reb <= 0) this.secede(r); return; }
+      if (g.un > E.REBEL.at && n.cap !== r && !guard && s.e > Math.max(200, g.rest || 0) && this.rnd() < .006 * (g.un - E.REBEL.at) / 15 && this.rebels(i).length < E.REBEL.max) { g.reb = E.REBEL.time; const k = 2 + g.pop * .14 * (1 - .08 * n.era); this.addArmy(-1, r, { inf: Math.round(k), rng: Math.round(k * .4) }); if (i === s.me) { this.note(`${this.rname(r)}で反乱が起きました`, { bad: 1, r }); } }
     },
     /* 反乱を放っておくと独立し、誰のものでもない土地に戻る */
     secede(r) { const s = this.s, g = s.reg[r], i = g.own, l = s.arm.filter(a => a.own < 0 && a.r === r), k = l.reduce((a, x) => a + sum(x.u), 0); for (const a of l) this.drop(a); g.own = -1; g.occ = -1; g.reb = 0; g.un = 0; g.ctl = 0; g.wild = clamp(Math.round(k * .7), 3, 9); g.rq = []; g.gov = null; g.siege = null; g.f = g.f.filter((f, j) => !f.b && j % 2 === 0); for (const f of g.f) f.w = 0; this.refit(r); this.note(`${this.rname(r)}が${s.nat[i].name}から独立しました`, { bad: i === s.me, r }); this.recalc(); this.ev.push({ type: 'land', r }); this.checkDead(); },
@@ -58,7 +58,7 @@
     win(i, how) { this.s.over = { win: i, how }; this.ev.push({ type: 'over' }); },
     tickGoals(i) {
       const n = this.s.nat[i], s = this.s; if (n.expo.left > 0 && !this.expoStop(i) && --n.expo.left <= 0) { n.expo.left = 0; if (++n.expo.stage >= E.PROJECT.stage) return this.win(i, 'expo'); if (i === s.me) this.note(`${E.PROJECT.name}の次の段階へ進めます`, { good: 1 }); }
-      if (s.t % 10 === 0) { const v = this.votes(i), ok = !this.voteStop(i, v); n.vf = v.f; if (ok) { if (!n.vote) this.note(`${this.nname(i)}が${E.COUNCIL.name}で主導権を握りつつあります`, { bad: i !== s.me, good: i === s.me, r: n.cap }); n.vote += 10; if (n.vote >= this.voteTime()) return this.win(i, 'vote'); } else n.vote = Math.max(0, n.vote - (this.inWar(i) && v.f >= E.COUNCIL.need ? 2 : 15)); }
+      if (s.e % 10 === 0) { const v = this.votes(i), ok = !this.voteStop(i, v); n.vf = v.f; if (ok) { if (!n.vote) this.note(`${this.nname(i)}が${E.COUNCIL.name}で主導権を握りつつあります`, { bad: i !== s.me, good: i === s.me, r: n.cap }); n.vote += 10; if (n.vote >= this.voteTime()) return this.win(i, 'vote'); } else n.vote = Math.max(0, n.vote - (this.inWar(i) && v.f >= E.COUNCIL.need ? 2 : 15)); }
     },
     /* 勝利に最も近い国への警戒度。1以上なら周囲が結束して止めにかかる */
     menace(i) { const n = this.s.nat[i]; if (n.dead) return 0; return Math.max(n.era >= E.WIN_ERA ? this.share(i) / E.WIN_SHARE / .75 : this.share(i) / .42, n.expo.on ? .55 + n.expo.stage * .25 : 0, n.vote / this.voteTime() * 1.6, n.hege ? 2 : 0); },
