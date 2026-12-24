@@ -1,7 +1,7 @@
 /* 「国家と時代」モードの数値。バランス調整はここだけで完結する。時間の単位は 1刻（1倍速で1秒） */
 (function (G) {
   const E = G.E = {
-    VERSION: 8,
+    VERSION: 9,
     // 装具は兵1につき武器・防具を各1点。費用は経済1刻あたり。
     GEAR: {
       spear: { name:'石槍', role:'inf', slot:0, era:0, cost:{wood:7,stone:4}, time:4, fee:.025, atk:.18, guard:.06 },
@@ -21,6 +21,10 @@
       wage:.115, ration:.17, march:.4, excess:.25, wageEra:.3, rationEra:.12 },
     /* 戦略の兵1は兵士10名。経済の数値は兵1単位のまま、画面と戦場は名数で扱う */
     MEN: 10,
+    /* 兵器1つを動かす人数（3Dの戦場で兵1体が表す人数） */
+    /* 産業時代の火器の実戦での撃ち方（冷却・弾の節約・照準の手間）。reload は再装填の伸び、power は威力の変化 */
+    TAME: { inf4: { reload: 1.2 }, rng4: { reload: 3 }, sie4: { reload: 1.5 }, cav4: { reload: 2 } },
+    CREW: { gun: 4, tank: 6, cannon: 4 },
     /* 指揮する戦闘で同時に動かす兵の上限（片側）。超える分は兵1体が数名分になる */
     FIELD_CAP: { auto: 200, small: 100, large: 300 },
     /* 暦：始まりと終わりの年、歴史が進むほど1年が短くなる度合い */
@@ -29,7 +33,7 @@
        know: 必要な知識の伸び（省略時は pace。国あたりの地域が多い地図ほど大きくする）
        hours は目安のプレイ時間 */
     SIZE: {
-      s:  { name: '小', regions: 32, nations: 5, w: 1440, h: 960, pace: 1.5, hours: 3 },
+      s:  { name: '小', regions: 32, nations: 5, w: 1440, h: 960, pace: 1.5, know: 1.2, hours: 3 },
       m:  { name: '中', regions: 58, nations: 8, w: 1920, h: 1280, pace: 3, hours: 6 },
       l:  { name: '大', regions: 96, nations: 10, w: 2460, h: 1640, pace: 4.5, know: 5.4, hours: 9 },
       xl: { name: '超大', regions: 150, nations: 12, w: 3080, h: 2050, pace: 6, know: 8.4, hours: 12 },
@@ -65,40 +69,39 @@
     GOOD_SHARE: { food: .14, wood: .12, stone: .1, gold: .09, copper: .11, horse: .08, iron: .12, spice: .06, coal: .09, sugar: .045, tea: .045 },
     GOOD_LAND: { food: ['plain', 'marsh'], wood: ['forest', 'marsh'], stone: ['hill', 'mountain'], gold: ['mountain', 'hill', 'desert'], copper: ['hill', 'desert', 'mountain'], horse: ['plain', 'desert'], iron: ['mountain', 'hill', 'forest'], spice: ['desert', 'marsh', 'plain'], coal: ['hill', 'forest', 'mountain'], sugar: ['marsh', 'plain', 'forest'], tea: ['hill', 'forest', 'mountain'] },
 
-    /* pow は経済と攻城の時代差。field は野戦の時代差で、3Dの戦闘を繰り返して測った「互角になる兵数の比」に合わせる（tools/calibrate-field.js） */
+    /* pow は攻城と守備隊の世代差。野戦の世代差は study.js の E.FIELD */
     ERA: [
-      { name: '石器時代', suffix: '族', know: 0, cost: {}, pow: 1, field: 1, icon: 'house' },
-      { name: '古代', suffix: '都市国家', know: 1400, cost: { food: 180, wood: 160 }, pow: 1.5, field: 1.1, icon: 'barracks', culture: 0 },
-      { name: '中世', suffix: '王国', know: 22000, cost: { food: 380, stone: 260, copper: 130 }, pow: 2.2, field: 2.1, icon: 'hq' },
-      { name: '火薬時代', suffix: '帝国', know: 92000, cost: { gold: 420, iron: 260, spice: 60 }, pow: 3.2, field: 2.55, icon: 'cannon', culture: 1 },
-      { name: '産業時代', suffix: '連邦', know: 205000, cost: { gold: 800, iron: 420, coal: 260 }, pow: 4.8, field: 24, icon: 'mine' },
+      { name: '石器時代', suffix: '族', pow: 1, icon: 'house' },
+      { name: '古代', suffix: '都市国家', pow: 1.5, icon: 'barracks', culture: 0 },
+      { name: '中世', suffix: '王国', pow: 2.2, icon: 'hq' },
+      { name: '火薬時代', suffix: '帝国', pow: 3.2, icon: 'cannon', culture: 1 },
+      { name: '産業時代', suffix: '連邦', pow: 4.8, icon: 'mine' },
     ],
-    ERA_TIME: 40, TECH_NEED: 2,
     END: 10000,
 
     /* 各時代に二択が2組。片方を学ぶと、もう片方は学べなくなる。tag はCPUが好みで選ぶための目印。
        eff: [項目, 倍率]。項目の一覧は README を参照 */
     TECH: {
-      fire:     { era: 0, pair: 0, tag: 'grow', name: '火の利用', know: 120, eff: [['food', 1.2]], desc: '食料 +20%' },
-      hunt:     { era: 0, pair: 0, tag: 'war', name: '狩猟の技', know: 120, eff: [['inf', 1.12], ['rng', 1.12], ['recruit', .85]], desc: '歩兵と射手 +12%・徴兵費 -15%' },
-      tools:    { era: 0, pair: 1, tag: 'gold', name: '磨製石器', know: 120, eff: [['wood', 1.3], ['stone', 1.3]], desc: '木と石 +30%' },
-      shaman:   { era: 0, pair: 1, tag: 'know', name: '祖霊信仰', know: 120, eff: [['know', 1.22], ['calm', .9]], desc: '知識 +22%・不満 -10%' },
-      irrig:    { era: 1, pair: 0, tag: 'grow', name: '灌漑', know: 1400, eff: [['food', 1.2], ['cap', 1.12]], desc: '食料 +20%・人口上限 +12%' },
-      writing:  { era: 1, pair: 0, tag: 'know', name: '文字', know: 1400, eff: [['know', 1.22]], desc: '知識 +22%' },
-      phalanx:  { era: 1, pair: 1, tag: 'war', name: '密集陣形', know: 1400, eff: [['inf', 1.22]], desc: '歩兵の戦力 +22%' },
-      coin:     { era: 1, pair: 1, tag: 'gold', name: '貨幣', know: 1400, eff: [['gold', 1.2], ['trade', 1.15]], desc: '金 +20%・交易 +15%' },
-      feudal:   { era: 2, pair: 0, tag: 'war', name: '封建制', know: 8100, eff: [['army', 1.2], ['adm', 1.15]], desc: '兵力上限 +20%・統治力 +15%' },
-      guild:    { era: 2, pair: 0, tag: 'gold', name: '商人組合', know: 8100, eff: [['gold', 1.2], ['trade', 1.3]], desc: '金 +20%・交易 +30%' },
-      castle:   { era: 2, pair: 1, tag: 'know', name: '石造城郭', know: 8100, eff: [['fort', 1.5], ['calm', .75]], desc: '砦の守り +50%・不満 -25%' },
-      mill:     { era: 2, pair: 1, tag: 'grow', name: '水車', know: 8100, eff: [['good', 1.25]], desc: '特産品 +25%' },
-      drill:    { era: 3, pair: 0, tag: 'war', name: '常備軍', know: 19000, eff: [['inf', 1.15], ['rng', 1.15], ['upkeep', .75]], desc: '歩兵と射手 +15%・維持費 -25%' },
-      print:    { era: 3, pair: 0, tag: 'know', name: '活版印刷', know: 19000, eff: [['know', 1.3]], desc: '知識 +30%' },
-      bank:     { era: 3, pair: 1, tag: 'gold', name: '銀行', know: 19000, eff: [['gold', 1.3]], desc: '金 +30%' },
-      code:     { era: 3, pair: 1, tag: 'grow', name: '法典', know: 19000, eff: [['adm', 1.25], ['calm', .75]], desc: '統治力 +25%・不満 -25%' },
-      rail:     { era: 4, pair: 0, tag: 'war', name: '鉄道', know: 36000, eff: [['move', 1.8], ['adm', 1.1]], desc: '行軍 +80%・統治力 +10%' },
-      steam:    { era: 4, pair: 0, tag: 'grow', name: '蒸気機関', know: 36000, eff: [['good', 1.35]], desc: '特産品 +35%' },
-      medicine: { era: 4, pair: 1, tag: 'know', name: '近代医学', know: 36000, eff: [['cap', 1.3]], desc: '人口上限 +30%' },
-      press:    { era: 4, pair: 1, tag: 'gold', name: '新聞', know: 36000, eff: [['dip', 2], ['calm', .8]], desc: '各国との友好が深まる・不満 -20%' },
+      fire:     { era: 0, pair: 0, tag: 'grow', name: '火の利用', eff: [['food', 1.2]], desc: '食料 +20%' },
+      hunt:     { era: 0, pair: 0, tag: 'war', name: '狩猟の技', eff: [['inf', 1.12], ['rng', 1.12], ['recruit', .85]], desc: '歩兵と射手 +12%・徴兵費 -15%' },
+      tools:    { era: 0, pair: 1, tag: 'gold', name: '磨製石器', eff: [['wood', 1.3], ['stone', 1.3]], desc: '木と石 +30%' },
+      shaman:   { era: 0, pair: 1, tag: 'know', name: '祖霊信仰', eff: [['know', 1.22], ['calm', .9]], desc: '知識 +22%・不満 -10%' },
+      irrig:    { era: 1, pair: 0, tag: 'grow', name: '灌漑', eff: [['food', 1.2], ['cap', 1.12]], desc: '食料 +20%・人口上限 +12%' },
+      writing:  { era: 1, pair: 0, tag: 'know', name: '文字', eff: [['know', 1.22]], desc: '知識 +22%' },
+      phalanx:  { era: 1, pair: 1, tag: 'war', name: '密集陣形', eff: [['inf', 1.22]], desc: '歩兵の戦力 +22%' },
+      coin:     { era: 1, pair: 1, tag: 'gold', name: '貨幣', eff: [['gold', 1.2], ['trade', 1.15]], desc: '金 +20%・交易 +15%' },
+      feudal:   { era: 2, pair: 0, tag: 'war', name: '封建制', eff: [['army', 1.2], ['adm', 1.15]], desc: '兵力上限 +20%・統治力 +15%' },
+      guild:    { era: 2, pair: 0, tag: 'gold', name: '商人組合', eff: [['gold', 1.2], ['trade', 1.3]], desc: '金 +20%・交易 +30%' },
+      castle:   { era: 2, pair: 1, tag: 'know', name: '石造城郭', eff: [['fort', 1.5], ['calm', .75]], desc: '砦の守り +50%・不満 -25%' },
+      mill:     { era: 2, pair: 1, tag: 'grow', name: '水車', eff: [['good', 1.25]], desc: '特産品 +25%' },
+      drill:    { era: 3, pair: 0, tag: 'war', name: '常備軍', eff: [['inf', 1.15], ['rng', 1.15], ['upkeep', .75]], desc: '歩兵と射手 +15%・維持費 -25%' },
+      print:    { era: 3, pair: 0, tag: 'know', name: '活版印刷', eff: [['know', 1.3]], desc: '知識 +30%' },
+      bank:     { era: 3, pair: 1, tag: 'gold', name: '銀行', eff: [['gold', 1.3]], desc: '金 +30%' },
+      code:     { era: 3, pair: 1, tag: 'grow', name: '法典', eff: [['adm', 1.25], ['calm', .75]], desc: '統治力 +25%・不満 -25%' },
+      rail:     { era: 4, pair: 0, tag: 'war', name: '鉄道', eff: [['move', 1.8], ['adm', 1.1]], desc: '行軍 +80%・統治力 +10%' },
+      steam:    { era: 4, pair: 0, tag: 'grow', name: '蒸気機関', eff: [['good', 1.35]], desc: '特産品 +35%' },
+      medicine: { era: 4, pair: 1, tag: 'know', name: '近代医学', eff: [['cap', 1.3]], desc: '人口上限 +30%' },
+      press:    { era: 4, pair: 1, tag: 'gold', name: '新聞', eff: [['dip', 2], ['calm', .8]], desc: '各国との友好が深まる・不満 -20%' },
     },
     CULTURE: [[
       { k: 'river', name: '大河の民', eff: [['food', 1.2], ['cap', 1.15]], desc: '食料 +20%・人口上限 +15%' },
@@ -150,9 +153,9 @@
     /* 国の気質。war: 好戦性 gold: 商売 know: 学問 grow: 内政。cult: 好む文化 */
     TYPE: {
       settle: { name: '開拓の国', trait: '人口上限 +4%', eff: [['cap', 1.04]], war: .8, gold: 1, know: 1, grow: 1.4, cult: [['river'], ['craft', 'crown']] },
-      war:    { name: '征服の国', trait: '兵の強さ +35%・維持費 -20%', eff: [['inf', 1.35], ['rng', 1.35], ['cav', 1.35], ['sie', 1.35], ['upkeep', .8]], war: 1.8, gold: 1.1, know: 1.15, grow: 1.1, cult: [['steppe', 'legion'], ['crown', 'levee']] },
+      war:    { name: '征服の国', trait: '兵の強さ +45%・維持費 -20%・軍事研究が2割安い', eff: [['mil', .8], ['inf', 1.45], ['rng', 1.45], ['cav', 1.45], ['sie', 1.45], ['upkeep', .8]], war: 1.8, gold: 1.1, know: 1.15, grow: 1.1, cult: [['steppe', 'legion'], ['crown', 'levee']] },
       trade:  { name: '交易の国', trait: '交易 +40%・知識 +15%・統治力 +10%', eff: [['trade', 1.4], ['know', 1.15], ['adm', 1.1]], war: .7, gold: 1.5, know: 1, grow: 1, cult: [['sea'], ['parl', 'craft']] },
-      sage:   { name: '学問の国', trait: '不満 -10%', eff: [['calm', .9]], war: .65, gold: 1, know: 1.4, grow: 1.05, cult: [['river', 'sea'], ['parl']] },
+      sage:   { name: '学問の国', trait: '知識 +3%・不満 -10%', eff: [['know', 1.03], ['calm', .9]], war: .65, gold: 1, know: 1.4, grow: 1.05, cult: [['river', 'sea'], ['parl']] },
     },
     /* 戦争。SIEGE: 兵種ごとの包囲する力  GAR: 守備隊（基本・人口1あたり・砦1つあたり・時代ごとの伸び・首都の倍率・1刻の回復・占領地の倍率）
        DMG: 包囲の力1あたり1刻に削る守備兵  SLOW: どんな大軍でも落とすのに最低かかる刻  MIN: 守備の何倍の力がないと包囲が進まないか  FORT: 砦1つで包囲が遅くなる割合  SIE_FORT: 攻城兵器1台で速まる割合
@@ -182,8 +185,8 @@
     PLACES: 'アシュタル,ベルネ,カイロス,ダルエン,エスフェル,フィオラ,ガルディア,ハルモン,イシュカ,ヨルダス,キルシュ,ラヴェンナ,モルガ,ネフティス,オルサ,ペルガモ,クァンタ,リュゼン,サルディス,タルシス,ウルム,ヴェスパ,ウィンダム,クシナ,ユルグ,ゼノア,アンブロ,ブリガン,コルティナ,ドラーヴァ,エルベス,フォルサ,グリンデ,ヘスペリ,イルミナ,ジェルマ,カスティオ,ロドス,マルカ,ノヴァラ,オステル,パルミア,ルクソル,シラクーザ,トレヴィ,ウンブリア,ヴァレンツ,ワルダ,ヤーフェ,ザクセル,アマルナ,ボスラ,シドン,デルフィナ,エフェス,フランベル,ゴルディ,ヒッタ,イオニス,ユーディ'.split(','),
 
     DIFF: { easy: { name: 'やさしい', ai: .82, war: .35, calm: 2000 }, normal: { name: 'ふつう', ai: 1, war: .58, calm: 1300 }, hard: { name: 'むずかしい', ai: 1.2, war: 1, calm: 700 } },
-    WIN_SHARE: .5, WIN_ERA: 3, HOLD: 300,
-    PROJECT: { name: '万国博覧会', stage: 4, names: ['招致', '会場の建設', '各国の招待', '開催'], cost: { gold: 600, iron: 170, coal: 170, spice: 50, know: 16000 }, time: 220, calm: 45 },
+    WIN_SHARE: .5, WIN_ERA: 4, HOLD: 300,
+    PROJECT: { name: '万国博覧会', stage: 4, names: ['招致', '会場の建設', '各国の招待', '開催'], cost: { gold: 600, iron: 170, coal: 170, spice: 50 }, time: 220, calm: 45 },
     COUNCIL: { name: '世界会議', need: .68, time: 950, friends: 3, rel: 55 },
 
 
@@ -342,7 +345,7 @@
         cost[resource]=Math.ceil((7+era)*scale);
         if(era===4) cost.coal=Math.ceil(5*scale);
         if(category==='horsekit') cost.horse=Math.ceil(3*scale);
-        const out={name,role,slot,era,cost,time:Math.ceil((4+era)*scale),fee:+(.036*scale*(1+.25*era)).toFixed(3)};
+        const out={name,role,slot,era,cat:category,cost,time:Math.ceil((4+era)*scale),fee:+(.036*scale*(1+.25*era)).toFixed(3)};
         for(const [k,v] of Object.entries(effects)) out[k]=+(v*value).toFixed(k==='ammo'||k==='range'?0:3);
         if(grade>1 && slot===1) out.speed=-.14;
         if(category==='rifle') out.firearm=true;

@@ -8,13 +8,13 @@
     /* 守備隊の上限。人口・砦・時代で増え、首都は厚い。占領地を守るのは占領国の少ない守備隊 */
     garMax(r) {
       const g = this.s.reg[r], W = E.WAR.GAR, c = this.ctrl(r); if (c < 0) return 0; const f = g.occ >= 0 ? 0 : this.count(r, 'fort') * this.m(g.own, 'fort');
-      return (W.base + g.pop * W.pop + f * W.fort) * (1 + W.era * this.s.nat[c].era) * (g.occ < 0 && this.s.nat[g.own].cap === r ? W.cap : 1) * (g.occ >= 0 ? W.occ : 1);
+      return (W.base + g.pop * W.pop + f * W.fort) * (1 + W.era * this.gen(c, 'inf')) * (g.occ < 0 && this.s.nat[g.own].cap === r ? W.cap : 1) * (g.occ >= 0 ? W.occ : 1);
     },
     gar(r) { const g = this.s.reg[r]; if (g.gar === undefined || g.gar === null) g.gar = this.garMax(r); return Math.min(g.gar, this.garMax(r)); },
     /* 包囲する力。攻城兵器が特に強い */
-    siegePow(l) { let p = 0; for (const a of l) { const e = E.ERA[this.s.nat[a.own].era].pow; for (const k of E.ROLES) p += a.u[k] * (a.corps ? (['engineer','ram'].includes(E.CORPS[a.corps].type)?1.65:E.CORPS[a.corps].atk)*(E.CORPS[a.corps].doctrine.siege||1)*E.ERA[E.CORPS[a.corps].era].pow/e:1) * E.WAR.SIEGE[k] * (a.kit || a.xp ? this.gearPower(a,k,true) : 1) * e * (1 + (a.xp || 0) * .015) * this.m(a.own, k) * (.5 + .5 * a.mor); } return p; },
+    siegePow(l) { let p = 0; for (const a of l) { for (const k of E.ROLES) if (a.u[k]) p += a.u[k] * (a.corps ? (['engineer','ram'].includes(E.CORPS[a.corps].type)?1.65:E.CORPS[a.corps].atk)*(E.CORPS[a.corps].doctrine.siege||1):1) * E.WAR.SIEGE[k] * (a.kit || a.xp ? this.gearPower(a,k,true) : 1) * E.ERA[this.unitEra(a, k)].pow * (1 + (a.xp || 0) * .015) * this.m(a.own, k) * (.5 + .5 * a.mor); } return p; },
     /* 守備隊の強さ（包囲する力と同じ物差し） */
-    garPow(r) { const c = this.ctrl(r); return c < 0 ? 0 : this.gar(r) * E.ERA[this.s.nat[c].era].pow; },
+    garPow(r) { const c = this.ctrl(r); return c < 0 ? 0 : this.gar(r) * E.ERA[this.gen(c, 'inf')].pow; },
     besiegers(r) { const c = this.ctrl(r); if (c < 0) return []; return this.at(r).filter(a => !a.bat && !a.path.length && a.own >= 0 && this.hos[a.own][c]); },
     /* 画面に出す包囲の見込み */
     siegeInfo(r) {
@@ -24,15 +24,15 @@
     /* 1刻に削れる守備兵の数。兵が少なすぎると（守備の MIN 倍未満）まったく進まない */
     siegeRate(r, l, P = this.siegePow(l), Gp = this.garPow(r)) {
       if (!l.length || P < Gp * E.WAR.MIN) return 0; const g = this.s.reg[r], f = g.occ >= 0 ? 0 : this.count(r, 'fort') * this.m(g.own, 'fort'), sie = l.reduce((s, a) => s + a.u.sie, 0);
-      const v = E.WAR.DMG * P * (1 + E.WAR.SIE_FORT * Math.min(sie, 2 + f * 2)) / (1 + E.WAR.FORT * f) / E.ERA[this.s.nat[this.ctrl(r)].era].pow; return v / (1 + v * E.WAR.SLOW / (this.garMax(r) || 1));
+      const v = E.WAR.DMG * P * (1 + E.WAR.SIE_FORT * Math.min(sie, 2 + f * 2)) / (1 + E.WAR.FORT * f) / E.ERA[this.gen(this.ctrl(r), 'inf')].pow; return v / (1 + v * E.WAR.SLOW / (this.garMax(r) || 1));
     },
     tickSiege(r) {
       const g = this.s.reg[r], c = this.ctrl(r); if (c < 0) return; const l = this.besiegers(r), def = this.at(r).some(a => a.own >= 0 && !a.bat && this.friendly(c, a.own));
       if (!l.length || def) { if (g.siege && !this.at(r).some(a => a.own >= 0 && this.hos[a.own][c])) g.siege = null; return; }
       if (!g.siege || !l.some(a => a.own === g.siege.by)) { g.siege = { by: l[0].own, p: 0, hurt: 0 }; if (g.own === this.s.me && g.occ < 0) { this.note(`${this.rname(r)}が${this.s.nat[l[0].own].name}に包囲されました`, { bad: 1, r }); this.ev.push({ type: 'siege', r }); } }
-      const P = this.siegePow(l), Gp = this.garPow(r), rate = this.siegeRate(r, l, P, Gp); g.gar = Math.max(0, this.gar(r) - rate); g.siege.p = clamp(1 - g.gar / (this.garMax(r) || 1), 0, 1);
+      const P = this.siegePow(l), Gp = this.garPow(r), rate = this.siegeRate(r, l, P, Gp); this.hurt(c, l[0].own, Math.min(rate, this.gar(r)), 'gar'); g.gar = Math.max(0, this.gar(r) - rate); g.siege.p = clamp(1 - g.gar / (this.garMax(r) || 1), 0, 1);
       // 守備隊の反撃：包囲側が少しずつ倒れる
-      g.siege.hurt = (g.siege.hurt || 0) + Math.min(.4, E.WAR.BITE * this.gar(r)); while (g.siege.hurt >= 1) { g.siege.hurt -= 1; const a = l.sort((x, y) => sum(y.u) - sum(x.u))[0], k = ['inf', 'rng', 'cav', 'sie'].find(k => a.u[k] > 0); if (k) { a.u[k] = Math.max(0, Math.round((a.u[k] - 1)*10)/10); this.trimGear(a); } if (!sum(a.u)) this.drop(a); }
+      g.siege.hurt = (g.siege.hurt || 0) + Math.min(.4, E.WAR.BITE * this.gar(r)); while (g.siege.hurt >= 1) { g.siege.hurt -= 1; const a = l.sort((x, y) => sum(y.u) - sum(x.u))[0], k = ['inf', 'rng', 'cav', 'sie'].find(k => a.u[k] > 0); if (k) { this.hurt(a.own, c, Math.min(1, a.u[k])); a.u[k] = Math.max(0, Math.round((a.u[k] - 1)*10)/10); this.trimGear(a); } if (!sum(a.u)) this.drop(a); }
       if (g.gar <= 0) this.capture(r, g.siege.by);
     },
     /* 強襲の相手は今の守備隊 */
@@ -45,7 +45,7 @@
     reinforce(i) {
       const n = this.s.nat[i], R = E.WAR.REIN; if ((this.s.e + i) % R.every) return; if (!this.regsOf[i].some(r => this.count(r, 'camp'))) return;
       for (const a of this.s.arm) { if (a.own !== i || a.norein || a.bat || a.path.length || this.ctrl(a.r) !== i || this.besieged(a.r) || !a.pk) continue; const g = this.s.reg[a.r]; if (g.pop < 2 || this.army(i) >= this.cap(i)) continue;
-        const k = E.ROLES.filter(k => (a.pk[k] || 0) - a.u[k] > .05 && (E.ROLE[k].era || 0) <= n.era).sort((x, y) => (a.pk[y] - a.u[y]) - (a.pk[x] - a.u[x]))[0]; if (!k) continue;
+        const k = E.ROLES.filter(k => (a.pk[k] || 0) - a.u[k] > .05 && (a.corps || this.gen(i, k) >= 0)).sort((x, y) => (a.pk[y] - a.u[y]) - (a.pk[x] - a.u[x]))[0]; if (!k) continue;
         const add = Math.min(1, Math.round((a.pk[k] - a.u[k])*10)/10); // 1回に最大10名、費用は人数に比例
         const c = a.corps ? this.specialistCost(i,a.corps) : this.unitCost(i, k); for (const x in c) c[x] = Math.ceil(c[x] * R.cost * add); if (!this.pay(i, c)) continue; const t = sum(a.u); a.u[k] = Math.round((a.u[k] + add)*10)/10; if (a.xp) a.xp *= t/(t+add); a.mor = (a.mor * t + .7*add) / (t + add); g.pop -= .2*add; this.fitPop(a.r); }
     },

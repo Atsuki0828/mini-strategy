@@ -27,7 +27,7 @@ test('戦略の兵1は10名として戦場に出て、上限を超える大軍�
 
 test('装備を配った人数だけ武器が変わり、戦歴が熟練度になる', () => {
   const { w, r } = setup();
-  w.s.nat[0].era = 2;
+  w.grant(0, 2);
   const a = w.addArmy(0, r, { inf: 4 });
   a.xp = 6;
   const key = Object.keys(E.GEAR).find((k) => E.GEAR[k].name === '両手斧');
@@ -130,7 +130,7 @@ test('損害は分隊ごとに1名単位で残り、全滅した分隊は消え�
 
 test('勝者は敗者の装備と攻城兵器の一部を鹵獲し、新しい時代の装備も配れる', () => {
   const { w, r } = setup();
-  w.s.nat[0].era = 1; w.s.nat[1].era = 4;
+  w.grant(0, 1); w.grant(1, 4);
   const a = w.addArmy(0, r, { inf: 20 });
   const e = w.addArmy(1, r, { inf: 10, sie: 10 });
   const late = Object.keys(E.GEAR).find((k) => E.GEAR[k].role === 'inf' && E.GEAR[k].era === 4);
@@ -159,7 +159,7 @@ test('受け止める構えの歩兵は、同じ人数の騎兵に勝つ（古�
       const w = new G.World({ seed: 100, map: 's' });
       w.s.arm = [];
       const r = w.s.nat[0].cap;
-      for (const i of [0, 1]) w.s.nat[i].era = era;
+      for (const i of [0, 1]) w.grant(i, era);
       const inf = w.addArmy(0, r, { inf: 4 }), cav = w.addArmy(1, r, { cav: 4 });
       const b = new G.Battle(w, { id: 1, r, a: [mine ? cav.id : inf.id], d: [mine ? inf.id : cav.id], fort: false, drill: true }, mine, { cap: 400 });
       b.zones = [];

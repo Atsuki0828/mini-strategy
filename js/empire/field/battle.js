@@ -41,6 +41,17 @@
     return false;
   }
 
+  /* 兵器1つを何名で動かすか。戦車・大砲・機関銃は、兵1体が乗員や砲班をまとめて表す */
+  const crewMemo = {};
+  function crewOf(key) {
+    return crewMemo[key] ??= (() => {
+      const u = D.units[key], C = E.CREW, r = Sim.resolve({ key });
+      if (/機関銃/.test(u.name)) return C.gun;
+      if (r.mm) return C.tank;
+      return /砲/.test(u.name) && !/鉄砲/.test(u.name) ? C.cannon : 1;
+    })();
+  }
+
   const radiusOf = {};
   const spacing = (key) => { const r = (radiusOf[key] ??= Sim.resolve({ key }).radius); return r <= 0.5 ? 1.5 : r * 2 + 1; };
   function columns(form, n) {
@@ -85,8 +96,8 @@
       for (const a of armies) for (const role of E.ROLES) {
         const men = Math.round(a.u[role] * E.MEN);
         if (men < 1) continue;
-        const spec = E.CORPS[a.corps], era = a.own < 0 ? 0 : spec ? spec.era : this.world.s.nat[a.own].era;
-        const key = unitKey(a.corps, role, era), n = Math.max(1, Math.round(men / weight)), saved = a.dep?.[role] || {};
+        const spec = E.CORPS[a.corps], era = this.world.unitEra(a, role);
+        const key = unitKey(a.corps, role, era), n = Math.max(1, Math.round(men / weight / crewOf(key))), saved = a.dep?.[role] || {};
         const shot = !!Sim.resolve({ key }).shot;
         this.squads.push({
           id: this.squads.length, team, army: a.id, role, key, men, n, weight: men / n, own: a.own, name: this.world.squadName(a), unit: D.units[key].name,
@@ -138,7 +149,7 @@
         const a = this.world.arm(q.army), kit = a?.kit || {}, k = q.role;
         squads.push({ team: q.team, order: q.order, yaw: q.yaw, form: q.form, fireAt: q.fireAt, id: q.id, line: q.role === 'inf' });
         const mod = {};
-        if (q.own >= 0) { const m = Math.sqrt(this.world.m(q.own, k)); mod.hp = m - 1; mod.power = m - 1; }
+        if (q.own >= 0) { const m = Math.sqrt(this.world.m(q.own, k)); mod.hp = m - 1; mod.power = m - 1; } { const t = E.TAME[k + (D.units[q.key].era - 1)]; if (t) for (const x in t) mod[x] = (1 + (mod[x] || 0)) * (1 + t[x]) - 1; }
         /* 装備ごとに、何番目の兵が持つかを決める */
         const items = [], used = {};
         for (const key in kit) {
@@ -337,10 +348,10 @@
         const l = s.arm.filter((a) => a.own === i && !a.gar && !a.bat);
         if (!l.length) return null;
         b.a = l.map((a) => a.id);
-        s.nat[j].era = s.nat[i].era;
+        s.nat[j].sd = { ...s.nat[i].sd }; s.nat[j].era = s.nat[i].era; w.remod(j);
         b.d = l.map((a) => w.addArmy(j, r, a.u).id);
       } else {
-        s.nat[i].era = s.nat[j].era = 2;
+        w.grant(i, 2); w.grant(j, 2);
         const troop = (o) => [add(o, 'inf', 8, '近衛歩兵隊'), add(o, 'inf', 6, '槍兵隊'), add(o, 'rng', 6, '弩兵隊'), add(o, 'cav', 4, '遊撃騎兵隊')];
         const l = troop(i);
         l[0].kit = { plate: 8 }; l[1].kit = { spear: 6 }; l[2].kit = { bow: 6 }; l[3].kit = { lance: 4 };
@@ -349,6 +360,6 @@
       return new Battle(w, b, i, opts);
     }
   }
-  Object.assign(Battle, { DT, FORMS, FIRE, ORDERS, unitKey, slots, extent });
+  Object.assign(Battle, { DT, FORMS, FIRE, ORDERS, unitKey, crewOf, slots, extent });
   G.Battle = Battle;
 })(globalThis.MS);

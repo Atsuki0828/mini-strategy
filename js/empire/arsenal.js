@@ -8,7 +8,7 @@
       const spec=E.CORPS[key], n=this.s.nat[i], g=this.s.reg[r];
       if (!Object.hasOwn(E.CORPS,key)) return '兵科を選んでください';
       if (spec.civ && (this.s.mapk!=='earth' || spec.civ!==n.name)) return spec.civ+'固有';
-      if (spec.era>n.era) return E.ERA[spec.era].name+'から';
+      if (!this.corpsOpen(i,key)) return '「'+E.STUDY.NODE[spec.node].name+'」の研究が必要です';
       if (!g || g.own!==i || g.occ>=0 || !this.count(r,'camp') || this.besieged(r)) return '稼働中の兵営が必要です';
       if (g.rq.length>=6) return '訓練待ちがいっぱいです';
       if (this.army(i)>=this.cap(i)) return '兵力上限です';
@@ -53,7 +53,7 @@
       const n = this.s.nat[i];
       if (!valid(k) || !Number.isInteger(qty) || qty < 1 || qty > R.queue) return '生産数を確認してください';
       const g = gear[k];
-      if (n.era < g.era) return E.ERA[g.era].name + 'から生産できます';
+      if (!this.gearOpen(i,k)) return '「'+E.STUDY.NODE[g.node].name+'」の研究が必要です';
       if (!this.forgeRate(i)) return '包囲・占領されていない自国の兵営が必要です';
       if (n.forge.length + qty > R.queue) return '生産待ちがいっぱいです';
       const c = Object.fromEntries(Object.entries(g.cost).map(([key,v]) => [key,v*qty]));
@@ -83,7 +83,7 @@
       n.forge.shift();
       if (n.forge.length) n.forge[0].left += q.left;
       n.depot[q.k] = (n.depot[q.k] || 0) + 1;
-      if (i === this.s.me) this.note(gear[q.k].name + 'が完成。軍事の「装備」で支給できます', {good:1});
+      if (i === this.s.me && n.autoKit === false) this.note(gear[q.k].name + 'が完成。軍事の「装備」で支給できます', {good:1});
     },
     squadName(a) {
       if (a.name) return a.name;
@@ -167,6 +167,7 @@
       b.mor = a.mor;
       if (a.corps) b.corps=a.corps;
       if (a.norein) b.norein=1;
+      if (a.std) b.std={...a.std};
       if (a.xp) b.xp = a.xp;
       a.pk ??= {...a.u};
       for (const k of E.ROLES) {
@@ -213,17 +214,6 @@
       const extra = Math.max(0,total-this.cap(i))*R.excess*rate*size/(total || 1);
       const food = size*R.ration*(1+n.era*R.rationEra);
       return {food,wage:size*base+specialist*rate,far:far*base,extra,kit,gold:(size+far)*base+extra+kit+specialist*rate};
-    },
-    supplyAI(i) {
-      const n = this.s.nat[i];
-      for (const a of this.s.arm) {
-        if (a.own !== i || this.readyError(i,a)) continue;
-        for (const k of E.GEAR_ART.slice().reverse()) {
-          if (gear[k].era > n.era && !(n.depot[k] >= 1) || !this.vacant(a,k)) continue;
-          if (n.depot[k]) return this.issue(i,a.id,k,1);
-          if (!n.forge.length && Object.entries(gear[k].cost).every(([key,v]) => n.stock[key] >= 4*v)) return this.produce(i,k);
-        }
-      }
     },
   });
 })(globalThis.MS);

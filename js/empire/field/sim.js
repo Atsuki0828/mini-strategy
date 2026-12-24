@@ -65,7 +65,7 @@
     const support = Object.keys(aura).length > 0 && (!u.group || u.group === '特殊兵');
     return {
       def: u, cls, veh: u.veh || null, mount: u.mount || null, hpMax: hp, speed, radius, mm, shot, melee, coax, aura, support,
-      ammo, penMult: gear.pen || 1, accMult: 1 + (gear.acc || 0), reloadMult: 1 - (gear.reload || 0), regenMult: 1 + (gear.regen || 0), powerMult: (1 + (gear.power || 0)) * (1 + (mod.power || 0)), guardMult: 1 / (1 + (mod.guard || 0)),
+      ammo, penMult: gear.pen || 1, accMult: 1 + (gear.acc || 0), reloadMult: (1 - (gear.reload || 0)) * (1 + (mod.reload || 0)), regenMult: 1 + (gear.regen || 0), powerMult: (1 + (gear.power || 0)) * (1 + (mod.power || 0)), guardMult: 1 / (1 + (mod.guard || 0)),
       body: bodyA, head, limb, shield, barding, gear: gear.name ? gear : null, hide: bodyA && bodyA.hide || 0,
       fights: !!(shot || (melee && (!veh || u.veh === 'ram' || u.veh === 'chariot'))),
       pen: Math.max(shot ? (shot.pen || Math.min(12, shot.J / 450)) * (gear.pen || 1) : 0, u.veh === 'ram' ? 0 : 0),

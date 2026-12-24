@@ -10,6 +10,7 @@
 - `js/sim.js`、`js/empire/world.js`、`js/empire/field/` の `sim.js`・`battle.js` から画面（DOM・canvas）に触らない。
 - 指揮する戦闘の兵の3Dモデル（`js/empire/field/models.js`）はプログラムで組み立てる形状で、ゲーム担当が変更する。
 - 国家モードの経済の処理（`tickNation` `tickRegion` `tickGoals` など）の周期は `s.e`、軍とCPUの周期は `s.t` で数える。戦争中は `s.t` が4進む間に `s.e` が1しか進まない。
+- 国家モードの研究・兵・装備の解禁は `js/empire/study.js` に集める。兵の強さは国の時代ではなく、兵種ごとの世代（`gen` `unitEra`）で決まる。
 - 研究や恩恵の効果は `mod()` で毎回計算する。値を直接書き換えると、ロード後に二重にかかる。
-- 変更後は `node --test tests/sim.test.js tests/empire.test.js` を通す。
+- 変更後は `node --test tests/*.test.js` を通す。
 - セーブの形を変えたら `D.SAVE_VERSION`（国家モードは `E.VERSION`）を上げる。

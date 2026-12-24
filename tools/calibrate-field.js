@@ -1,5 +1,5 @@
 /* 3Dの戦闘を画面なしで繰り返し、「互角になる兵数の比」を測る。自動戦闘の係数はこの結果に合わせる。
-   使い方: node tools/calibrate-field.js era|rank|role */
+   使い方: node tools/calibrate-field.js gen|era|rank|role */
 const G = require('../tests/load.js'), E = G.E;
 
 function fight(A, B, seed, flip) {
@@ -7,7 +7,7 @@ function fight(A, B, seed, flip) {
   w.s.arm = [];
   const r = w.s.nat[0].cap;
   const side = [A, B];
-  side.forEach((c, i) => { w.s.nat[i].era = c.era; const a = w.addArmy(i, r, c.u); if (c.xp) a.xp = c.xp; });
+  side.forEach((c, i) => { w.grant(i, c.era); const a = w.addArmy(i, r, c.u); if (c.xp) a.xp = c.xp; });
   const ids = w.s.arm.map((a) => a.id), mine = flip ? 1 : 0;
   const b = new G.Battle(w, { id: seed + 1, r, a: [ids[mine]], d: [ids[1 - mine]], fort: false, drill: true }, mine, { cap: 400 });
   b.zones = []; b.build();
@@ -32,6 +32,8 @@ const mode = process.argv[2] || 'era';
 const t0 = Date.now();
 if (mode === 'era') {
   for (const e of (process.argv[3] ? [+process.argv[3]] : [1, 2, 3, 4])) console.log(`時代${e} 対 時代${e - 1}: 旧い側は ${parity(army(e), army(e - 1), 0.5, 12).toFixed(2)} 倍で互角`);
+} else if (mode === 'gen') { // 同じ兵種どうしの世代差。E.FIELD を決めるのに使う
+  for (const role of E.ROLES) for (const e of [1, 2, 3, 4]) if (e > (E.ROLE[role].era || 0)) console.log(`${E.ROLE[role].name} 世代${e} 対 ${e - 1}: 旧い側は ${parity({ era: e, u: { [role]: 5 } }, { era: e - 1, u: { [role]: 5 } }, 0.5, 12).toFixed(2)} 倍で互角`);
 } else if (mode === 'rank') {
   for (const e of [0, 2, 4]) console.log(`時代${e}: 熟練度7 対 1: 熟練度1は ${parity(army(e, 6), army(e, 0), 0.5, 4).toFixed(2)} 倍で互角`);
 } else if (mode === 'role') {
