@@ -112,6 +112,227 @@
 | `assets/empire/goods/sugar.png` | 白い砂糖の山と麻袋 | A | 済 |
 | `assets/empire/goods/tea.png` | 茶葉と小さな茶壺 | A | 済 |
 
+## 産業品と新しい資源のアイコン — 64×64 px、背景透過（新規）
+
+| ファイル | 内容 | 優先 | 状態 |
+|---|---|---|---|
+| `assets/empire/goods/cloth.png` | 巻いた布の反物 | A | 未 |
+| `assets/empire/goods/powder.png` | 黒い火薬の入った小樽 | A | 未 |
+| `assets/empire/goods/steel.png` | 明るい銀色の鋼材（鉄の延べ棒と見分けがつく形） | A | 未 |
+| `assets/empire/goods/machine.png` | 歯車と小さな機械 | A | 未 |
+| `assets/empire/goods/oil.png` | 黒い石油のドラム缶 | A | 未 |
+| `assets/empire/goods/rubber.png` | 生ゴムの塊とタイヤ | B | 未 |
+| `assets/empire/goods/fert.png` | 白い粒の入った肥料の袋 | B | 未 |
+
+## 装備の絵 — 128×128 px、背景透過（新規）
+
+軍事の「装備」画面に出ます。今は12種類の絵を使い回しています。置いたものから1つずつ入れ替わります。
+
+- 装備だけを1つ、右上向きの斜めに大きく描く。人・文字・枠・地面は入れない。54pxに縮めても形で見分けられるように。
+- 色の塗り替えはしないので、青緑の決まりはこの表には当てはまりません。
+- 1枚40KB以下。`list.js` には `'gear/g013'` のように書く。
+- 番号は装備の並び順です。番号と名前の組を変えないでください。
+
+| ファイル | 名前 | 時代 | 兵種・部位 | 状態 |
+|---|---|---|---|---|
+| `assets/empire/gear/g001.png` | 石槍 | 石器時代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g002.png` | 革張り盾 | 石器時代 | 歩兵・防具 | 未 |
+| `assets/empire/gear/g003.png` | 投射弾袋 | 石器時代 | 射手・武器 | 未 |
+| `assets/empire/gear/g004.png` | 革の胸当て | 石器時代 | 射手・防具 | 未 |
+| `assets/empire/gear/g005.png` | 複合弓 | 古代 | 射手・武器 | 未 |
+| `assets/empire/gear/g006.png` | 騎槍 | 古代 | 騎兵・武器 | 未 |
+| `assets/empire/gear/g007.png` | 補強架台 | 古代 | 攻城・防具 | 未 |
+| `assets/empire/gear/g008.png` | 板金鎧 | 中世 | 歩兵・防具 | 未 |
+| `assets/empire/gear/g009.png` | 馬鎧 | 中世 | 騎兵・防具 | 未 |
+| `assets/empire/gear/g010.png` | 精密銃身 | 火薬時代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g011.png` | 榴弾箱 | 火薬時代 | 攻城・武器 | 未 |
+| `assets/empire/gear/g012.png` | 給弾帯 | 産業時代 | 射手・武器 | 未 |
+| `assets/empire/gear/g013.png` | 木槍 | 石器時代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g014.png` | 投槍 | 石器時代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g015.png` | 石斧 | 石器時代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g016.png` | 棍棒 | 石器時代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g017.png` | 石刀 | 石器時代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g018.png` | 骨製短剣 | 石器時代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g019.png` | 黒曜石の刃 | 石器時代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g020.png` | 投石紐 | 石器時代 | 射手・武器 | 未 |
+| `assets/empire/gear/g021.png` | 原始弓 | 石器時代 | 射手・武器 | 未 |
+| `assets/empire/gear/g022.png` | 木盾 | 石器時代 | 歩兵・防具 | 未 |
+| `assets/empire/gear/g023.png` | 毛皮鎧 | 石器時代 | 歩兵・防具 | 未 |
+| `assets/empire/gear/g024.png` | 骨製鎧 | 石器時代 | 歩兵・防具 | 未 |
+| `assets/empire/gear/g025.png` | 革兜 | 石器時代 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g026.png` | 石矢 | 石器時代 | 射手・携行品 | 未 |
+| `assets/empire/gear/g027.png` | 矢筒 | 石器時代 | 射手・携行品 | 未 |
+| `assets/empire/gear/g028.png` | 狩猟用具 | 石器時代 | 射手・携行品 | 未 |
+| `assets/empire/gear/g029.png` | 携帯食料 | 石器時代 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g030.png` | 部族旗 | 石器時代 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g031.png` | 青銅剣 | 古代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g032.png` | 鉄剣 | 古代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g033.png` | 短剣 | 古代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g034.png` | 曲刀 | 古代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g035.png` | 青銅槍 | 古代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g036.png` | 鉄槍 | 古代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g037.png` | 長槍 | 古代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g038.png` | 鉄製投槍 | 古代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g039.png` | 青銅斧 | 古代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g040.png` | 戦鎚 | 古代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g041.png` | 戦斧 | 古代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g042.png` | 短弓 | 古代 | 射手・武器 | 未 |
+| `assets/empire/gear/g043.png` | 長弓 | 古代 | 射手・武器 | 未 |
+| `assets/empire/gear/g044.png` | 初期型弩 | 古代 | 射手・武器 | 未 |
+| `assets/empire/gear/g045.png` | 青銅鎧 | 古代 | 歩兵・防具 | 未 |
+| `assets/empire/gear/g046.png` | 鱗状鎧 | 古代 | 歩兵・防具 | 未 |
+| `assets/empire/gear/g047.png` | 鎖帷子 | 古代 | 歩兵・防具 | 未 |
+| `assets/empire/gear/g048.png` | 鉄製胸甲 | 古代 | 歩兵・防具 | 未 |
+| `assets/empire/gear/g049.png` | 青銅兜 | 古代 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g050.png` | 脛当て | 古代 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g051.png` | 腕当て | 古代 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g052.png` | 青銅盾 | 古代 | 歩兵・防具 | 未 |
+| `assets/empire/gear/g053.png` | 円盾 | 古代 | 歩兵・防具 | 未 |
+| `assets/empire/gear/g054.png` | 大盾 | 古代 | 歩兵・防具 | 未 |
+| `assets/empire/gear/g055.png` | 長方形盾 | 古代 | 歩兵・防具 | 未 |
+| `assets/empire/gear/g056.png` | 馬用革鎧 | 古代 | 騎兵・防具 | 未 |
+| `assets/empire/gear/g057.png` | 軍馬 | 古代 | 騎兵・携行品 | 未 |
+| `assets/empire/gear/g058.png` | 馬具 | 古代 | 騎兵・携行品 | 未 |
+| `assets/empire/gear/g059.png` | 鞍 | 古代 | 騎兵・携行品 | 未 |
+| `assets/empire/gear/g060.png` | 青銅矢 | 古代 | 射手・携行品 | 未 |
+| `assets/empire/gear/g061.png` | 鉄矢 | 古代 | 射手・携行品 | 未 |
+| `assets/empire/gear/g062.png` | 投石弾 | 古代 | 攻城・携行品 | 未 |
+| `assets/empire/gear/g063.png` | 軍団旗 | 古代 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g064.png` | 医療道具 | 古代 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g065.png` | 補給馬車 | 古代 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g066.png` | 攻城用工具 | 古代 | 攻城・携行品 | 未 |
+| `assets/empire/gear/g067.png` | 鋼鉄剣 | 中世 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g068.png` | ロングソード | 中世 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g069.png` | ショートソード | 中世 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g070.png` | 両手剣 | 中世 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g071.png` | 大剣 | 中世 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g072.png` | 両手斧 | 中世 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g073.png` | メイス | 中世 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g074.png` | フレイル | 中世 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g075.png` | ハルバード | 中世 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g076.png` | パイク | 中世 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g077.png` | 重騎槍 | 中世 | 騎兵・武器 | 未 |
+| `assets/empire/gear/g078.png` | 強化複合弓 | 中世 | 射手・武器 | 未 |
+| `assets/empire/gear/g079.png` | 弩 | 中世 | 射手・武器 | 未 |
+| `assets/empire/gear/g080.png` | 重弩 | 中世 | 射手・武器 | 未 |
+| `assets/empire/gear/g081.png` | 連弩 | 中世 | 射手・武器 | 未 |
+| `assets/empire/gear/g082.png` | 火槍 | 中世 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g083.png` | 初期型手銃 | 中世 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g084.png` | 強化革鎧 | 中世 | 歩兵・防具 | 未 |
+| `assets/empire/gear/g085.png` | 布製防具 | 中世 | 歩兵・防具 | 未 |
+| `assets/empire/gear/g086.png` | 鱗甲 | 中世 | 歩兵・防具 | 未 |
+| `assets/empire/gear/g087.png` | 胸甲 | 中世 | 歩兵・防具 | 未 |
+| `assets/empire/gear/g088.png` | 全身板金鎧 | 中世 | 歩兵・防具 | 未 |
+| `assets/empire/gear/g089.png` | 鉄兜 | 中世 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g090.png` | グレートヘルム | 中世 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g091.png` | バシネット | 中世 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g092.png` | 鋼鉄製腕当て | 中世 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g093.png` | 鋼鉄製脛当て | 中世 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g094.png` | 木製盾 | 中世 | 歩兵・防具 | 未 |
+| `assets/empire/gear/g095.png` | 鉄製盾 | 中世 | 歩兵・防具 | 未 |
+| `assets/empire/gear/g096.png` | カイトシールド | 中世 | 歩兵・防具 | 未 |
+| `assets/empire/gear/g097.png` | ヒーターシールド | 中世 | 歩兵・防具 | 未 |
+| `assets/empire/gear/g098.png` | パヴィース | 中世 | 歩兵・防具 | 未 |
+| `assets/empire/gear/g099.png` | 軽軍馬 | 中世 | 騎兵・携行品 | 未 |
+| `assets/empire/gear/g100.png` | 重軍馬 | 中世 | 騎兵・携行品 | 未 |
+| `assets/empire/gear/g101.png` | 精鋭軍馬 | 中世 | 騎兵・携行品 | 未 |
+| `assets/empire/gear/g102.png` | 鐙 | 中世 | 騎兵・携行品 | 未 |
+| `assets/empire/gear/g103.png` | 強化鞍 | 中世 | 騎兵・携行品 | 未 |
+| `assets/empire/gear/g104.png` | 鉄製馬蹄 | 中世 | 騎兵・携行品 | 未 |
+| `assets/empire/gear/g105.png` | 鋼鉄矢 | 中世 | 射手・携行品 | 未 |
+| `assets/empire/gear/g106.png` | 火矢 | 中世 | 射手・携行品 | 未 |
+| `assets/empire/gear/g107.png` | 弩矢 | 中世 | 射手・携行品 | 未 |
+| `assets/empire/gear/g108.png` | 徹甲矢 | 中世 | 射手・携行品 | 未 |
+| `assets/empire/gear/g109.png` | 攻城用石弾 | 中世 | 攻城・携行品 | 未 |
+| `assets/empire/gear/g110.png` | 軍旗 | 中世 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g111.png` | 角笛 | 中世 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g112.png` | 野戦医療具 | 中世 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g113.png` | 火縄銃 | 火薬時代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g114.png` | 車輪式銃 | 火薬時代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g115.png` | フリントロック銃 | 火薬時代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g116.png` | マスケット銃 | 火薬時代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g117.png` | 前装ライフル | 火薬時代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g118.png` | カービン銃 | 火薬時代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g119.png` | 拳銃 | 火薬時代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g120.png` | 手榴弾 | 火薬時代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g121.png` | 騎兵銃 | 火薬時代 | 騎兵・武器 | 未 |
+| `assets/empire/gear/g122.png` | サーベル | 火薬時代 | 騎兵・武器 | 未 |
+| `assets/empire/gear/g123.png` | 騎兵槍 | 火薬時代 | 騎兵・武器 | 未 |
+| `assets/empire/gear/g124.png` | レイピア | 火薬時代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g125.png` | 銃剣 | 火薬時代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g126.png` | 軽量大砲 | 火薬時代 | 攻城・武器 | 未 |
+| `assets/empire/gear/g127.png` | 重量大砲 | 火薬時代 | 攻城・武器 | 未 |
+| `assets/empire/gear/g128.png` | 榴弾砲 | 火薬時代 | 攻城・武器 | 未 |
+| `assets/empire/gear/g129.png` | 臼砲 | 火薬時代 | 攻城・武器 | 未 |
+| `assets/empire/gear/g130.png` | 軍服 | 火薬時代 | 歩兵・防具 | 未 |
+| `assets/empire/gear/g131.png` | 強化軍服 | 火薬時代 | 歩兵・防具 | 未 |
+| `assets/empire/gear/g132.png` | 革製胸当て | 火薬時代 | 歩兵・防具 | 未 |
+| `assets/empire/gear/g133.png` | 鋼鉄製胸甲 | 火薬時代 | 歩兵・防具 | 未 |
+| `assets/empire/gear/g134.png` | 胸甲騎兵用鎧 | 火薬時代 | 騎兵・防具 | 未 |
+| `assets/empire/gear/g135.png` | 軽量馬鎧 | 火薬時代 | 騎兵・防具 | 未 |
+| `assets/empire/gear/g136.png` | 軍帽 | 火薬時代 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g137.png` | 鉄製軍帽 | 火薬時代 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g138.png` | 防護手袋 | 火薬時代 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g139.png` | 黒色火薬 | 火薬時代 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g140.png` | 鉛弾 | 火薬時代 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g141.png` | 紙製薬莢 | 火薬時代 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g142.png` | 弾薬箱 | 火薬時代 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g143.png` | 砲弾 | 火薬時代 | 攻城・携行品 | 未 |
+| `assets/empire/gear/g144.png` | 榴弾 | 火薬時代 | 攻城・携行品 | 未 |
+| `assets/empire/gear/g145.png` | 散弾 | 火薬時代 | 攻城・携行品 | 未 |
+| `assets/empire/gear/g146.png` | 軍用望遠鏡 | 火薬時代 | 射手・携行品 | 未 |
+| `assets/empire/gear/g147.png` | 測距器 | 火薬時代 | 射手・携行品 | 未 |
+| `assets/empire/gear/g148.png` | 軍楽器 | 火薬時代 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g149.png` | 野戦医療箱 | 火薬時代 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g150.png` | 軍用馬車 | 火薬時代 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g151.png` | 補給物資 | 火薬時代 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g152.png` | 砲車 | 火薬時代 | 攻城・携行品 | 未 |
+| `assets/empire/gear/g153.png` | 塹壕構築用具 | 火薬時代 | 攻城・携行品 | 未 |
+| `assets/empire/gear/g154.png` | ボルトアクションライフル | 産業時代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g155.png` | 半自動小銃 | 産業時代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g156.png` | 自動小銃 | 産業時代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g157.png` | 短機関銃 | 産業時代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g158.png` | 対戦車手榴弾 | 産業時代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g159.png` | 対戦車ライフル | 産業時代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g160.png` | 対戦車ロケット | 産業時代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g161.png` | 火炎放射器 | 産業時代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g162.png` | 軍用散弾銃 | 産業時代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g163.png` | 軽機関銃 | 産業時代 | 射手・武器 | 未 |
+| `assets/empire/gear/g164.png` | 重機関銃 | 産業時代 | 射手・武器 | 未 |
+| `assets/empire/gear/g165.png` | 狙撃銃 | 産業時代 | 射手・武器 | 未 |
+| `assets/empire/gear/g166.png` | 軍刀 | 産業時代 | 歩兵・武器 | 未 |
+| `assets/empire/gear/g167.png` | 迫撃砲 | 産業時代 | 攻城・武器 | 未 |
+| `assets/empire/gear/g168.png` | 対戦車砲 | 産業時代 | 攻城・武器 | 未 |
+| `assets/empire/gear/g169.png` | 高射砲 | 産業時代 | 攻城・武器 | 未 |
+| `assets/empire/gear/g170.png` | 戦車砲 | 産業時代 | 騎兵・武器 | 未 |
+| `assets/empire/gear/g171.png` | 防寒軍服 | 産業時代 | 歩兵・防具 | 未 |
+| `assets/empire/gear/g172.png` | 迷彩服 | 産業時代 | 歩兵・防具 | 未 |
+| `assets/empire/gear/g173.png` | 鋼鉄製ヘルメット | 産業時代 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g174.png` | ガスマスク | 産業時代 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g175.png` | 軍用ブーツ | 産業時代 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g176.png` | 防弾胸甲 | 産業時代 | 歩兵・防具 | 未 |
+| `assets/empire/gear/g177.png` | 防弾ベスト | 産業時代 | 歩兵・防具 | 未 |
+| `assets/empire/gear/g178.png` | 戦車用軽装甲 | 産業時代 | 騎兵・防具 | 未 |
+| `assets/empire/gear/g179.png` | 戦車用標準装甲 | 産業時代 | 騎兵・防具 | 未 |
+| `assets/empire/gear/g180.png` | 戦車用重装甲 | 産業時代 | 騎兵・防具 | 未 |
+| `assets/empire/gear/g181.png` | 増加装甲 | 産業時代 | 騎兵・防具 | 未 |
+| `assets/empire/gear/g182.png` | 小銃弾 | 産業時代 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g183.png` | 発煙弾 | 産業時代 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g184.png` | 機関銃弾 | 産業時代 | 射手・携行品 | 未 |
+| `assets/empire/gear/g185.png` | 徹甲弾 | 産業時代 | 攻城・携行品 | 未 |
+| `assets/empire/gear/g186.png` | 迫撃砲弾 | 産業時代 | 攻城・携行品 | 未 |
+| `assets/empire/gear/g187.png` | 戦車砲弾 | 産業時代 | 騎兵・携行品 | 未 |
+| `assets/empire/gear/g188.png` | 軍用燃料 | 産業時代 | 騎兵・携行品 | 未 |
+| `assets/empire/gear/g189.png` | 予備部品 | 産業時代 | 騎兵・携行品 | 未 |
+| `assets/empire/gear/g190.png` | 修理工具 | 産業時代 | 騎兵・携行品 | 未 |
+| `assets/empire/gear/g191.png` | 無線機 | 産業時代 | 射手・携行品 | 未 |
+| `assets/empire/gear/g192.png` | 双眼鏡 | 産業時代 | 射手・携行品 | 未 |
+| `assets/empire/gear/g193.png` | 照準器 | 産業時代 | 射手・携行品 | 未 |
+| `assets/empire/gear/g194.png` | 測距儀 | 産業時代 | 射手・携行品 | 未 |
+| `assets/empire/gear/g195.png` | 携帯医療箱 | 産業時代 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g196.png` | 野戦調理器具 | 産業時代 | 歩兵・携行品 | 未 |
+| `assets/empire/gear/g197.png` | 軍用テント | 産業時代 | 歩兵・携行品 | 未 |
+
 ## そのまま使える依頼文
 
-> EMPIRE_ART_SPEC.md を読み、「地域の施設」「娯楽品のアイコン」の優先Aで「未」のものを作ってください。まず fac/lumber.png と goods/ale.png の2枚だけ作って見せ、OKが出たら残り（区画のマスを含む）を進めてください。画像を置いたら assets/empire/list.js に名前を足し、状態を「済」にしてください。assets/ と EMPIRE_ART_SPEC.md 以外は変更しないでください。
+> 作業の前に最新の main を取得し、AGENTS.md と EMPIRE_ART_SPEC.md を読んでください。「産業品と新しい資源のアイコン」と「装備の絵」で状態が「未」のものを作ります。まず goods/cloth.png、gear/g001.png、gear/g012.png の3枚だけ作って見せ、OKが出たら時代ごとに残りを進めてください。画像を置いたら assets/empire/list.js に名前を足し、表の状態を「済」にしてください。いまゲーム担当が js/ css/ *.html tests/ を同時に変更しているので、変更してよいのは assets/ と、この表の「状態」列だけです。push の前に main を取り直して merge し、force push はしないでください。

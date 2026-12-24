@@ -210,6 +210,9 @@
   const resetDesk = (id=0, page='roster') => { desk = {id,page,pick:{},batch:1,draft:''}; };
   resetDesk();
   const gearArt = k => {
+    // 1つずつの絵（assets/empire/gear/）があればそれを使う。開いた画面の分だけ読み込まれる
+    const own='gear/g'+String(Object.keys(E.GEAR).indexOf(k)+1).padStart(3,'0');
+    if ((G.EMPIRE_ART||[]).includes(own)) return `<i class="weapon own" aria-hidden="true" style="background-image:url(assets/empire/${own}.png)"></i>`;
     const g=E.GEAR[k], matched=E.GEAR_ART.indexOf(k);
     const i=matched>=0?matched:g.slot===2?(g.ammo?10:2):g.slot===1?(g.role==='cav'?8:g.era>=2?7:3):
       g.firearm?9:({inf:0,rng:4,cav:5,sie:6})[g.role];

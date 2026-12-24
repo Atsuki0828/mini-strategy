@@ -107,6 +107,6 @@
     paint(el) { const [t, a, b, c] = el.dataset.art.split('|'), i = X[t](a, t === 'unit' ? +b : b, c), x = el.getContext('2d'); x.clearRect(0, 0, el.width, el.height); x.imageSmoothingQuality = 'high'; if (i) x.drawImage(i, 0, 0, el.width, el.height); },
     all(root) { root.querySelectorAll('[data-art]').forEach(X.paint); },
     /* 既存の絵と追加の絵をすべて読み終えてから始める */
-    load(done) { const jobs = A.keys.map(k => ['a', k, k.startsWith('../') ? k.slice(3) + '.png' : 'assets/' + k + '.png']).concat((G.EMPIRE_ART || []).map(k => ['e', k, 'assets/empire/' + k + '.png'])); jobs.push(['e','regalia','assets/empire/regalia.webp']); let n = jobs.length; const end = () => { if (!--n) done(); }; for (const [t, k, src] of jobs) { const i = new Image(); i.onload = () => { if (t === 'a') { A.put(k, i); } else real[k] = i; end(); }; i.onerror = end; i.src = src; } },
+    load(done) { const jobs = A.keys.map(k => ['a', k, k.startsWith('../') ? k.slice(3) + '.png' : 'assets/' + k + '.png']).concat((G.EMPIRE_ART || []).filter(k => !k.startsWith('gear/')).map(k => ['e', k, 'assets/empire/' + k + '.png'])); jobs.push(['e','regalia','assets/empire/regalia.webp']); let n = jobs.length; const end = () => { if (!--n) done(); }; for (const [t, k, src] of jobs) { const i = new Image(); i.onload = () => { if (t === 'a') { A.put(k, i); } else real[k] = i; end(); }; i.onerror = end; i.src = src; } },
   };
 })(globalThis.MS);

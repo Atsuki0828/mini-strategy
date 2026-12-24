@@ -66,6 +66,7 @@ body.empire {
 .manoeuvre small{display:block}
 .manoeuvre canvas{width:52px;height:52px}
 .weapon{display:block;width:54px;height:54px;background:url(../assets/empire/arsenal.webp) no-repeat;background-size:400% 300%;filter:drop-shadow(0 3px 3px #080d14)}
+.weapon.own{background-size:contain;background-position:center}
 .mqueue,.muster,.equipment-list{overflow:auto;max-height:clamp(238px,39vh,460px);scrollbar-color:var(--brass) #0e1826;scrollbar-width:thin}
 .mqueue{max-height:210px}
 .equipment-item,.mqueue>div,.casualties{

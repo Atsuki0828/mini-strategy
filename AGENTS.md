@@ -2,7 +2,8 @@
 
 - **画像担当（ChatGPT / Codex）**：`assets/` と `ART_SPEC.md`・`EMPIRE_ART_SPEC.md` の「状態」列だけを変更する。防衛モードの絵は `ART_SPEC.md`、国家モードの絵は `EMPIRE_ART_SPEC.md` を先に読むこと。
 - **ゲーム担当（Claude）**：`js/` `css/` `index.html` `empire.html` `tests/` を変更する。`assets/` の画像は描き替えない。
-- 作業前に必ず最新を取得し、二人同時に作業しない。
+- 作業前と push の前に必ず最新を取得して merge する。force push はしない。
+- 自分の担当の場所だけを変更するなら、同時に作業してよい。相手の担当に変更が要るときは、直さずに依頼者へ伝える。
 
 ## ゲーム側の決まり
 
