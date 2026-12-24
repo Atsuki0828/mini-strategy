@@ -66,3 +66,10 @@ test('新大陸：旧大陸の国と接触するまで騎兵を研究できな�
 test('占領：戦っていない国の土地を敵から奪ったら、持ち主に戻る', () => { const w = new G.World({ seed: 5, spectate: 1 }), r = w.s.nat[1].cap; w.s.war = [{ id: 1, a: [0], d: [1], t: 0, sc: 0 }, { id: 2, a: [2], d: [0], t: 0, sc: 0 }]; w.recalc(); w.capture(r, 0); ok.equal(w.s.reg[r].occ, 0); w.capture(r, 2); ok.equal(w.s.reg[r].occ, -1); ok.equal(w.s.reg[r].own, 1); });
 test('外交：属国を自由にしても友好は下がらず、双方に停戦がつく', () => { const w = new G.World({ seed: 5, spectate: 1 }); w.s.nat[1].lord = 0; w.recalc(); const v = w.s.nat[0].rel[1]; w.cancel(0, 1, 'lord'); ok.equal(w.s.nat[1].lord, -1); ok.equal(w.s.nat[0].rel[1], v); ok.ok(w.dipError(0, 1, 'war')); w.s.nat[1].lord = 0; w.cancel(1, 0, 'lord'); ok.equal(w.s.nat[0].rel[1], v - 25); });
 test('働き手：手で決めた施設は自動配置が変えず、割り振り直すと元に戻る', () => { const w = new G.World({ seed: 5, size: 's' }), r = w.s.nat[0].cap, g = w.s.reg[r]; const j = g.f.findIndex(f => f.w > 0); g.f[j].w = Math.max(1, g.f[j].w); const a = g.f[j].w; ok.equal(w.work(0, r, j, -1), null); for (let k = 0; k < 40; k++) w.fill(r); ok.equal(g.f[j].w, a - 1); for (let k = 0; k < 60; k++) w.tick(); ok.ok(g.f[j].w <= a - 1); w.assign(r); ok.ok(!g.f.some(f => f.m)); });
+
+test('list.js に書いた絵は、決まった形式のファイルがある', () => {
+  const fs = require('node:fs'), path = require('node:path'), root = path.join(__dirname, '..', 'assets', 'empire');
+  require('../assets/empire/list.js');
+  const lost = globalThis.MS.EMPIRE_ART.filter((k) => !fs.existsSync(path.join(root, k + (/^battle\/(ground|zone|trench|ditch)/.test(k) ? '.jpg' : '.png'))));
+  require('node:assert').deepStrictEqual(lost, []);
+});

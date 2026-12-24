@@ -336,3 +336,49 @@
 ## そのまま使える依頼文
 
 > 作業の前に最新の main を取得し、AGENTS.md と EMPIRE_ART_SPEC.md を読んでください。「産業品と新しい資源のアイコン」と「装備の絵」で状態が「未」のものを作ります。まず goods/cloth.png、gear/g001.png、gear/g012.png の3枚だけ作って見せ、OKが出たら時代ごとに残りを進めてください。画像を置いたら assets/empire/list.js に名前を足し、表の状態を「済」にしてください。いまゲーム担当が js/ css/ *.html tests/ を同時に変更しているので、変更してよいのは assets/ と、この表の「状態」列だけです。push の前に main を取り直して merge し、force push はしないでください。
+
+## 3D戦場の地面と木（新規）
+
+指揮する戦闘の地形です。置いて `list.js` に `'battle/ground_plain'` のように足すと反映されます。1枚ずつでも動きます。木だけは、その地形で使う木がそろってから絵に切り替わります（平原・森・湿地は広葉樹と針葉樹の2枚、丘・山は針葉樹、砂漠は枯れ木）。
+
+地面の絵（**JPG**、512×512、1枚150KB以下）の決まり：
+
+- 真上から見た絵。**上下左右の端がつながること**。
+- 手描き風で、模様は細かく、明暗の差は小さく。上に立つ小さな兵（画面で10〜20px）が見分けられることを最優先する。
+- 影、光の向き、大きな岩や木など目立つ物は描かない（くり返しが目立つため）。
+- 1枚がゲーム内の約24m（`ground_*`）、約14m（`zone_*`）、約5m（`trench` `ditch`）になる。
+
+| ファイル | 内容 | 状態 |
+|---|---|---|
+| `assets/empire/battle/ground_plain.jpg` | 平原の草地（黄緑寄り） | 未 |
+| `assets/empire/battle/ground_forest.jpg` | 森の地方の下草（深めの緑） | 未 |
+| `assets/empire/battle/ground_hill.jpg` | 丘の地方の乾いた草と小石 | 未 |
+| `assets/empire/battle/ground_mountain.jpg` | 山の地方の岩がちな地面（灰茶） | 未 |
+| `assets/empire/battle/ground_desert.jpg` | 砂漠の砂と風紋 | 未 |
+| `assets/empire/battle/ground_marsh.jpg` | 湿地の湿った草と泥（暗い緑茶） | 未 |
+| `assets/empire/battle/zone_forest.jpg` | 林の下の落ち葉と土（平原より暗い） | 未 |
+| `assets/empire/battle/zone_hill.jpg` | 小高い丘の上の、明るい草と土（平原と見分けがつく色） | 未 |
+| `assets/empire/battle/zone_mud.jpg` | ぬかるみと浅い水たまり | 未 |
+| `assets/empire/battle/trench.jpg` | 掘り返した土の塹壕の底と踏み板 | 未 |
+| `assets/empire/battle/ditch.jpg` | 対戦車壕の深い土（塹壕より暗い） | 未 |
+
+木の絵（**PNG、背景透過**、256×320、1枚80KB以下）は、真横から見た1本の木。根元が下端の中央に接し、枝葉は枠の中に収める。地面や影は描かない。縁に白や黒のにじみを残さない。
+
+| ファイル | 内容 | 状態 |
+|---|---|---|
+| `assets/empire/battle/tree_broad.png` | 広葉樹 | 未 |
+| `assets/empire/battle/tree_pine.png` | 針葉樹 | 未 |
+| `assets/empire/battle/tree_dry.png` | 砂漠の低い枯れ木や灌木 | 未 |
+
+## 仮の絵で出ている施設（新規）
+
+128×128 px、背景透過。画風と向きは「地域の施設」と同じ。今は採取場や流用の絵を出しています。`list.js` には `'fac/well'` のように足します。
+
+| ファイル | 名前 | 内容 | 状態 |
+|---|---|---|---|
+| `assets/empire/fac/well.png` | 油井・ゴム農園 | 木組みの油井やぐらと、隣に樹液を採るゴムの木 | 未 |
+| `assets/empire/fac/mcloth.png` | 織物工場 | 織り機と色布を干した小屋 | 未 |
+| `assets/empire/fac/mpowder.png` | 火薬工場 | 石壁の離れ小屋と火薬の樽 | 未 |
+| `assets/empire/fac/mmachine.png` | 機械工場 | れんがの工場、大きな歯車と煙突 | 未 |
+| `assets/empire/fac/msteel.png` | 製鉄所 | 高炉と赤く光る湯、鋼材の山 | 未 |
+| `assets/empire/fac/mfert.png` | 肥料工場 | タンクと配管、積んだ肥料の袋 | 未 |
