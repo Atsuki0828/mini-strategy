@@ -57,8 +57,11 @@
       s.environment = new T.PMREMGenerator(r).fromScene(new T.RoomEnvironment(), 0.04).texture;
       s.background = new T.Color(0x9bb8d3); s.fog = new T.Fog(0x9bb8d3, 600, 2000);
       this.std = (o) => new T.MeshStandardMaterial(Object.assign({ roughness: 1, envMapIntensity: 0.25 }, o));
+      /* 地面と木の絵は、描かれた色のまま見せる（明るさの補正を通すと白くなる） */
+      this.dim = (hex) => new T.Color(hex).multiplyScalar(0.46); // 日なたの明るさを差し引く
+      this.pic = (o) => this.std(Object.assign({ toneMapped: false, envMapIntensity: 0 }, o, { color: this.dim(o.color ?? 0xffffff) }));
       const map = this.plainMap = grass(); map.repeat.set(180, 180);
-      this.floor = new T.Mesh(new T.PlaneGeometry(3200, 3200), this.std({ map }));
+      this.floor = new T.Mesh(new T.PlaneGeometry(3200, 3200), this.pic({ map }));
       this.floor.rotation.x = -Math.PI / 2; this.floor.receiveShadow = true; s.add(this.floor);
       s.add(new T.HemisphereLight(0xcfe2ff, 0x52462c, 0.95));
       this.sun = new T.DirectionalLight(0xfff0d0, 2.4);
@@ -112,12 +115,12 @@
       const b = this.b, g = this.land, X = b.X, Z = b.Z, rand = G.rng(b.seed + 77), d = this.dummy;
       const soil = tex('ground_' + b.land), fm = this.floor.material;
       if (soil) soil.repeat.set(133, 133); // 1枚が約24m
-      fm.map = soil || this.plainMap; fm.color.setHex(soil ? 0xffffff : GROUND[b.land] || GROUND.plain); fm.needsUpdate = true;
+      fm.map = soil || this.plainMap; fm.color.copy(this.dim(soil ? 0xffffff : GROUND[b.land] || GROUND.plain)); fm.needsUpdate = true;
       /* 兵の姿を隠さないように、地形の木は少し透かす。絵がないときは円すい */
       const trunk = new T.PlaneGeometry(1, 1).translate(0, 0.5, 0);
       const picture = (name, list, opacity) => { // list: {x, z, h}。十字に組んだ2枚の板
         const map = tex(name, 'png'); if (!map || !list.length) return false;
-        for (const turn of [0, Math.PI / 2]) add(trunk.clone(), this.std({ map, alphaTest: 0.35, side: T.DoubleSide, transparent: opacity < 1, opacity }), list.length, (i) => { const t = list[i]; d.position.set(t.x, 0, t.z); d.rotation.y = turn + i * 2.4; d.scale.set(t.h * 0.75, t.h, 1); });
+        for (const turn of [0, Math.PI / 2]) add(trunk.clone(), this.pic({ map, alphaTest: 0.35, side: T.DoubleSide, transparent: opacity < 1, opacity }), list.length, (i) => { const t = list[i]; d.position.set(t.x, 0, t.z); d.rotation.y = turn + i * 2.4; d.scale.set(t.h * 0.75, t.h, 1); });
         return true;
       };
       const kinds = b.land === 'desert' ? ['tree_dry'] : b.land === 'mountain' || b.land === 'hill' ? ['tree_pine'] : ['tree_broad', 'tree_pine'];
@@ -137,14 +140,14 @@
       b.zones.forEach((zone, i) => {
         if (zone.w) { // 塹壕・鉄条網・対戦車壕
           const map = zone.type === 'wire' ? null : tex(zone.type);
-          const strip = new T.Mesh(tile(new T.PlaneGeometry(zone.d, zone.w), zone.d, zone.w, 5), this.std({ map, alphaMap: edge(false), color: map ? 0xffffff : ZONE[zone.type], transparent: true, opacity: zone.type === 'wire' ? 0.45 : 0.95, depthWrite: false }));
+          const strip = new T.Mesh(tile(new T.PlaneGeometry(zone.d, zone.w), zone.d, zone.w, 5), this.pic({ map, alphaMap: edge(false), color: map ? 0xffffff : ZONE[zone.type], transparent: true, opacity: zone.type === 'wire' ? 0.45 : 0.95, depthWrite: false }));
           strip.rotation.x = -Math.PI / 2; strip.position.set(zone.x, 0.05 + i * 0.002, zone.z); strip.receiveShadow = true; g.add(strip);
           if (zone.type === 'wire') add(new T.BoxGeometry(0.12, 1.1, 0.12), this.std({ color: 0x4b3a28 }), Math.floor(zone.w / 2.2) * 2, (k) => { const row = k % 2; d.position.set(zone.x + (row ? 1.6 : -1.6), 0.55, zone.z - zone.w / 2 + (k >> 1) * 2.2 + row * 1.1); });
           else for (const side of [-1, 1]) add(new T.BoxGeometry(0.9, 0.55, 2.3), this.std({ color: 0x8a7450 }), Math.floor(zone.w / 2.4), (k) => { d.position.set(zone.x + side * zone.d / 2, 0.25, zone.z - zone.w / 2 + 1.2 + k * 2.4); });
           return;
         }
         const map = tex('zone_' + zone.type), r = zone.r * 1.08; // ぼかす分だけ少し大きく
-        const disc = new T.Mesh(tile(new T.CircleGeometry(r, 40), 2 * r, 2 * r, 14), this.std({ map, alphaMap: edge(true), color: map ? 0xffffff : ZONE[zone.type], transparent: true, opacity: 0.95, depthWrite: false }));
+        const disc = new T.Mesh(tile(new T.CircleGeometry(r, 40), 2 * r, 2 * r, 14), this.pic({ map, alphaMap: edge(true), color: map ? 0xffffff : ZONE[zone.type], transparent: true, opacity: 0.95, depthWrite: false }));
         disc.rotation.x = -Math.PI / 2; disc.position.set(zone.x, 0.03 + i * 0.002, zone.z); disc.receiveShadow = true; g.add(disc);
         if (zone.type === 'mud') return;
         const inside = () => { const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * zone.r; d.position.set(zone.x + Math.sin(a) * r, 0, zone.z + Math.cos(a) * r); };
@@ -172,6 +175,12 @@
     }
     look(x, z) { this.cam.x = x; this.cam.z = z; }
     zoom(k) { this.cam.dist = Math.max(8, Math.min(600, this.cam.dist * k)); }
+    /* 画面の (x0,y0) にあった地面が (x1,y1) に来るように動かす。間に do_ を行えば、その点を中心に拡大・回転する */
+    grab(x0, y0, x1, y1, do_) {
+      this.place(); const a = this.ground(x0, y0), far = this.cam.dist * 3; if (do_) { do_(); this.place(); } const b = this.ground(x1, y1), c = this.cam;
+      if (a && b && Math.hypot(a.x - c.x, a.z - c.z) < far && Math.hypot(b.x - c.x, b.z - c.z) < far) { c.x += a.x - b.x; c.z += a.z - b.z; } else this.pan(x1 - x0, y1 - y0); // 空や遠すぎる地面をつかんだとき
+      this.bound();
+    }
     pan(dx, dy) {
       const c = this.cam, k = c.dist * 1.1 / Math.max(300, this.cv.clientHeight), sy = Math.sin(c.yaw), cy = Math.cos(c.yaw);
       c.x += (cy * dx + sy * dy) * k; c.z += (-sy * dx + cy * dy) * k;
@@ -195,16 +204,18 @@
       this.camera.setViewOffset(w, h, 0, (this.pad.bottom - this.pad.top) / 2, w, h);
     }
 
-    /* ---- 入力: 1本指で移動、2本指で拡大と回転。右ドラッグで回転、ホイールで拡大 ---- */
+    /* ---- 入力: 1本指で移動。2本指は、つまむ・ひねる・ずらすで拡大・回転・移動、そろえて上下で見下ろす角度。右ドラッグで回転、ホイールで拡大 ---- */
     input() {
       const cv = this.cv, P = new Map();
       let g = null;
+      const span = () => { const [a, c] = [...P.values()]; return { d: Math.max(1, Math.hypot(a.x - c.x, a.y - c.y)), a: Math.atan2(c.y - a.y, c.x - a.x), mx: (a.x + c.x) / 2, my: (a.y + c.y) / 2 }; }, near = (v) => Math.atan2(Math.sin(v), Math.cos(v));
+      const pair = () => { const q = span(), [a, c] = [...P.values()]; return { two: true, ...q, d0: q.d, a0: q.a, y1: a.y, y2: c.y, mode: null, spin: false }; };
       cv.addEventListener('contextmenu', (e) => e.preventDefault());
       cv.addEventListener('pointerdown', (e) => {
         if (!this.b || !this.hooks.enabled()) return;
         try { cv.setPointerCapture(e.pointerId); } catch (x) { /* 合成イベント */ }
         P.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        if (P.size === 2) { const [a, c] = [...P.values()]; g = { two: true, d: Math.hypot(a.x - c.x, a.y - c.y), a: Math.atan2(c.y - a.y, c.x - a.x), my: (a.y + c.y) / 2 }; return; }
+        if (P.size > 1) { g = pair(); return; }
         g = { x: e.clientX, y: e.clientY, moved: false, right: e.button === 2, mid: e.button === 1 };
       });
       cv.addEventListener('pointermove', (e) => {
@@ -212,23 +223,39 @@
         const o = P.get(e.pointerId); P.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (g.two) {
           if (P.size < 2) return;
-          const [a, c] = [...P.values()], d = Math.hypot(a.x - c.x, a.y - c.y), ang = Math.atan2(c.y - a.y, c.x - a.x), my = (a.y + c.y) / 2;
-          this.zoom(g.d / Math.max(1, d)); this.turn(Math.atan2(Math.sin(ang - g.a), Math.cos(ang - g.a)), (my - g.my) * 0.004);
-          Object.assign(g, { d, a: ang, my }); return;
+          const q = span(), [a, c] = [...P.values()];
+          if (!g.mode) { // 動かし始めの形で、角度を変えるのか、つまんで動かすのかを決める
+            const u = a.y - g.y1, v = c.y - g.y2;
+            if (Math.abs(q.d - g.d0) > 14 || Math.abs(near(q.a - g.a0)) > 0.14) g.mode = 'pinch';
+            else if (Math.abs(u) > 12 && Math.abs(v) > 12 && u * v > 0 && Math.abs(Math.cos(q.a)) > 0.6) g.mode = 'tilt';
+            else if (Math.hypot(q.mx - g.mx, q.my - g.my) > 16) g.mode = 'pinch';
+            else return;
+            Object.assign(g, q); return;
+          }
+          if (g.mode === 'tilt') this.turn(0, (q.my - g.my) * 0.005);
+          else {
+            if (!g.spin && Math.abs(near(q.a - g.a0)) > 0.2) { g.spin = true; g.a = q.a; } // 少しのひねりでは回さない
+            const turn = g.spin ? near(q.a - g.a) : 0;
+            this.grab(g.mx, g.my, q.mx, q.my, () => { this.zoom(g.d / q.d); this.turn(turn, 0); });
+          }
+          Object.assign(g, q); return;
         }
         if (!g.moved && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 9) return;
         g.moved = true;
         const dx = e.clientX - o.x, dy = e.clientY - o.y;
-        if (g.right || g.mid) this.turn(-dx * 0.008, dy * 0.006); else this.pan(dx, dy);
+        if (g.right || g.mid || this.b.hero) this.turn(-dx * 0.008, dy * 0.006); /* 1兵の操作中は視点がついて行くので、指1本で見回す */ else this.grab(o.x, o.y, e.clientX, e.clientY);
       });
       const up = (e) => {
         if (!P.delete(e.pointerId) || !g) return;
-        if (g.two) { if (!P.size) g = null; return; }
+        if (g.two) { // 1本残ったら、そのまま移動を続けられる
+          if (P.size > 1) g = pair(); else if (P.size) { const [q] = P.values(); g = { x: q.x, y: q.y, moved: true }; } else g = null;
+          return;
+        }
         if (e.type === 'pointerup' && !g.moved && this.hooks.enabled()) this.tap(e.clientX, e.clientY, g.right);
         g = null;
       };
       cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-      cv.addEventListener('wheel', (e) => { e.preventDefault(); if (this.b) this.zoom(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
+      cv.addEventListener('wheel', (e) => { e.preventDefault(); if (this.b) this.grab(e.clientX, e.clientY, e.clientX, e.clientY, () => this.zoom(Math.exp(e.deltaY * 0.0012))); }, { passive: false });
     }
     ground(x, y) {
       const r = this.cv.getBoundingClientRect();
