@@ -79,7 +79,7 @@
     /* 働き手を d 人増やす（減らすなら負） */
     work(i, r, j, d) {
       const g = this.s.reg[r], f = g.f[j]; if (g.own !== i || g.occ >= 0) return '自国の土地ではありません'; if (!f) return 'ありません'; if (f.b) return '建設中です'; const S = E.FAC[f.k].slots;
-      if (d > 0) { if (f.w >= S) return `働き手は${S}人までです`; if (this.busy(r) >= this.jobs(r)) return '手の空いた住民がいません'; } if (d < 0 && f.w <= 0) return '働き手がいません'; f.w = clamp(f.w + d, 0, S); return null;
+      if (d > 0) { if (f.w >= S) return `働き手は${S}人までです`; if (this.busy(r) >= this.jobs(r)) return '手の空いた住民がいません'; } if (d < 0 && f.w <= 0) return '働き手がいません'; f.w = clamp(f.w + d, 0, S); f.m = 1; return null; // m: 手で決めた施設。自動配置は触らない
     },
     setGov(i, r, k) { const g = this.s.reg[r]; if (g.own !== i) return '自国の土地ではありません'; if (k && this.s.nat[i].cap === r && i === this.s.me) return '首都は自分で治めます'; g.gov = k || null; if (k) this.govern(r, true); return null; },
     /* 人口が減ったら、最後に割り振った所から働き手を外す */
@@ -133,14 +133,14 @@
     /* 働き手を値打ちの高い施設から順に割り振る */
     assign(r, V) {
       const g = this.s.reg[r], i = g.own; if (i < 0 || g.occ >= 0) return; V = V || this.want(i, g.gov || 'bal'); const F = this.fm(r), l = [], cnt = {};
-      g.f.forEach((f, j) => { f.w = 0; if (f.b || !E.FAC[f.k].slots) return; const v = f.k === 'camp' ? (g.rq.length ? .3 : -1) : this.jobValue(r, f.k, F[j], V); if (v > 0) l.push({ v, j, o: this.outKey(r, f.k) || f.k }); });
+      g.f.forEach((f, j) => { f.w = 0; delete f.m; if (f.b || !E.FAC[f.k].slots) return; const v = f.k === 'camp' ? (g.rq.length ? .3 : -1) : this.jobValue(r, f.k, F[j], V); if (v > 0) l.push({ v, j, o: this.outKey(r, f.k) || f.k }); });
       // 1人ずつ、いま一番値打ちのある所へ。同じ品物ばかりにならないよう、人が増えるほど値打ちを下げる
       for (let left = this.jobs(r); left > 0; left--) { let b = null, bv = 0; for (const c of l) { if (g.f[c.j].w >= E.FAC[g.f[c.j].k].slots) continue; const v = c.v / (1 + .12 * (cnt[c.o] || 0)); if (v > bv) { bv = v; b = c; } } if (!b) break; g.f[b.j].w++; cnt[b.o] = (cnt[b.o] || 0) + 1; } return null;
     },
     /* 自分で治める地域：増えた住民を、今の割り振りは変えずに空いている枠へ入れる */
     fill(r) {
       const g = this.s.reg[r]; let left = this.jobs(r) - this.busy(r); if (left <= 0) return; const V = this.want(g.own, 'bal'), F = this.fm(r);
-      const l = g.f.map((f, j) => [f, j]).filter(([f]) => !f.b && E.FAC[f.k].out && f.w < E.FAC[f.k].slots).map(([f, j]) => [this.jobValue(r, f.k, F[j], V), f]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]);
+      const l = g.f.map((f, j) => [f, j]).filter(([f]) => !f.b && !f.m && E.FAC[f.k].out && f.w < E.FAC[f.k].slots).map(([f, j]) => [this.jobValue(r, f.k, F[j], V), f]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]);
       for (const [, f] of l) { const t = Math.min(left, E.FAC[f.k].slots - f.w); f.w += t; left -= t; if (!left) break; }
     },
     /* 新しく手に入れた地域に最初の畑を置く */
