@@ -159,7 +159,7 @@ test('受け止める構えの歩兵は、同じ人数の騎兵に勝つ（古�
       const w = new G.World({ seed: 100, map: 's' });
       w.s.arm = [];
       const r = w.s.nat[0].cap;
-      for (const i of [0, 1]) w.grant(i, era);
+      for (const i of [0, 1]) { w.s.nat[i].type = 'sage'; w.grant(i, era); } // 国の型の差を除いて比べる
       const inf = w.addArmy(0, r, { inf: 4 }), cav = w.addArmy(1, r, { cav: 4 });
       const b = new G.Battle(w, { id: 1, r, a: [mine ? cav.id : inf.id], d: [mine ? inf.id : cav.id], fort: false, drill: true }, mine, { cap: 400 });
       b.zones = [];
