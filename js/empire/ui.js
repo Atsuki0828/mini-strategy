@@ -46,7 +46,7 @@
     el.hidden = !rows.length;
     el.innerHTML = rows.map(([c,t]) => `<span><i style="background:${c}"></i>${t}</span>`).join('');
   }
-  /* 上部には扱える物資をすべて出す。PCは2段、スマホは横に送る */
+  /* 上部には扱える物資をすべて出す。PCは2段（品数が増えると3段）、スマホは横に送る */
   const hudKeys = () => ['gold', 'know', ...E.GOODS.filter(k => k !== 'gold' && w.unlocked(w.s.me, k))];
   const offices = [['nation','国政'],['era','研究'],['dip','外交'],['market','市場'],['army','軍事']];
   const officeKeys = offices.map(([k]) => k);
@@ -62,7 +62,7 @@
     atlasKey();
     const L = hudKeys();
     if ($('#eres').dataset.k !== L.join()) {
-      $('#eres').dataset.k = L.join();
+      $('#eres').dataset.k = L.join(); $('#eres').classList.toggle('many', L.length > 12);
       $('#eres').innerHTML = L.map((k, j) => `<button data-act="${k === 'know' ? 'sheet' : 'good'}" data-k="${k === 'know' ? 'era' : k}" data-tip="res:${k}" class="${j > 1 && (E.GOOD[k].group !== E.GOOD[L[j - 1]]?.group) ? 'first' : ''}" aria-label="${k === 'know' ? '知識' : E.GOOD[k].name}">${ico('good|' + k)}<b></b><small></small></button>`).join(''); G.eart.all($('#eres'));
     }
     L.forEach((k, i) => { const b = $('#eres').children[i], on = k === 'know' || w.unlocked(w.s.me, k), v = n.stock[k], q = o[k] || 0; b.children[1].textContent = k === 'know' ? Math.round((n.era < 4 ? w.eraState(w.s.me).p : w.eraShare(w.s.me, 4)) * 100) + '%' : on ? fmt(v) + (n.keep?.[k] ? '◆' : '') : '—'; b.children[2].textContent = on ? net(q) : ''; b.children[2].className = q < 0 || n.kf?.[k] ? 'neg' : ''; });
