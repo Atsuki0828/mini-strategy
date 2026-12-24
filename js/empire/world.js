@@ -58,7 +58,7 @@
       this.hops = s.nat.map((n, i) => { if (n.dead) return null; const d = new Array(s.reg.length).fill(99), q = [n.cap]; d[n.cap] = 0; for (let k = 0; k < q.length; k++) for (const a of this.map.regs[q[k]].adj) { const c = d[q[k]] + (a.ocean ? 3 : 1); if (c < d[a.id]) { d[a.id] = c; q.push(a.id); } } return d; });
     }
     /* 国の型・研究・方針・文化・文明の特性を掛け合わせた倍率 */
-    mods(n) { const m = {}, ap = l => l.forEach(([k, v]) => m[k] = (m[k] || 1) * v); ap(E.TYPE[n.type]?.eff || []); for (const k in n.sd) ap(E.STUDY.NODE[k]?.eff || []); for (const k in n.tech) ap(E.TECH[k].eff); n.cult.forEach((c, i) => ap(E.CULTURE[i].find(x => x.k === c).eff)); if (this.s.mapk === 'earth') ap(G.EARTH.civs.find(c => c.name === n.name)?.eff || []); return m; }
+    mods(n) { const m = {}, ap = l => l.forEach(([k, v]) => m[k] = (m[k] || 1) * v); ap(E.TYPE[n.type]?.eff || []); for (const k in n.sd) ap(E.STUDY.NODE[k]?.eff || []); for (const k in n.tech) ap(E.TECH[k].eff); n.cult.forEach((c, i) => ap(E.CULTURE[i].find(x => x.k === c).eff)); if (this.s.mapk === 'earth') ap(G.EARTH.civs.find(c => c.name === n.name)?.eff || []); for (const f of n.fx || []) ap(f.b); return m; }
     /* 研究が増えたときの軽い更新 */
     remod(i) { const n = this.s.nat[i]; this.M[i] = this.mods(n); this.gens[i] = this.genOf(n.sd); this.kits = {}; }
     m(i, k) { return this.M[i]?.[k] || 1; }
@@ -388,7 +388,7 @@
       if (econ) for (const g of E.GOODS) s.price[g] += (E.GOOD[g].price - s.price[g]) * E.MARKET.DRIFT;
       s.offer = s.offer.filter(o => { if (o.until > s.t) return true; if (o.type === 'call') { s.offer = s.offer.filter(x => x !== o); this.rel(s.me, o.from, -20); } return false; });
       if (s.t % 6 === 0) for (let i = 0; i < s.nat.length; i++) if (i !== s.me && !s.nat[i].dead) G.empireAI(this, i);
-      if (econ && s.me >= 0 && s.e >= s.nextEvent && this.s.nat[s.me] && !this.s.nat[s.me].dead) { s.nextEvent = s.e + 240 + this.rnd() * 160; s.event = E.EVENT[this.rnd() * E.EVENT.length | 0].k; this.ev.push({ type: 'event' }); }
+      if (econ) this.tickEvent();
       if (econ) this.record(); if (s.t % 12 === 0) this.warTick(); if (econ && s.e % 10 === 0) this.checkEnd();
     }
     tickNation(i) {
@@ -425,7 +425,6 @@
       const s = this.s; this.checkDead(); if (s.me >= 0 && s.nat[s.me].dead) { s.over = { win: -1, how: 'dead' }; this.ev.push({ type: 'over' }); return; } for (let i = 0; i < s.nat.length; i++) { const n = s.nat[i]; if (n.dead) continue; if (n.lord < 0 && n.era >= E.WIN_ERA && this.eraShare(i, 4) >= E.STUDY.HEGE && this.share(i) >= E.WIN_SHARE) { if (!n.hege) this.note(`${this.nname(i)}が世界の半分を治めました。このまま${this.yrs(this.hold())}続くと覇権が確定します`, { bad: i !== s.me, good: i === s.me, r: n.cap }); n.hege += 10; if (n.hege >= this.hold()) return this.win(i, 'land'); } else n.hege = 0; }
       if (s.e >= this.END) { const b = s.nat.map((n, i) => [this.score(i), i]).sort((a, b) => b[0] - a[0])[0][1]; s.over = { win: b, how: 'time' }; this.ev.push({ type: 'over' }); }
     }
-    resolveEvent(k) { const s = this.s, e = E.EVENT.find(x => x.k === s.event); s.event = null; if (!e) return; const f = e.opt[k][1], i = s.me, n = s.nat[i], q = 1 + n.era * .8, R = this.regsOf[i].map(r => s.reg[r]); for (const x in f) { if (E.GOOD[x]) n.stock[x] = Math.max(0, n.stock[x] + f[x] * q); if (x === 'ctl') R.forEach(g => g.ctl = Math.min(1, g.ctl + f[x])); if (x === 'pop') s.reg[n.cap].pop += f[x]; if (x === 'popPct') R.forEach(g => g.pop *= 1 + f[x]); if (x === 'trust') n.trust = Math.min(100, n.trust + f[x]); if (x === 'knowPct') this.addKnow(i, E.STUDY.NEED[n.era].all * E.STUDY.COST[n.era] * this.KP * f[x]); if (x === 'units') { const a = this.at(n.cap).find(a => a.own === i && !a.bat && !a.corps) || this.addArmy(i, n.cap, none()); a.u.inf += f[x]; if (a.pk) a.pk.inf += f[x]; } if (x === 'rel') s.nat.forEach((m, j) => { if (j !== i && !m.dead) this.rel(i, j, f[x]); }); } }
   }
   World.sum = sum; G.World = World;
 })(globalThis.MS);

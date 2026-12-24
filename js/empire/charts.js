@@ -14,7 +14,7 @@
     return `<figure class="chart"><figcaption>${o.label}${o.series.length > 1 ? `<span class="lg">${o.series.map(s => `<i style="background:${s.color}"></i>${s.name}`).join('')}</span>` : ''}</figcaption><svg data-chart="${id}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${o.label}の推移">
       ${nice(lo, hi, 4).map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" class="${v === 0 ? 'zero' : 'grid'}"/><text x="${L - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${fm(v)}</text>`).join('')}
       ${tx.map((v, i) => `<text x="${X(v).toFixed(1)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === tx.length - 1 ? 'end' : 'middle'}">${o.at(v)}</text>`).join('')}
-      ${o.series.map(s => `<path d="${s.data.map((v, i) => (i ? 'L' : 'M') + X(o.x[i]).toFixed(1) + ' ' + Y(v).toFixed(1)).join('')}" stroke="${s.color}"/><circle cx="${X(x1).toFixed(1)}" cy="${Y(s.data[n - 1]).toFixed(1)}" r="4" fill="${s.color}"/>`).join('')}
+      ${o.series.map(s => `<path d="${s.data.map((v, i) => (i ? 'L' : 'M') + X(o.x[i]).toFixed(1) + ' ' + Y(v).toFixed(1)).join('')}" stroke="${s.color}"${s.bold ? ' style="stroke-width:3.5"' : ''}/><circle cx="${X(x1).toFixed(1)}" cy="${Y(s.data[n - 1]).toFixed(1)}" r="4" fill="${s.color}"/>`).join('')}
       <line class="cross" y1="${T}" y2="${H - B}" x1="-9" x2="-9"/></svg><output></output></figure>`;
   };
   const move = e => {

@@ -9,12 +9,16 @@
     record() {
       const s = this.s, me = s.me; s.hist ??= { e: [], own: [], nat: s.nat.map(() => ({ reg: [], pop: [], army: [], gold: [], know: [], prod: [] })), stock: {}, price: {}, mark: [], wars: [] };
       if (me >= 0 && s.e % REC_STEP === 0) { const n = s.nat[me], R = s.rec ??= { e: [], stock: {}, net: {}, price: {} }, f = this.flow(me); R.e.push(s.e); for (const g of E.GOODS) { (R.stock[g] ??= []).push(Math.round(n.stock[g])); (R.net[g] ??= []).push(+(f[g] || 0).toFixed(3)); if (g !== 'gold') { (R.price[g] ??= []).push(+(s.price[g] * n.infl).toFixed(2)); ((R.dom ??= {})[g] ??= []).push(+n.price[g].toFixed(2)); ((R.trade ??= {})[g] ??= []).push(+(n.mk?.[g] || 0).toFixed(3)); } } { const f = R.fin ??= {}; for (const [k, v] of [['gold', n.stock.gold], ['cpi', n.cpi], ['debt', n.debt]]) (f[k] ??= []).push(+v.toFixed(2)); } (R.net.know ??= []).push(+(f.know || 0).toFixed(3)); if (R.e.length > REC) { R.e.shift(); for (const k of ['stock', 'net', 'price', 'dom', 'trade', 'fin']) for (const g in R[k]) R[k][g].shift(); } }
-      if (s.e % this.histStep !== 1) return; const H = s.hist; H.e.push(s.e); H.own.push(s.reg.map(g => g.own < 0 ? '-' : g.own.toString(36)).join(''));
+      if (s.e % this.histStep === 1) this.sample();
+    },
+    /* 全期間の記録を1こま足す。対戦の終わりにも呼ぶ */
+    sample() {
+      const s = this.s, me = s.me, H = s.hist; if (!H || H.e.at(-1) === s.e) return; H.e.push(s.e); H.own.push(s.reg.map(g => g.own < 0 ? '-' : g.own.toString(36)).join(''));
       s.nat.forEach((n, i) => { const h = H.nat[i], o = n.net || {}; h.reg.push(this.regsOf[i].length); h.pop.push(Math.round(this.popOf(i))); h.army.push(Math.round(this.army(i))); h.gold.push(Math.round(n.stock.gold)); h.know.push(r1(o.know || 0)); h.prod.push(r1(E.GOODS.reduce((a, g) => a + Math.max(0, (o[g] || 0)) * E.GOOD[g].price, 0))); });
       if (me >= 0) for (const g of E.GOODS) { (H.stock[g] ??= []).push(Math.round(s.nat[me].stock[g])); if (g !== 'gold') { (H.price[g] ??= []).push(+(s.price[g] * s.nat[me].infl).toFixed(2)); ((H.dom ??= {})[g] ??= []).push(+s.nat[me].price[g].toFixed(2)); } }
     },
     /* 年表に残す出来事 */
-    mark(text, o = {}) { const H = this.s.hist; if (!H) return; H.mark.push({ e: this.s.e, text, ...o }); if (H.mark.length > 400) H.mark.splice(H.mark.findIndex(m => !m.big), 1); },
+    mark(text, o = {}) { const H = this.s.hist; if (!H) return; H.mark.push({ e: this.s.e, text, ...o }); if (H.mark.length > 400) H.mark.splice(Math.max(0, H.mark.findIndex(m => !m.big)), 1); },
 
     // ---- 戦争の統計 ---------------------------------------------------
     warStat(w) { return w.st ??= { a: side(), d: side(), caps: [], log: [], bat: 0, e: this.s.e, ap: this.sideArmy(w.a), dp: this.sideArmy(w.d) }; },
@@ -28,7 +32,7 @@
       const rep = { a: [...w.a], d: [...w.d], e0: st.e, e1: s.e, t: s.t - w.t, how, bat: st.bat, sa: st.a, sd: st.d, caps: st.caps.slice(-40), log: st.log, ap: st.ap, dp: st.dp, a1: this.sideArmy(w.a), d1: this.sideArmy(w.d), score: this.warScore(w, w.a[0]), terms: o };
       for (const x of [rep.sa, rep.sd]) for (const k in x) x[k] = r1(x[k]);
       const H = s.hist; if (H) { H.wars.push({ ...rep, log: me >= 0 && w.a.concat(w.d).includes(me) ? rep.log : [] }); if (H.wars.length > 80) H.wars.shift(); }
-      this.mark(`${nm(w.a).join('・')}と${nm(w.d).join('・')}の戦争が終わる`, { war: 1 }); if (me >= 0 && w.a.concat(w.d).includes(me)) this.ev.push({ type: 'warEnd', rep });
+      this.mark(`${nm(w.a).join('・')}と${nm(w.d).join('・')}の戦争が終わる`, { war: 1, r: s.nat[w.d[0]].cap, big: me >= 0 && w.a.concat(w.d).includes(me) ? 1 : 0 }); if (me >= 0 && w.a.concat(w.d).includes(me)) this.ev.push({ type: 'warEnd', rep });
     },
     /* 確認する戦いか。cmd: big（大事な戦いのみ）・all・none */
     askBattle(b) {

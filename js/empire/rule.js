@@ -55,7 +55,7 @@
     /* 世界会議での支持。国力で重みづけした票の割合と、支持国の一覧 */
     votes(i) { const s = this.s, l = []; let t = 0, v = 0; s.nat.forEach((n, j) => { if (n.dead) return; const q = this.score(j); t += q; if (j === i || this.friendly(i, j) || (s.nat[i].trade[j] && s.nat[i].rel[j] >= E.COUNCIL.rel)) { v += q; if (j !== i) l.push(j); } }); return { f: t ? v / t : 0, l }; },
     voteStop(i, v = this.votes(i)) { const n = this.s.nat[i]; if (n.era < 4) return '産業時代から始まります'; if (this.eraShare(i, 4) < E.STUDY.VOTE) return `産業時代の研究が${Math.round(E.STUDY.VOTE * 100)}%必要です`; if (n.lord >= 0) return '属国は主導できません'; if (v.l.length < E.COUNCIL.friends) return `支持国が${E.COUNCIL.friends}か国必要です`; if (v.f < E.COUNCIL.need) return `支持が${Math.round(E.COUNCIL.need * 100)}%に足りません`; if (this.inWar(i)) return '戦争中は進みません'; return null; },
-    win(i, how) { this.s.over = { win: i, how }; this.ev.push({ type: 'over' }); },
+    win(i, how) { this.sample(); this.s.over = { win: i, how }; this.ev.push({ type: 'over' }); },
     tickGoals(i) {
       const n = this.s.nat[i], s = this.s; if (n.expo.left > 0 && !this.expoStop(i) && --n.expo.left <= 0) { n.expo.left = 0; if (++n.expo.stage >= E.PROJECT.stage) return this.win(i, 'expo'); if (i === s.me) this.note(`${E.PROJECT.name}の次の段階へ進めます`, { good: 1 }); }
       if (s.e % 10 === 0) { const v = this.votes(i), ok = !this.voteStop(i, v); n.vf = v.f; if (ok) { if (!n.vote) this.note(`${this.nname(i)}が${E.COUNCIL.name}で主導権を握りつつあります`, { bad: i !== s.me, good: i === s.me, r: n.cap }); n.vote += 10; if (n.vote >= this.voteTime()) return this.win(i, 'vote'); } else n.vote = Math.max(0, n.vote - (this.inWar(i) && v.f >= E.COUNCIL.need ? 2 : 15)); }
