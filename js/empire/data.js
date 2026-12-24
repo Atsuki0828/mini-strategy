@@ -1,7 +1,7 @@
 /* 「国家と時代」モードの数値。バランス調整はここだけで完結する。時間の単位は 1刻（1倍速で1秒） */
 (function (G) {
   const E = G.E = {
-    VERSION: 11,
+    VERSION: 12, OLDEST: 11, // OLDEST 以降のセーブは、足りない項目を補って読み込む
     // 装具は兵1につき武器・防具を各1点。費用は経済1刻あたり。
     GEAR: {
       spear: { name:'石槍', role:'inf', slot:0, era:0, cost:{wood:7,stone:4}, time:4, fee:.025, atk:.18, guard:.06 },
@@ -49,6 +49,16 @@
       BASKET: { food: .5, wood: .1, cloth: .15, coal: .05, ale: .1, spice: .03, sugar: .04, tea: .03 }, OLD: ['horse', 'iron', 'steel', 'powder', 'machine'],
       TARIFF: { settle: .1, war: .1, trade: .05, sage: .1 }, RATES: [0, .05, .1, .2, .3, .4],
       POLICY: { auto: 'おまかせ', noex: '輸出しない', noim: '輸入しない', off: '取引しない' } },
+    /* 貿易の道と相手（trade.js）。COAST: 沿岸の海の広さ（地域の幅の何倍）  OCEAN: 外洋で結ぶ対岸の数  SEA: 海路の運賃（陸を1として）  WILD: 無主の土地の通りにくさ  DETOUR: 他国を通るときの割増
+       SPEED: 時代ごとに運賃が下がる割合  Q: 道の良さ（基本・距離で下がる分・最低・最高）  TOLL: 通る国ごとの通行料  EXPORT: 輸出国とみなす毎刻の余り
+       TIGHT: 売り手が全員売らないときの値上がり  EMB_REL: 禁輸で下がる友好度
+       CON: 契約（Q: 1回の量 小・中・大  RATE: 相場に対する値段  TIME: 続く刻  MISS: 違約になる回数）  POST: 商館（COST: 時代1つぶんの費用  BASE/POP: 利益の基本と人口ぶん  HOST: 町のある国の取り分） */
+    TRADE: { COAST: .3, OCEAN: 4, SEA: .45, WILD: 1.5, DETOUR: 1.25, SPEED: .1, Q: [1.5, .13, .4, 1.35], TOLL: .08, TOLL_MAX: 3, EXPORT: .12, TIGHT: 1.5, EMB_REL: 6,
+      CON: { Q: [4, 12, 25], RATE: [.8, .9, 1, 1.1, 1.25], TIME: 900, MAX: 3, MISS: 12, TRUST: 12, REL: 15 },
+      POST: { COST: 160, BASE: .12, POP: .012, HOST: .3 } },
+    /* 戦争の目的。IN: 目的に合う要求の重さ  OUT: 目的を超える要求の重さ  DONE: 目的だけを求めたときの受け入れやすさ  THREAT/REL: 目的を超えた要求1つごとの警戒と友好の低下 */
+    GOAL: { IN: .75, OUT: 1.1, DONE: 8, THREAT: 6, REL: 4, OPEN: 1200,
+      K: { land: { name: '領土', desc: '占領した土地の割譲が通りやすくなります。' }, gold: { name: '賠償金', desc: '賠償金の要求が通りやすくなります。' }, open: { name: '通商の強制', desc: '相手に通商条約を結ばせます。自国の利益は1.5倍、相手は3割減り、しばらく破棄できません。' }, vassal: { name: '属国化', desc: '属国にする要求が通りやすくなります。' } } },
     /* 財政。LIMIT: 借りられる額（毎刻の収入の何倍か。0は借りられない時代）  RATE: 毎刻の利率  PRINT: 通貨を増やしたときの値下がり  CALM: 物価が落ち着く速さ
        ADMIN: 人口1あたりの行政費（基本・時代ごとの伸び）  HOARD: 金庫がこれ（×時代）を超えると、超えた分のうち毎刻この割合が汚職で漏れる
        MAX: 通貨の値下がりの限度  ARREARS: 未払いがこれだけ積もると破産  TIME: 破産の影響が続く刻 */
@@ -179,8 +189,8 @@
     /* 国の気質。war: 好戦性 gold: 商売 know: 学問 grow: 内政。cult: 好む文化 */
     TYPE: {
       settle: { name: '開拓の国', trait: '人口上限 +4%', eff: [['cap', 1.04]], war: .8, gold: 1, know: 1, grow: 1.4, cult: [['river'], ['craft', 'crown']] },
-      war:    { name: '征服の国', trait: '兵の強さ +50%・維持費 -45%・軍事研究が3割安い・知識 +20%・金 +15%', eff: [['mil', .7], ['know', 1.2], ['gold', 1.15], ['inf', 1.5], ['rng', 1.5], ['cav', 1.5], ['sie', 1.5], ['upkeep', .55]], war: 1.8, gold: 1.1, know: 1.15, grow: 1.1, cult: [['steppe', 'legion'], ['crown', 'levee']] },
-      trade:  { name: '交易の国', trait: '交易 +40%・知識 +15%・統治力 +10%', eff: [['trade', 1.4], ['know', 1.15], ['adm', 1.1]], war: .7, gold: 1.5, know: 1, grow: 1, cult: [['sea'], ['parl', 'craft']] },
+      war:    { name: '征服の国', trait: '兵の強さ +50%・維持費 -45%・軍事研究が3割安い・知識 +20%・金 +25%・統治力 +10%', eff: [['mil', .7], ['know', 1.2], ['gold', 1.25], ['adm', 1.1], ['inf', 1.5], ['rng', 1.5], ['cav', 1.5], ['sie', 1.5], ['upkeep', .55]], war: 1.8, gold: 1.1, know: 1.15, grow: 1.1, cult: [['steppe', 'legion'], ['crown', 'levee']] },
+      trade:  { name: '交易の国', trait: '交易 +30%・知識 +10%・統治力 +5%', eff: [['trade', 1.3], ['know', 1.1], ['adm', 1.05]], war: .7, gold: 1.5, know: 1, grow: 1, cult: [['sea'], ['parl', 'craft']] },
       sage:   { name: '学問の国', trait: '知識 +9%・不満 -10%', eff: [['know', 1.09], ['calm', .9]], war: .65, gold: 1, know: 1.4, grow: 1.05, cult: [['river', 'sea'], ['parl']] },
     },
     /* 地形と兵種。森や沼では馬と車両が、山では大砲が動けない。[馬, 戦車, 射手, 攻城, 歩兵] */

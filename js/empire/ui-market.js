@@ -6,12 +6,12 @@
     const { back, ico, fmt, net } = c, W = () => c.w(), me = () => W().s.nat[W().s.me]; let tab = 'goods', lot = 20, range = 'rec', good = 'food';
     const pc = v => Math.round(v * 100) + '%', at = e => { const y = Math.round(W().yearAt(e)); return y < 0 ? '前' + -y : '' + y; }, p2 = v => v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(1) : v.toFixed(2);
     const seg = (act, list, cur, label) => `<div class="seg" role="group" aria-label="${label}">${list.map(([k, t]) => `<button data-act="${act}" data-k="${k}" class="${String(k) === String(cur) ? 'on' : ''}" aria-pressed="${String(k) === String(cur)}">${t}</button>`).join('')}</div>`;
-    const tabs = () => seg('mtab', [['goods', '市場'], ['money', '財政']], tab, '画面の切り替え');
+    const tabs = () => seg('mtab', [['goods', '市場'], ['route', '交易路'], ['money', '財政']], tab, '画面の切り替え');
     /* 国内の物価を基準と比べた言葉。色だけに頼らない */
     const level = g => { const n = me(), v = n.price[g] / E.GOOD[g].price; return v > 1.7 ? ['高騰', 'ng'] : v > 1.2 ? ['高い', 'ng'] : v < .7 ? ['安い', 'ok'] : ['', '']; };
     function row(g) {
       const w = W(), i = w.s.me, n = me(), name = E.GOOD[g].name, q = w.flow(i)[g] || 0, S = w.quote(i, g, -(lot || Infinity)), B = w.quote(i, g, lot || Infinity), t = n.mk?.[g] || 0, [lv, cl] = level(g), pol = w.policy(i, g), keep = n.keep[g];
-      const tag = [Math.abs(t) > .03 ? `${t > 0 ? '輸入' : '輸出'} ${net(Math.abs(t)).replace('+', '')}/年` : '', keep ? `${keep}を維持${n.kf?.[g] ? '（金か倉が足りない）' : ''}` : '', pol !== 'auto' ? M.POLICY[pol] : '', w.barred(i, g) ? '旧大陸と接触するまで輸入不可' : ''].filter(Boolean).join('・');
+      const tag = [Math.abs(t) > .03 ? `${t > 0 ? '輸入' : '輸出'} ${net(Math.abs(t)).replace('+', '')}/年` : '', keep ? `${keep}を維持${n.kf?.[g] ? '（金か倉が足りない）' : ''}` : '', pol !== 'auto' ? M.POLICY[pol] : '', w.tight(i, g) > .05 ? `世界の${Math.round(w.tight(i, g) * 100)}%が売ってくれない` : '', w.sellers(i, g).length ? `${w.sellers(i, g).slice(0, 2).map(j => w.s.nat[j].name).join('・')}から安く買える` : '', w.barred(i, g) ? '旧大陸と接触するまで輸入不可' : ''].filter(Boolean).join('・');
       return `<div class="quote">
         <button class="commodity" data-act="good" data-k="${g}" data-tip="res:${g}" aria-label="${name}の詳細">${ico('good|' + g)}<b>${name}</b></button>
         <div class="quantity">${fmt(n.stock[g])}<small class="${q < 0 ? 'ng' : 'ok'}">${net(q)}</small></div>
@@ -42,7 +42,7 @@
         ${ch('国庫の金', 'gold', { zero: true })}${ch('物価（基準の何倍か）', 'cpi', { color: ORANGE })}${n.debt || F?.debt?.some(v => v > 0) ? ch('借金', 'debt', { zero: true }) : ''}`;
     }
     const SHEET = {
-      market() { return `${back(tab === 'goods' ? '市場' : '財政', '閉じる')}<div class="treasury"><strong data-tip="res:gold">${ico('good|gold')} 金　${fmt(me().stock.gold)} <small class="${(W().flow(W().s.me).gold || 0) < 0 ? 'ng' : 'ok'}">${net(W().flow(W().s.me).gold || 0)}/年</small></strong>${tabs()}</div>${tab === 'goods' ? goodsTab() : moneyTab()}`; },
+      market() { return `${back({ goods: '市場', route: '交易路', money: '財政' }[tab], '閉じる')}<div class="treasury"><strong data-tip="res:gold">${ico('good|gold')} 金　${fmt(me().stock.gold)} <small class="${(W().flow(W().s.me).gold || 0) < 0 ? 'ng' : 'ok'}">${net(W().flow(W().s.me).gold || 0)}/年</small></strong>${tabs()}</div>${tab === 'goods' ? goodsTab() : tab === 'route' ? c.trade.routesTab() : moneyTab()}`; },
       good() {
         const w = W(), i = w.s.me, n = me(), a = c.arg(); if (a && (E.GOOD[a] || a === 'know')) { good = a; c.clearArg(); } const g = good, G0 = E.GOOD[g], R = w.s.rec, H = w.s.hist, long = range === 'all', x = (long ? H?.e : R?.e) || [], q = w.flow(i)[g] || 0, keys = ['know', ...E.GOODS].filter(k => k === 'know' || w.unlocked(i, k));
         const many = (label, l, o = {}) => { l = l.filter(s => s.data?.length > 1); if (!l.length) return ''; const m = Math.min(...l.map(s => s.data.length)); return G.chart({ label, x: x.slice(-m), at, series: l.map(s => ({ ...s, data: s.data.slice(-m) })), ...o }); }, one = (label, data, o = {}) => many(label, [{ name: label, color: o.color || GOLD, data }], o), per = R?.e.map(e => w.perStep(e)) || [], yr = l => l?.map((v, k) => v / per[k + per.length - l.length]);

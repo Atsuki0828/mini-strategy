@@ -55,15 +55,31 @@
   };
   const dist = (w, a, b) => w.rdist(a, b);
 
+  /* 宣戦の目的。土地に余裕がなければ、金や通商、属国化をねらう */
+  function goalAI(w, i, t, hunger) {
+    const n = w.s.nat[i], kind = n.type, m = w.regsOf[t].length, room = w.admCap(i) - w.admLoad(i); if (kind === 'war') return m <= 5 && room < -1.5 && n.lord < 0 ? 'vassal' : 'land'; if (room > -1 && (kind === 'settle' || hunger > 2)) return 'land';
+    if (kind === 'trade' && w.route(i, t).why !== 'far' && w.rnd() < .5) return 'open'; return w.s.nat[t].stock.gold > 250 && w.rnd() < .5 ? 'gold' : 'land';
+  }
+  /* 通商相手の入れ替え・契約・商館・禁輸 */
+  function tradeAI(w, i, L, ask) {
+    const s = w.s, n = s.nat[i], pals = Object.keys(n.trade).map(Number); L.sort((a, b) => w.worth(i, b) - w.worth(i, a)); if (n.era < 1) return;
+    if (pals.length >= 2 + n.era) { const j = pals.find(j => !w.route(i, j).ok && !w.friendly(i, j)); if (j !== undefined && w.rnd() < .12) w.cancel(i, j, 'trade'); }
+    if (w.cons(i).length < 2) for (const j of pals) { if (w.rnd() > (j === s.me ? .06 : .2) || !w.route(i, j).ok) continue; const l = w.match(i, j).filter(g => !w.conError(i, j, { g, k: 0, rate: 1, dir: 'buy' })); if (!l.length) continue; const g = l[w.rnd() * l.length | 0]; if ([1, 1.1].some(rate => { const o = { g, k: n.era > 2 ? 1 : 0, rate, dir: 'buy' }; return n.stock.gold > 150 && (j === s.me ? w.spare(j, g) > 0 : w.judge(i, j, 'con', o).v >= 0) && ask(j, 'con', o); })) break; }
+    if (n.stock.gold > w.postCost(i).gold * 3 && !w.inWar(i) && w.rnd() < .25) { let b = -1, bv = 0; for (const j of pals) if (w.route(i, j).ok && n.rel[j] >= 0) for (const r of w.regsOf[j]) { const v = s.reg[r].pop * (w.map.regs[r].coast ? 1.25 : 1); if (v > bv && !w.postError(i, r)) { bv = v; b = r; } } if (b >= 0) w.openPost(i, b); }
+    // 禁輸は険悪な相手か、同盟国の敵にだけ。期限つきで、同時に1か国まで
+    if (!Object.keys(n.emb).length && w.rnd() < .1) { const j = L.find(j => !n.trade[j] && !w.embError(i, j, true) && (n.rel[j] < -50 || n.rel[j] < 0 && L.some(k => n.ally[k] && w.hos[k][j]))); if (j !== undefined) w.embargo(i, j, 'all', s.t + 500); }
+    for (const j in n.emb) if (n.rel[j] > -15) delete n.emb[j];
+  }
   /* hunger: 治める余力があるのに空き地がない度合い。大きいほど隣国の土地をねらう */
   function diplomacy(w, i, dw, hunger) {
     const s = w.s, n = s.nat[i], P = w.type(i), kind = n.type, L = s.nat.map((m, j) => j).filter(j => j !== i && !s.nat[j].dead && w.known(i, j)), ask = (j, t, o) => { if (j !== s.me) return w.judge(i, j, t, o).v >= 0 && !w.propose(i, j, t, o); if (n.cool?.[j + t] > s.t) return false; return !w.propose(i, j, t, o); };
     for (const x of s.war.filter(x => x.a[0] === i || x.d[0] === i)) { // 講和
-      const j = x.a[0] === i ? x.d[0] : x.a[0], sc = w.warScore(x, i), age = s.t - x.t; if (age < 50) continue; const side = x.a[0] === i ? x.a : x.d, occ = w.regsOf[j].filter(r => side.includes(s.reg[r].occ));
+      const j = x.a[0] === i ? x.d[0] : x.a[0], sc = w.warScore(x, i), age = s.t - x.t; if (age < 50) continue; if (x.a[0] === i && x.goal && x.goal !== 'land' && age < 500 && sc > -25) { const o = x.goal === 'gold' ? { gold: [800, 300, 100].find(v => v < s.nat[j].stock.gold * 1.2 && w.judge(i, j, 'peace', { gold: v }).v >= 0) } : { [x.goal]: 1 }; if (sc > 8 && o[x.goal] && w.judge(i, j, 'peace', o).v >= 0) ask(j, 'peace', o); continue; } const side = x.a[0] === i ? x.a : x.d, occ = w.regsOf[j].filter(r => side.includes(s.reg[r].occ));
       if (sc > 45 && n.lord < 0 && s.nat[j].lord !== i && x.a.concat(x.d).length && w.regsOf[j].length <= (kind === 'war' ? 12 : 6) && w.vassals(i).length < 4 && (kind === 'war' || w.over(i) > 0) && w.judge(i, j, 'peace', { vassal: 1 }).v >= 0) ask(j, 'peace', { vassal: 1 }); else if (sc > 15 && occ.length) { const regs = [], most = Math.max(1, Math.floor(4.5 - w.over(i))); for (const r of occ.sort((a, b) => dist(w, a, n.cap) - dist(w, b, n.cap))) { if (w.judge(i, j, 'peace', { regs: [...regs, r] }).v >= 0 && regs.length < most) regs.push(r); } const all = occ.length === w.regsOf[j].length; if (kind === 'war' && sc < 85 && age < 240 && !all) continue; if (regs.length >= Math.min(4, most, occ.length) || all || age > 320) { if (regs.length) ask(j, 'peace', { regs }); } } else if (sc < -25) { const lost = w.regsOf[i].filter(r => (side === x.a ? x.d : x.a).includes(s.reg[r].occ)).slice(0, sc < -60 ? 3 : 1); ask(j, 'peace', { give: lost }); } else if (age > 260) ask(j, 'peace', {});
     }
     if (n.lord >= 0) { if (w.pow(i) > w.pow(n.lord) * .8 && n.rel[n.lord] < 0 && w.rnd() < .3) w.cancel(i, n.lord, 'lord'); return; }
-    for (const j of L) { const v = n.rel[j]; if (w.hos[i][j]) continue; if (!n.trade[j] && v > -10 && w.rnd() < .5 * P.gold) ask(j, 'trade'); else if (!(n.nap[j] > s.t) && v > 12 && w.rnd() < (kind === 'war' ? .06 : kind === 'trade' ? .4 : .16)) ask(j, 'nap'); else if (!n.ally[j] && v > 38 && Object.keys(n.ally).length < 2 && w.rnd() < .35) ask(j, 'ally'); }
+    tradeAI(w, i, L, ask);
+    for (const j of L) { const v = n.rel[j]; if (w.hos[i][j]) continue; if (!n.trade[j] && v > -10 && w.route(i, j).ok && w.rnd() < .5 * P.gold) ask(j, 'trade'); else if (!(n.nap[j] > s.t) && v > 12 && w.rnd() < (kind === 'war' ? .06 : kind === 'trade' ? .4 : .16)) ask(j, 'nap'); else if (!n.ally[j] && v > 38 && Object.keys(n.ally).length < 2 && w.rnd() < .35) ask(j, 'ally'); }
     if (kind === 'trade' || n.era >= 3 && n.vf > .42) { const pal = L.filter(j => !w.hos[i][j] && !w.friendly(i, j) && n.rel[j] > -30 && n.rel[j] < E.COUNCIL.rel + 8 && w.giftGain(i, j) > 5).sort((a, b) => w.score(b) * (n.rel[b] + 60) - w.score(a) * (n.rel[a] + 60))[0]; if (pal !== undefined && n.stock.gold > w.giftCost(i) * (n.era >= 3 ? 2.5 : 4)) w.gift(i, pal); }
     const host = L.filter(j => s.nat[j].expo.left > 0 && !w.friendly(i, j) && n.rel[j] < 40).sort((a, b) => s.nat[b].expo.stage - s.nat[a].expo.stage)[0]; if (host !== undefined && n.stock.gold > w.sabotageCost(i).gold * 2.5 && w.rnd() < .2 + s.nat[host].expo.stage * .1) w.sabotage(i, host);
     const big = L.filter(j => w.menace(j) > .95 && !w.hos[i][j] && !w.friendly(i, j)).sort((a, b) => w.menace(b) - w.menace(a))[0]; // 強大な国への包囲網
@@ -71,6 +87,6 @@
     if (n.lord < 0 && L.length) for (const j of L) if (w.regsOf[j].length <= 4 && j !== s.me && w.judge(i, j, 'vassal').v >= 0 && !w.dipError(i, j, 'vassal')) { w.accept(i, j, 'vassal'); break; }
     if (s.e < 620 || w.inWar(i) || n.hungry || n.stock.food < 60 || n.adv || w.calm(i) < (kind === 'war' ? 52 : 66) || n.vote > 60) return; // 宣戦
     let t = -1, tv = 0; for (const j of L) { if (j === s.me && s.e < E.DIFF[s.diff].calm * w.P || w.dipError(i, j, 'war') || n.ally[j] || n.nap[j] > s.t || n.trade[j] && n.rel[j] > (kind === 'war' ? 48 : 30) || s.nat[j].lord === i) continue; if (!w.regsOf[i].some(r => w.map.regs[r].adj.some(a => s.reg[a.id].own === j && w.cross(i, a)))) continue; const q = w.pow(i) * (kind === 'war' && n.stock.gold > 200 ? Math.min(1.5, w.cap(i) / Math.max(1, w.army(i))) : 1) / (w.side(j) + 1), busy = w.inWar(j) ? .9 : 1, v = q * busy * (1 - n.rel[j] / 130) * (.6 + .4 * P.war) * (j === s.me ? dw : 1) * (j === big ? 1 + .6 * Math.min(2, w.menace(j)) : 1) * (w.over(i) > 2 ? .8 : 1) * (1 + hunger * (kind === 'war' ? .1 : .035)); if (q > (kind === 'war' ? 1.15 : 1.3) && v > tv) { tv = v; t = j; } }
-    if (t >= 0 && tv > 1.05 && w.rnd() < .5) w.declare(i, t);
+    if (t >= 0 && tv > 1.05 && w.rnd() < .5) w.declare(i, t, goalAI(w, i, t, hunger));
   }
 })(globalThis.MS);

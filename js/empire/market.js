@@ -51,14 +51,14 @@
 
     /* 1年の収入と支出の内訳（毎刻の値）。画面に使う */
     books(i) {
-      const n = this.s.nat[i], b = this.armyBill(i), f = n.infl, mk = n.mk?.gold || 0; let land = 0, treaty = 0, trib = 0; for (const r of this.regsOf[i]) land += this.output(r).gold || 0; const tax = land; treaty = Math.max(0, (n.rev || 0) - land); for (const v of this.vassals(i)) trib += .2 * Math.max(0, this.regsOf[v].reduce((x, r) => x + (this.output(r).gold || 0), 0)); const pay = n.lord >= 0 ? .2 * land : 0, spill = Math.max(0, n.stock.gold - F.HOARD[0] * (1 + n.era) * f) * F.HOARD[1], occ = this.occOut(i).gold || 0;
-      const o = { in: [['税と市場・金山', tax + (n.rev || 0) * (f - 1) * .6], ['通商条約', treaty], ['占領地', occ], ['属国の貢ぎ物', trib], ['商人の貿易と関税', Math.max(0, mk)]], out: [['軍の俸給と装備', -b.gold * f], ['役人と警備', -this.adminCost(i) * f, '人口が多く、時代が進むほど増えます'], ['施設の維持', -this.facUpkeep(i)], ['借金の利息', -this.interest(i)], ['宗主国への納付', -pay], ['ためすぎた金の目減り', -spill, '金庫が膨らむほど、汚職で漏れていきます'], ['商人の貿易と関税', Math.min(0, mk)]] };
+      const n = this.s.nat[i], b = this.armyBill(i), f = n.infl, mk = n.mk?.gold || 0; let land = 0, treaty = 0, trib = 0; for (const r of this.regsOf[i]) land += this.output(r).gold || 0; const tax = land; const toll = this.tollGold(i), post = this.postIn(i); treaty = Math.max(0, (n.rev || 0) - land - toll - post); for (const v of this.vassals(i)) trib += .2 * Math.max(0, this.regsOf[v].reduce((x, r) => x + (this.output(r).gold || 0), 0)); const pay = n.lord >= 0 ? .2 * land : 0, spill = Math.max(0, n.stock.gold - F.HOARD[0] * (1 + n.era) * f) * F.HOARD[1], occ = this.occOut(i).gold || 0;
+      const o = { in: [['税と市場・金山', tax + (n.rev || 0) * (f - 1) * .6], ['通商条約', treaty], ['通行料', toll, '他国どうしの交易路が、自国の土地か沿岸を通ると入ります'], ['商館', post], ['占領地', occ], ['属国の貢ぎ物', trib], ['商人の貿易と関税', Math.max(0, mk)]], out: [['軍の俸給と装備', -b.gold * f], ['役人と警備', -this.adminCost(i) * f, '人口が多く、時代が進むほど増えます'], ['施設の維持', -this.facUpkeep(i)], ['借金の利息', -this.interest(i)], ['宗主国への納付', -pay], ['ためすぎた金の目減り', -spill, '金庫が膨らむほど、汚職で漏れていきます'], ['商人の貿易と関税', Math.min(0, mk)]] };
       o.sum = [...o.in, ...o.out].reduce((a, x) => a + x[1], 0); return o;
     },
 
     // ---- 貿易 ---------------------------------------------------------
     /* 商人が1回（5刻）に運べる量 */
-    cargo(i) { const n = this.s.nat[i]; let mk = 0; for (const r of this.regsOf[i]) mk += this.count(r, 'market'); return (M.CARGO + 3 * Object.keys(n.trade).length + 1.5 * mk + .5 * this.regsOf[i].length) * (1 + .35 * n.era) * this.m(i, 'trade') * (this.inWar(i) ? .6 : 1) * (this.besieged(n.cap) ? .3 : 1) * (n.def > 0 ? .5 : 1); },
+    cargo(i) { const n = this.s.nat[i]; let mk = 0; for (const r of this.regsOf[i]) mk += this.count(r, 'market'); return (M.CARGO + 3 * this.links(i) + 2 * (this.rt || this.routes()).post[i].length + 1.5 * mk + .5 * this.regsOf[i].length) * (1 + .35 * n.era) * this.m(i, 'trade') * (this.inWar(i) ? .9 : 1) * (.4 + .6 * this.outlet(i)) * (this.besieged(n.cap) ? .3 : 1) * (n.def > 0 ? .5 : 1); },
     tariff(i, g) { return this.s.nat[i].tar[E.GOOD[g].group] || 0; },
     /* 関税の重さと、条約による交易の利益。ほどほどが一番よく、重すぎると商いが細る */
     tariffYield(i) { const t = Object.values(this.s.nat[i].tar).reduce((a, v) => a + v, 0) / 4; return (1 + 1.5 * t - 5 * t * t) / 1.1; },
@@ -72,11 +72,12 @@
       const s = this.s, n = s.nat[i], me = i === s.me, lim = this.storeLimit(i), m = this.margin(i), l = []; let cap = this.cargo(i);
       for (const g of E.GOODS) {
         if (g === 'gold' || !this.unlocked(i, g) || n.keep[g]) continue; const k = this.policy(i, g); if (k === 'off') continue; const R = this.reserve(i, g), q = n.stock[g], p = s.price[g], d = n.price[g] / n.infl, sell = me ? Math.max(R * 2 + 80, lim * .6) : R * 1.7 + 80;
-        if (q < R && k !== 'noim' && !this.barred(i, g)) { const c = p * (1 + m) * (1 + this.tariff(i, g)); if (d > c || q < 5 && (g === 'food' || n.raw?.[g] || n.use[g])) l.push([Math.max(.05, d / c - 1), g, Math.min(R - q + 5, lim - q)]); }
+        if (q < R && k !== 'noim' && !this.barred(i, g)) { const pal = this.sellers(i, g)[0], c = Math.min(p * (1 + m) * (1 + E.TRADE.TIGHT * this.tight(i, g)), pal === undefined ? Infinity : this.palPrice(i, pal, g).buy / n.infl) * (1 + this.tariff(i, g)); if (d > c || q < 5 && (g === 'food' || n.raw?.[g] || n.use[g])) l.push([Math.max(.05, d / c - 1), g, Math.min(R - q + 5, lim - q)]); }
         else if (q > sell && k !== 'noex') { const c = p / (1 + 1.4 * m); if (c > d * .8 && p > E.GOOD[g].price * M.DUMP) l.push([Math.max(.02, c / d - 1), g, -(q - sell)]); }
       }
       l.sort((a, b) => b[0] - a[0]); let purse = Math.max(0, n.stock.gold - (M.FLOOR + 30 * n.era)) * .3;
-      for (const [, g, want] of l) { if (cap < 1) break; let q = Math.sign(want) * Math.min(Math.abs(want), cap, 14 + 6 * n.era); if (q > 0) q = Math.min(q, purse / this.buyPrice(i, g)); if (Math.abs(q) < 1) continue; q = Math.trunc(q); const g0 = n.stock.gold, v = s.price[g] * n.infl; if (this.deal(i, g, q)) continue; let paid = n.stock.gold - g0; if (q > 0) { purse += paid; const t = v * q * this.tariff(i, g) * .7; n.stock.gold += t; paid += t; } this.booked(i, g, q, paid); cap -= Math.abs(q); }
+      for (let [, g, want] of l) { if (cap < 1) break;
+        if (want > 0) { let left = Math.min(want, 14 + 6 * n.era); for (const j of this.sellers(i, g)) { if (cap < 1 || left < 1) break; const P = this.palPrice(i, j, g), g0 = n.stock.gold, got = this.buyPal(i, j, g, Math.min(left, cap / .6, purse / P.buy)); if (!got) continue; const t = s.price[g] * n.infl * got * this.tariff(i, g) * .7; n.stock.gold += t; const paid = n.stock.gold - g0; purse += paid; this.booked(i, g, got, paid); cap -= got * .6; left -= got; want -= got; } if (want < 1 || left < 1) continue; const f = 1 - this.tight(i, g); want = Math.min(want, left) * (f > .9 ? 1 : f); if (this.buyPrice(i, g) / n.infl * (1 + this.tariff(i, g)) > n.price[g] / n.infl && n.stock[g] > 5) continue; } let q = Math.sign(want) * Math.min(Math.abs(want), cap, 14 + 6 * n.era); if (q > 0) q = Math.min(q, purse / this.buyPrice(i, g)); if (Math.abs(q) < 1) continue; q = Math.trunc(q); const g0 = n.stock.gold, v = s.price[g] * n.infl; if (this.deal(i, g, q)) continue; let paid = n.stock.gold - g0; if (q > 0) { purse += paid; const t = v * q * this.tariff(i, g) * .7; n.stock.gold += t; paid += t; } this.booked(i, g, q, paid); cap -= Math.abs(q); }
     },
 
     // ---- 財政 ---------------------------------------------------------
@@ -95,7 +96,7 @@
     borrow(i, v) { const n = this.s.nat[i]; if (!F.LIMIT[n.era]) return '借金は中世からできます'; if (n.def > 0) return '破産したばかりで、貸し手がいません'; v = Math.min(v, this.debtLimit(i) - n.debt); if (!(v >= 1)) return 'これ以上は借りられません'; n.debt += v; n.stock.gold += v; return null; },
     repay(i, v) { const n = this.s.nat[i]; v = Math.min(v, n.debt, n.stock.gold); if (!(v > 0)) return n.debt > 0 ? '金が足りません' : '借金はありません'; n.debt -= v; n.stock.gold -= v; if (n.debt < .5) n.debt = 0; return null; },
     bankrupt(i) {
-      const n = this.s.nat[i]; if (!(n.debt > 0)) return '借金はありません'; n.lost = Math.round(n.debt); n.debt = 0; n.cred = 5; n.def = Math.round(F.TIME * Math.sqrt(this.P)); n.arr = 0; for (const j in n.trade) this.rel(i, +j, -10);
+      const n = this.s.nat[i]; if (!(n.debt > 0)) return '借金はありません'; n.lost = Math.round(n.debt); n.debt = 0; n.cred = 5; n.def = Math.round(F.TIME * Math.sqrt(this.P)); n.arr = 0; for (const j in n.trade) this.rel(i, +j, -10); for (const c of this.cons(i)) this.failCon(c, i);
       this.mark(`${n.name}が国家破産`, { i, big: 1 }); if (i === this.s.me) { this.note('国家破産しました。しばらく借金ができず、産出と貿易が落ちます', { bad: 1 }); this.ev.push({ type: 'bankrupt' }); } else if (this.s.me >= 0 && this.known(this.s.me, i)) this.note(`${n.name}が国家破産しました`, { r: n.cap }); return null;
     },
     /* 国庫が底をついたとき。時代ごとに違う方法で穴を埋め、埋めきれない分が給料の未払いになる */
@@ -119,6 +120,7 @@
     /* 1刻の処理。産出を在庫に入れた直後に呼ぶ */
     tickMarket(i) {
       const n = this.s.nat[i]; for (const g in n.use) { const ok = n.stock[g] > .01 || (n.net[g] || 0) >= 0; n.fill[g] = (n.fill[g] ?? .5) + ((ok ? 1 : 0) - (n.fill[g] ?? .5)) * .02; }
+      for (const j in n.flo) { const f = n.flo[j]; let k = 0; for (const g in f) { f[g] *= .96; if (Math.abs(f[g]) < 1e-3) delete f[g]; else k++; } if (!k) delete n.flo[j]; }
       this.tickMoney(i); if (this.s.e % 5 === i % 5) { this.tickPrice(i); this.tickTrade(i); }
     },
   });
