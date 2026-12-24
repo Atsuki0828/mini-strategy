@@ -34,7 +34,9 @@
     for (const q of order) { const n = Math.max(q === 'tea' || q === 'sugar' ? 1 : 2, Math.round(E.GOOD_SHARE[q] * regs.length)); for (let i = 0; i < n; i++) { const l = [...free]; if (!l.length) break; const ok = l.filter(x => E.GOOD_LAND[q].includes(regs[x].land)), p = ok.length ? ok : l, x = p[r() * p.length | 0]; regs[x].good = q; free.delete(x); } }
     for (const x of free) regs[x].good = 'food';
     const ord = caps.map(c => c.id).sort((a, b) => (wrap ? Math.abs(regs[a].y - cy) - Math.abs(regs[b].y - cy) : Math.hypot(regs[a].x - cx, regs[a].y - cy) - Math.hypot(regs[b].x - cx, regs[b].y - cy))), mine = ord[Math.min(3, ord.length - 1)]; // 自国は中央寄りすぎず端すぎず
-    m.caps = [mine, ...ord.filter(c => c !== mine)]; m.nations = E.NATION.slice(0, N).map(d => ({ ...d })); m.kind = 'rand'; m.size = size; m.pace = Z.pace; m.know = Z.know || Z.pace; m.minComp = 130;
+    m.caps = [mine, ...ord.filter(c => c !== mine)]; m.nations = E.NATION.slice(0, N).map(d => ({ ...d })); { // 石油とゴム。特産品とは別に埋まっている
+      const q = G.rng((m.regs.length * 977 + regs[0].x * 13 | 0) ^ 0x51f), put = (k, share, L) => { const l = regs.filter(g => !g.well && L.includes(g.land)); for (let i = Math.max(2, Math.round(share * regs.length)); i > 0 && l.length; i--) l.splice(q() * l.length | 0, 1)[0].well = k; }; put('oil', .11, ['desert', 'plain', 'marsh', 'hill']); put('rubber', .07, ['forest', 'marsh']); }
+    m.kind = 'rand'; m.size = size; m.pace = Z.pace; m.know = Z.know || Z.pace; m.minComp = 130;
     return m;
   };
 
@@ -54,7 +56,7 @@
     const fixed = D.regions.map(([name, lon, lat]) => ({ x: px(lon), y: py(lat), name, g: grp(lon, lat) }));
     const m = build({ r, W, H, CW, CH, S, land: i => c0[i] > 0, height, moist, wob: 60, minComp: 6, fixed, seaReach: 115, wrap: true, links: [...D.land.map(([a, b]) => [ix.get(a), ix.get(b), 2]), ...D.sea.map(([a, b]) => [ix.get(a), ix.get(b), 0]), ...D.ocean.map(([a, b]) => [ix.get(a), ix.get(b), 1])] });
     m.regs.forEach((g, i) => { const d = D.regions[i]; g.name = d[0]; g.land = d[3]; g.good = d[4]; });
-    m.regs.forEach((g, i) => g.newWorld = D.regions[i][1] < -30); m.caps = D.civs.map(c => ix.get(c.cap)); m.nations = D.civs.map(c => ({ name: c.name, color: c.color, type: c.type, stars: c.stars, note: c.note })); m.kind = 'earth'; m.size = 'l'; m.pace = D.pace; m.know = D.know || D.pace; m.march = D.march;
+    m.regs.forEach((g, i) => { g.newWorld = D.regions[i][1] < -30; g.well = D.oil.includes(g.name) ? 'oil' : D.rubber.includes(g.name) ? 'rubber' : undefined; }); m.caps = D.civs.map(c => ix.get(c.cap)); m.nations = D.civs.map(c => ({ name: c.name, color: c.color, type: c.type, stars: c.stars, note: c.note })); m.kind = 'earth'; m.size = 'l'; m.pace = D.pace; m.know = D.know || D.pace; m.march = D.march;
     return m;
   };
 

@@ -5,9 +5,9 @@
   const effText = l => l.map(([k, v]) => `${EFF[k] || k} ${v >= 1 ? '+' : '−'}${Math.round(Math.abs(v - 1) * 100)}%`).join('・');
   const yr = y => y < 0 ? `前${-y}年` : `${y}年`, BLUE = '#3987e5', ORANGE = '#d95926';
   G.studySheets = c => {
-    const { back, ico, fmt, net, dur, durT, men, esc, ages } = c; let tab = 'mil', era = null, range = 'rec', good = 'food';
+    const { back, ico, fmt, net, dur, durT, men, esc, ages } = c; let tab = 'mil', era = null;
     const W = () => c.w(), me = () => W().s.nat[W().s.me];
-    const unlocks = (x, max = 4) => { const w = W(), n = me(), us = x.units.map(k => E.CORPS[k]).filter(u => !u.civ || w.s.mapk === 'earth' && u.civ === n.name).map(u => u.name), gs = x.gear.map(k => E.GEAR[k].name), l = (t, a) => a.length ? `<small class="ul"><b>${t}</b>${a.slice(0, max).join('・')}${a.length > max ? ` ほか${a.length - max}` : ''}</small>` : ''; return (x.base ? `<small class="ul"><b>基本兵</b>${E.ROLE[x.base].names[x.era]}になる</small>` : '') + l('兵', us) + l('装備', gs); };
+    const unlocks = (x, max = 4) => { const w = W(), n = me(), us = x.units.map(k => E.CORPS[k]).filter(u => !u.civ || w.s.mapk === 'earth' && u.civ === n.name).map(u => u.name), gs = x.gear.map(k => E.GEAR[k].name), l = (t, a) => a.length ? `<small class="ul"><b>${t}</b>${a.slice(0, max).join('・')}${a.length > max ? ` ほか${a.length - max}` : ''}</small>` : ''; return (x.base ? `<small class="ul"><b>基本兵</b>${E.ROLE[x.base].names[x.era]}になる</small>` : '') + l('兵', us) + l('装備', gs) + l('陣地', E.DIG.NODE.includes(x.k) ? [['塹壕', '鉄条網', '対戦車壕'][E.DIG.NODE.indexOf(x.k)]] : []) + l('産業品', E.GOODS.filter(g => E.GOOD[g].node?.includes(x.k)).map(g => E.GOOD[g].name)); };
     const at = e => { const y = Math.round(W().yearAt(e)); return y < 0 ? '前' + -y : '' + y; };
     function node(id) {
       const w = W(), i = w.s.me, n = me(), x = N[id], done = n.sd[id], err = done ? null : w.studyError(i, id), on = n.st[x.field] === id, p = n.sp[id] || 0, early = w.early(id), sp = w.spread(i, id), eta = !err && !done ? w.studyEta(i, id) : 0;
@@ -30,22 +30,13 @@
           <h3>${S.FIELD[tab].name}　<small>${E.ERA[e].name}</small></h3>${list}${ready ? '' : polHtml}${done.length ? `<p class="dim">定めた方針：${done.map(k => E.TECH[k].name).join('・')}</p>` : ''}`;
       },
       newera() {
-        const w = W(), i = w.s.me, n = me(), e = E.ERA[n.era], place = c.place() || 1, y = w.year(), gs = E.GOODS.filter(k => E.GOOD[k].era === n.era), first = F.map(f => N[S.BY[n.era][f][0]]), pol = w.pending(i) >= 0;
+        const w = W(), i = w.s.me, n = me(), e = E.ERA[n.era], place = c.place() || 1, y = w.year(), gs = E.GOODS.filter(k => E.GOOD[k].era === n.era && !E.GOOD[k].node), first = F.map(f => N[S.BY[n.era][f][0]]), pol = w.pending(i) >= 0;
         return `<div class="epoch" data-era="${n.era}"><small>${y < 0 ? '紀元前' + -y : '西暦' + y}年</small><h1>${e.name}</h1><p class="rank">${place === 1 ? `${n.name}は、世界で最初にこの時代へ入りました` : `${n.name}は、世界で${place}番目にこの時代へ入りました`}</p>${ages(n.era, n.color)}</div>
           <div class="versus" style="grid-template-columns:repeat(4,1fr)">${E.ROLES.map(r => { const g = Math.max(E.ROLE[r].era || 0, w.gen(i, r)); return `<div class="${w.gen(i, r) < 0 ? 'dimmed' : ''}">${ico(`unit|${r}|${g}|${n.color}`, 96)}<small>${w.gen(i, r) < 0 ? '研究が必要' : E.ROLE[r].names[g]}</small></div>`; }).join('')}</div>
           <p>兵はすぐには変わりません。軍事の研究を進めるたびに、新しい兵や装備が少しずつ加わります。</p>
           ${gs.length && n.era ? `<h3>新しく採れる資源</h3><div class="need">${gs.map(k => `<span>${ico('good|' + k, 40)}${E.GOOD[k].name}</span>`).join('')}</div>` : ''}
           <h3>最初の研究</h3><ul class="firsts">${first.map(x => `<li><b>${x.name}</b><small>${S.FIELD[x.field].name}・${yr(x.year)}ごろ${x.eff.length ? '・' + effText(x.eff) : ''}</small></li>`).join('')}</ul>
           <div class="stack"><button class="main" data-act="${pol ? 'sheet' : 'shut'}" data-k="culture">${pol ? '進む道を選ぶ' : '新しい時代へ'}</button>${pol ? '' : '<button data-act="sheet" data-k="era">研究を見る</button>'}</div>`;
-      },
-      good() {
-        const w = W(), i = w.s.me, n = me(), a = c.arg(); if (a && (E.GOOD[a] || a === 'know')) { good = a; c.clearArg(); } const g = good, G0 = E.GOOD[g], R = w.s.rec, H = w.s.hist, long = range === 'all', x = long ? H?.e : R?.e, q = w.flow(i)[g] || 0, keys = ['know', ...E.GOODS].filter(k => k === 'know' || w.unlocked(i, k));
-        const one = (label, data, o = {}) => data?.length ? G.chart({ label, x: x.slice(-data.length), at, series: [{ name: label, color: o.color || '#d9a441', data }], ...o }) : '';
-        const per = R?.e.map(e => w.perStep(e)) || [];
-        const ch = g === 'know' ? one('1年に得る知識', long ? H?.nat[i].know.map((v, k) => v / w.perStep(H.e[k])) : R?.net.know?.map((v, k) => v / per[k]), { zero: true }) : one('在庫', long ? H?.stock[g] : R?.stock[g], { zero: true }) + (long ? '' : one('1年の増減', R?.net[g]?.map((v, k) => v / per[k]), { zero: true, color: BLUE })) + (g === 'gold' ? '' : one('相場（1個あたりの金）', long ? H?.price[g] : R?.price[g], { color: ORANGE }));
-        return `${back(g === 'know' ? '知識の推移' : G0.name + 'の推移', '閉じる')}<div class="goodtabs">${keys.map(k => `<button data-act="goodpick" data-k="${k}" class="${k === g ? 'on' : ''}" aria-pressed="${k === g}" aria-label="${k === 'know' ? '知識' : E.GOOD[k].name}">${ico('good|' + k, 48)}<small>${k === 'know' ? '知識' : E.GOOD[k].name}</small></button>`).join('')}</div>
-          <div class="kpi">${g === 'know' ? '' : `<span>在庫<b>${fmt(n.stock[g])}</b></span>`}<span>1年の増減<b class="${q < 0 ? 'ng' : 'ok'}">${net(q)}</b></span>${g === 'know' || g === 'gold' ? '' : `<span>相場<b>${w.s.price[g].toFixed(2)}</b></span>`}</div>
-          <div class="seg">${[['rec', '最近'], ['all', '全期間']].map(([k, t]) => `<button data-act="goodrange" data-k="${k}" class="${range === k ? 'on' : ''}" aria-pressed="${range === k}">${t}</button>`).join('')}</div>${ch || '<p class="chart-empty">記録が増えるとグラフが出ます。</p>'}<div class="stack"><button data-act="sheet" data-k="${g === 'know' ? 'era' : 'market'}">${g === 'know' ? '研究を開く' : '市場を開く'}</button></div>`;
       },
       warend() {
         const w = W(), i = w.s.me, r = c.report(); if (!r) return `${back('戦争の結果', '閉じる')}<p>記録がありません。</p>`; const A = r.a.includes(i), my = A ? r.sa : r.sd, en = A ? r.sd : r.sa, nm = l => l.map(j => w.s.nat[j].name).join('・'), sc = A ? r.score : -r.score, T = r.terms || {}, mine = A ? r.a : r.d;
@@ -62,7 +53,7 @@
       study(d) { const w = W(); if (c.say(w.setStudy(w.s.me, d.k), `「${N[d.k].name}」を先に進めます`)) c.draw(); },
       studytab(d) { tab = d.k; c.draw(); }, studyauto() { const w = W(), n = me(); if (n.sw) w.setShare(w.s.me, null); else w.setShare(w.s.me, { ...w.studyShare(w.s.me) }); c.draw(); },
       studyw(d) { const w = W(), s = { ...w.studyShare(w.s.me) }; s[d.k] = Math.max(0, Math.min(.85, Math.round((s[d.k] + .1 * d.q) * 20) / 20)); const rest = F.filter(f => f !== d.k), t = rest.reduce((a, f) => a + s[f], 0); for (const f of rest) s[f] = t ? s[f] / t * (1 - s[d.k]) : (1 - s[d.k]) / rest.length; c.say(w.setShare(w.s.me, s)); c.draw(); },
-      goodpick(d) { good = d.k; c.draw(); }, goodrange(d) { range = d.k; c.draw(); }, cmd(d) { W().s.cmd = d.k; c.draw(); },
+      cmd(d) { W().s.cmd = d.k; c.draw(); },
     };
     document.addEventListener('change', e => { if (e.target.dataset?.study === 'era') { era = +e.target.value; c.draw(); } });
     return { SHEET, ACT, reset() { era = null; tab = 'mil'; }, effText };

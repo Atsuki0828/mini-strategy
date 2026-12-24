@@ -27,3 +27,22 @@
 .stds{display:grid;gap:4px;margin:6px 0}.stds>div{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px}.stds em{font-style:normal;color:#ffcf77;margin-left:4px;font-size:11px}
 .empire .arsenal .folio{grid-template-columns:repeat(3,1fr)}
 @media(max-width:700px){.fields{grid-template-columns:repeat(2,minmax(0,1fr))}.nodes{grid-template-columns:1fr}}
+
+/* 上部の物資：PCは2段、スマホは横に送る */
+.empire #eres{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,28px);grid-auto-columns:minmax(74px,1fr);overflow-x:auto;scrollbar-width:none;gap:0;justify-content:start}
+.empire #eres::-webkit-scrollbar{display:none}
+.empire #eres button:not(.pick){container-type:normal;display:flex;flex:none;align-items:center;justify-content:flex-start;gap:4px;min-height:28px;height:28px;padding:0 5px;border-left:1px solid #ffffff14}
+.empire #eres canvas{width:21px!important;height:21px!important;flex:none}
+.empire #eres b{font-size:14px!important}
+.empire #eres small{font-size:11px!important}
+@media(max-width:700px){.empire #eres{grid-template-rows:34px;grid-auto-columns:max-content;-webkit-mask-image:linear-gradient(90deg,#000 94%,transparent);mask-image:linear-gradient(90deg,#000 94%,transparent)}.empire #eres button:not(.pick){height:34px;min-height:34px;padding:0 8px}.empire #eres button.first{border-left-color:var(--gold)}}
+/* 市場と財政 */
+.treasury .seg{margin:0}.marketbar{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:4px 0}.marketbar .seg{margin:0}.marketbar small{color:#a9b4c4;font-size:12px}
+.mgroup header{display:flex;justify-content:space-between;align-items:center;margin-top:14px}.empire .mgroup h3{margin:0}.mgroup label{font-size:13px;color:#c3ccda}.empire .mgroup select{font-size:14px;min-height:34px;padding:2px 6px}
+.empire .mgroup .quote{grid-template-columns:minmax(96px,1.35fr) minmax(60px,1fr) minmax(84px,1.15fr) repeat(2,minmax(52px,.9fr))}
+.empire .quote button.commodity{background:none;border:0;justify-content:flex-start;text-align:left;padding:2px 0;box-shadow:none}
+.mgroup .quote>small{color:#a9b4c4;font-size:12px}.mgroup .quote>small.ng{color:#ffac8c}
+.books{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 26px}.keepbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:13px}.keepbar .seg{margin:0;flex:1 1 260px}
+.stack.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.stack.two small{display:block;font-size:12px;opacity:.85}.empire .kpi{flex-wrap:wrap;gap:8px 18px}.kpi b small{font-size:13px;color:#a9b4c4}
+@media(max-width:500px){.empire .mgroup .quote{grid-template-columns:minmax(74px,1.25fr) minmax(48px,.9fr) minmax(70px,1.1fr) repeat(2,minmax(44px,.85fr))}.mgroup .quote .quantity small{font-size:11px}}
+.quote .lv{font:600 11px system-ui,sans-serif;margin-left:4px}.quote .lv.ng{color:#ffac8c}.quote .lv.ok{color:#9fd98c}

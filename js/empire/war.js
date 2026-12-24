@@ -39,6 +39,8 @@
     garrison(r) { const q = this.gar(r); return { inf: Math.max(1, Math.round(q * .6)), rng: Math.round(q * .4) }; },
     /* 占領したときに持ち去れる物資。少なめで、上限は一定 */
     loot(r) { const g = this.s.reg[r], q = 1 + this.s.nat[g.own].era * .5, L = E.WAR.LOOT; return { gold: Math.round(Math.min(L.gold, g.pop * 1.2 * q)), food: Math.round(Math.min(L.food, g.pop * 1.6 * q)) }; },
+    /* 進んだ敵の土地を落とすと、職人や書物から学べる */
+    learnFrom(by, r) { const a = this.s.nat[by], b = this.s.nat[this.s.reg[r].own], gap = Object.keys(b.sd).length - Object.keys(a.sd).length; return gap > 0 ? Math.round(E.STUDY.COST[a.era] * this.KP * E.WAR.LOOT.know * Math.min(3, 1 + gap / 8)) : 0; },
     /* 占領地の産出のうち占領国に入る分。占領が長く不満が高いと半分になる */
     occOut(i) { const o = {}; for (let r = 0; r < this.s.reg.length; r++) { const g = this.s.reg[r]; if (g.occ !== i || g.own < 0) continue; const p = this.output(r, true), q = E.WAR.OCC_OUT * (g.un > 60 ? .5 : 1); for (const k in p) if (k !== 'know' && p[k] > 0) o[k] = (o[k] || 0) + p[k] * q; } return o; },
     /* 自国内で止まっている部隊は、兵営があれば費用を払って減った兵を少しずつ補充する */

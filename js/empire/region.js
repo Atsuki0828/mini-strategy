@@ -61,15 +61,16 @@
     governed(r) { const g = this.s.reg[r]; return !!g.gov && this.s.nat[g.own]?.cap !== r; },
     eff(r) { const g = this.s.reg[r]; return Math.max(E.MIN_EFF, g.ctl * this.decay(r) * (this.governed(r) ? E.GOV_EFF : 1)); },
     specOut(r) { const k = this.map.regs[r].good; return SPEC(k) ? k : null; },
-    outKey(r, k) { const o = E.FAC[k].out; return o === '@' ? this.specOut(r) : o; },
+    outKey(r, k) { const o = E.FAC[k].out; return o === '@' ? this.specOut(r) : o === '#' ? this.map.regs[r].well || null : o; },
 
     // ---- 施設の命令 ---------------------------------------------------
     facError(i, r, k) {
       const g = this.s.reg[r], n = this.s.nat[i], F = E.FAC[k]; if (!F) return 'ない施設です'; if (g.own !== i) return '自国の土地ではありません'; if (g.occ >= 0) return '占領されています';
-      if (k === 'spec') { const o = this.specOut(r); if (!o) return 'この地域に鉱脈や農園はありません'; if (!this.unlocked(i, o)) return `${E.ERA[E.GOOD[o].era].name}から採れます`; }
+      if (k === 'spec') { const o = this.specOut(r); if (!o) return 'この地域に鉱脈や農園はありません'; if (!this.unlocked(i, o)) return this.lockWhy(i, o); }
+      if (k === 'well') { const o = this.map.regs[r].well; if (!o) return 'この地域に石油やゴムはありません'; if (!this.unlocked(i, o)) return this.lockWhy(i, o); } if (F.mill && !this.unlocked(i, F.out)) return this.lockWhy(i, F.out);
       if (F.max && this.count(r, k, false) >= F.max) return `${F.name}は${F.max}つまでです`; if (g.f.filter(f => f.b).length >= 2) return '同時に建てられるのは2つまでです'; return null;
     },
-    facCost(i, r, k) { const g = this.s.reg[r], n = this.s.nat[i], c = E.FAC[k].cost, o = {}, q = E.FAC_ERA[n.era] * (1 + E.FAC_MORE * this.count(r, k, false)) * (1 + .02 * this.regsOf[i].length) * this.m(i, 'build'); for (const x in c) o[x] = Math.max(1, Math.round(c[x] * q)); return o; },
+    facCost(i, r, k) { const g = this.s.reg[r], n = this.s.nat[i], c = E.FAC[k].cost, o = {}, q = E.FAC_ERA[n.era] * (1 + E.FAC_MORE * this.count(r, k, false)) * (1 + .02 * this.regsOf[i].length) * this.m(i, 'build'); for (const x in c) o[x] = Math.max(1, Math.round(c[x] * q)); return this.mix(i, o); },
     build(i, r, k, x, y) {
       const e = this.facError(i, r, k) || this.spotError(r, x, y); if (e) return e; if (E.FAC[k].aff && this.aff(r, k, x, y) <= 0) return k === 'spec' ? '鉱脈・農園のマスに建ててください' : 'このマスでは働けません';
       const c = this.facCost(i, r, k); if (!this.pay(i, c)) return this.lack(i, c); const g = this.s.reg[r]; g.f.push({ k, x, y, w: 0, b: E.FAC[k].time }); this.refit(r); return null;
@@ -87,12 +88,12 @@
     // ---- 産出 ---------------------------------------------------------
     /* 施設 j の毎刻の産出（原料は負）。F は地域全体の倍率 */
     facOut(r, j, F = this.regionMul(r)) {
-      const g = this.s.reg[r], f = g.f[j], D = E.FAC[f.k], o = {}; if (f.b || !f.w || !D.out) return o; const i = g.own, k = this.outKey(r, f.k); if (!k || (k !== 'know' && !this.unlocked(i, k))) return o;
+      const g = this.s.reg[r], f = g.f[j], D = E.FAC[f.k], o = {}; if (f.b || !f.w || !D.out) return o; const i = g.own, k = this.outKey(r, f.k); if (!k || (k !== 'know' && !this.unlocked(i, k))) return o; if (D.mill) for (const x in D.use) if (this.s.nat[i].stock[x] < .5) return o; // 材料切れ
       let v = D.rate * f.w * this.fm(r)[j] * F; if (k === 'gold') v *= (1 + .03 * g.pop) * (this.map.regs[r].coast ? 1.12 : 1); if (k === 'know') v *= (1 + .5 * this.s.nat[i].era) * (1 + .45 * this.behind(i)) * this.tradeKnow(i);
-      v *= this.m(i, k === 'know' ? 'know' : f.k === 'spec' ? 'good' : k); if (f.k === 'spec' && ['gold', 'food'].includes(k)) v *= this.m(i, k); o[k] = v;
+      v *= this.m(i, k === 'know' ? 'know' : f.k === 'spec' || f.k === 'well' || D.mill ? 'good' : k); if (k !== 'know' && k !== 'gold') v *= this.industry(i, f.k); if (f.k === 'spec' && ['gold', 'food'].includes(k)) v *= this.m(i, k); o[k] = v;
       if (D.use) for (const x in D.use) o[x] = -D.use[x] * f.w * this.fm(r)[j] * F; return o;
     },
-    regionMul(r) { const g = this.s.reg[r], i = g.own; return this.eff(r) * (g.reb > 0 ? .25 : 1 - g.un / 180) * (this.besieged(r) ? .5 : 1) * (1 + E.FAC_ERA_OUT * this.s.nat[i].era); },
+    regionMul(r) { const g = this.s.reg[r], i = g.own; return this.eff(r) * (g.reb > 0 ? .25 : 1 - g.un / 180) * (this.besieged(r) ? .5 : 1) * (1 + E.FAC_ERA_OUT * this.s.nat[i].era) * (this.s.nat[i].def > 0 ? .85 : 1); },
     output(r, occ) {
       const g = this.s.reg[r], o = {}; if (g.own < 0 || (g.occ >= 0 && !occ)) return o; const i = g.own, F = this.regionMul(r), tr = g.ctl * (g.reb > 0 ? .25 : 1 - g.un / 180) * (this.besieged(r) ? .5 : 1), add = (k, v) => o[k] = (o[k] || 0) + v;
       for (let j = 0; j < g.f.length; j++) { const p = this.facOut(r, j, F); for (const k in p) add(k, p[k]); }
@@ -105,7 +106,7 @@
     // ---- 代官 ---------------------------------------------------------
     /* 物の値打ち。国の在庫と収支、重点の置き方で変わる */
     want(i, focus) {
-      const n = this.s.nat[i], net = n.net || {}, st = n.stock, lim = n.lim || 600, pop = this.popOf(i), top = Math.max(...this.s.nat.map(x => x.dead ? 0 : x.era)), v = { know: 2.2 * (n.era < top ? 1.4 : 1) }; for (const k of E.GOODS) v[k] = E.GOOD[k].price;
+      const n = this.s.nat[i], net = n.net || {}, st = n.stock, lim = n.lim || 600, pop = this.popOf(i), top = Math.max(...this.s.nat.map(x => x.dead ? 0 : x.era)), v = { know: 2.2 * (n.era < top ? 1.4 : 1) }; for (const k of E.GOODS) { const b = E.GOOD[k].price, q = k === 'gold' ? 1 : n.price[k] / n.infl / b; v[k] = b * (E.GOOD[k].node ? q : clamp(q, .45, 1.6)); }
       if ((net.food || 0) < 0) v.food *= 3; else if ((net.food || 0) < .05 * pop) v.food *= 1.8; if (st.food > lim * .8) v.food *= .3;
       if ((n.lux ?? 1) < .97) for (const k of E.LUX) v[k] *= k === 'ale' ? 5 : 2; else if (st.ale > 50 + pop * 2) v.ale *= .35;
       for (const k of ['wood', 'stone']) if (st[k] < 70 * (1 + n.era * .5)) v[k] *= 1.5; for (const k of E.GOODS) if (k !== 'gold' && st[k] > lim * .8) v[k] *= .3; if ((net.gold || 0) < 0) v.gold *= 2.4; else if (st.gold < 150) v.gold *= 1.6;
@@ -123,7 +124,7 @@
       const s = this.s, g = s.reg[r], i = g.own; if (i < 0 || g.occ >= 0) return; const n = s.nat[i], V = this.want(i, g.gov), N = this.jobs(r), me = i === s.me, spare = me ? 2.2 : 1.15;
       const slots = g.f.reduce((a, f) => a + (E.FAC[f.k].out ? E.FAC[f.k].slots : 0), 0), building = g.f.filter(f => f.b).length;
       if (building < (me ? 1 : 2) && slots < N + 1) {
-        let best = null; for (const k of ['farm', 'lumber', 'quarry', 'spec', 'brewery', 'market', 'school']) { if (this.facError(i, r, k)) continue; const p = this.bestSpot(r, k); if (!p) continue; const o = this.outKey(r, k), same = g.f.filter(f => this.outKey(r, f.k) === o).length, v = this.jobValue(r, k, p.m * (E.FAC[k].out === { food: 'food', wood: 'wood', stone: 'stone' }[this.map.regs[r].good] ? 1.25 : 1), V) / (1 + .35 * same); if (v > 0 && (!best || v > best.v)) best = { k, ...p, v }; }
+        let best = null; for (const k of ['farm', 'lumber', 'quarry', 'spec', 'well', 'brewery', 'mcloth', 'mpowder', 'mmachine', 'msteel', 'mfert', 'market', 'school']) { if (this.facError(i, r, k)) continue; const p = this.bestSpot(r, k); if (!p) continue; const o = this.outKey(r, k), same = g.f.filter(f => this.outKey(r, f.k) === o).length, v = this.jobValue(r, k, p.m * (E.FAC[k].out === { food: 'food', wood: 'wood', stone: 'stone' }[this.map.regs[r].good] ? 1.25 : 1), V) / (1 + .35 * same); if (v > 0 && (!best || v > best.v)) best = { k, ...p, v }; }
         if (best) { const c = this.facCost(i, r, best.k); if (Object.keys(c).every(x => n.stock[x] >= c[x] * spare)) this.build(i, r, best.k, best.x, best.y); }
       } else if (building < 1 && (n.lux ?? 1) < .9 && g.pop >= 5 && !this.count(r, 'brewery', false) && !this.regsOf[i].some(x => s.reg[x].f.some(f => f.k === 'brewery' && f.b))) { const p = this.bestSpot(r, 'brewery'), c = this.facCost(i, r, 'brewery'); if (p && Object.keys(c).every(x => n.stock[x] >= c[x] * spare)) this.build(i, r, 'brewery', p.x, p.y); }
       else if (building < 1 && g.pop >= 8 && this.count(r, 'store', false) < E.FAC.store.max) { const p = this.storeSpot(r); if (p) { const c = this.facCost(i, r, 'store'); if (Object.keys(c).every(x => n.stock[x] >= c[x] * spare * 1.2)) this.build(i, r, 'store', p.x, p.y); } }

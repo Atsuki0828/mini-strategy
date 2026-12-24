@@ -29,7 +29,7 @@ test('装備は実際に金を消費し、赤字で効果が低下する',()=>{
   const boosted=w.strength(a);
   ok.ok(boosted>power);
   const expected=n.stock.gold+w.income(0).gold; w.tickNation(0);same(n.stock.gold,expected);
-  n.stock.gold=-2;ok.ok(w.strength(a)<boosted);
+  n.unpaid=1;ok.ok(w.strength(a)<boosted);n.unpaid=0;
   a.bat=77;ok.ok(w.issue(0,a.id,'spear',-1));a.bat=0;
   ok.equal(w.issue(0,a.id,'spear',-1),null); ok.equal(n.depot.spear,2);
 });

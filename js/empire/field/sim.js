@@ -131,10 +131,14 @@
   }
   /* 地形: 森は撃たれにくく少し遅い、丘は上から有利、泥は遅く突撃できない */
   function ground(s, f) {
-    for (const z of s.zones) if ((f.x - z.x) ** 2 + (f.z - z.z) ** 2 < z.r * z.r) return z.type;
+    for (const z of s.zones) if (z.w ? Math.abs(f.x - z.x) < z.d / 2 && Math.abs(f.z - z.z) < z.w / 2 : (f.x - z.x) ** 2 + (f.z - z.z) ** 2 < z.r * z.r) return z.type;
     return '';
   }
-  const SLOW = { forest: 0.85, hill: 0.92, mud: 0.6 };
+  /* 地形ごとの足の速さ [徒歩, 馬や象, 車両]。森・泥・塹壕・鉄条網は、馬と車両をとくに止める */
+  const SLOW = { forest: [0.85, 0.6, 0.45], hill: [0.92, 0.85, 0.75], mud: [0.6, 0.5, 0.3], trench: [0.7, 0.4, 0.55], wire: [0.3, 0.12, 0.8], ditch: [0.6, 0.3, 0.2] };
+  const slow = (s, f) => { const g = SLOW[ground(s, f)]; return g ? g[f.veh ? 2 : f.mount ? 1 : 0] : 1; };
+  /* 塹壕の中の徒歩の兵は、銃弾にも砲弾の破片にも当たりにくい */
+  const dugIn = (s, o) => !o.mount && !o.veh && !o.structure && ground(s, o) === 'trench';
   const harmPen = (f) => (f.shot ? (f.shot.pen || Math.min(12, f.shot.J / 450)) * f.penMult : 0);
   const canHarm = (f, e) => !e.mm || harmPen(f) >= e.mm * 0.85;
 
@@ -229,7 +233,7 @@
       shot.x = o.x + gauss(s.rand) * err; shot.z = o.z + gauss(s.rand) * err;
     } else {
       const size = Math.pow(o.radius / 0.45, 0.8);
-      const p = Math.min(0.95, (0.9 * acc * size * (1 - o.hide) * (o.moving > 0.3 ? 0.75 : 1) * (o.skirmish ? 0.65 : 1) * (ground(s, o) === 'forest' ? 0.72 : 1) * (high ? 1.1 : 1)) / (1 + (d / w.half) ** 2));
+      const p = Math.min(0.95, (0.9 * acc * size * (1 - o.hide) * (o.moving > 0.3 ? 0.75 : 1) * (o.skirmish ? 0.65 : 1) * (ground(s, o) === 'forest' ? 0.72 : 1) * (dugIn(s, o) ? 0.3 : 1) * (high ? 1.1 : 1)) / (1 + (d / w.half) ** 2));
       shot.hit = s.rand() < p;
       shot.x = o.x + (shot.hit ? 0 : gauss(s.rand) * 2.5); shot.z = o.z + (shot.hit ? 0 : gauss(s.rand) * 2.5);
     }
@@ -252,7 +256,7 @@
         }
         if (e.mm > 15) continue; // 装甲車両は直撃で貫通しないと傷つかない
         if (w.type === 'fire') impact(s, by, e, p.J, 'fire', 0);
-        else if (tnt) harm(s, by, e, 120 * power * (1 - r / w.splash) ** 1.5 * (e.veh ? 0.5 : 1), 'blast');
+        else if (tnt) harm(s, by, e, 120 * power * (1 - r / w.splash) ** 1.5 * (e.veh ? 0.5 : 1) * (dugIn(s, e) ? 0.35 : 1), 'blast');
         else impact(s, by, e, p.J * (1 - r / w.splash) * 0.15, 'blunt', p.pen * 0.3);
       }
       return;
@@ -308,7 +312,7 @@
     else if (f.state === 'guard') set(f, 'free');
     if (f.state === 'shoot') return;
     const sq = s.squads[f.squad];
-    const sp = f.speed * body(f, 'speed') * (1 + (f.buff.speed || 0)) * (f.state === 'guard' ? 0.45 : 1) * (SLOW[ground(s, f)] || 1) * (sq && sq.chargeT > s.time ? 1.45 : 1) * (f.broken ? 1.15 : 1);
+    const sp = f.speed * body(f, 'speed') * (1 + (f.buff.speed || 0)) * (f.state === 'guard' ? 0.45 : 1) * slow(s, f) * (sq && sq.chargeT > s.time ? 1.45 : 1) * (f.broken ? 1.15 : 1);
     f.x += mx * sp * dt; f.z += mz * sp * dt;
     f.moving = Math.min(1, len);
   }
@@ -370,7 +374,7 @@
       if (o.hp <= 0) continue;
       const front = Math.abs(wrap(Math.atan2(f.x - o.x, f.z - o.z) - o.yaw)) < 1.2;
       // 突撃は速さのぶん威力が増す。受け止める構えの歩兵の正面では勢いが使えず、逆に打ち倒される
-      const mud = ground(s, f) === 'mud', sq = s.squads[f.squad];
+      const mud = ['mud', 'wire', 'trench', 'ditch'].includes(ground(s, f)), sq = s.squads[f.squad];
       const rush = !mud && sq && sq.chargeT > s.time && !f.mount && !f.veh ? 1.4 : 1;
       const high = ground(s, f) === 'hill' && ground(s, o) !== 'hill' ? 1.12 : 1;
       const wall = f.mount && front ? brace(s, o) : null, spear = o.mount ? brace(s, f) : null;

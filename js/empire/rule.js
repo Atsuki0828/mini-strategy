@@ -20,7 +20,7 @@
     // ---- 治安と反乱 ---------------------------------------------------
     unrestWhy(r) {
       const g = this.s.reg[r], i = g.own, n = this.s.nat[i], w = [], add = (t, v) => { v = Math.round(v); if (v) w.push([t, v]); }, o = this.over(i), c = this.m(i, 'calm');
-      add('統治力の不足', o * E.ADM.unrest * c); add('戦争の疲れ', n.ww * .5 * c); if (n.hungry) add('飢え', 45); if ((n.lux ?? 1) < .98) add('娯楽品の不足', (1 - n.lux) * 24 * c); if (n.luxKinds > 1) add('娯楽品の種類', -Math.min(3, n.luxKinds - 1) * 4); add('砦', -this.count(r, 'fort') * 4); if (this.at(r).some(a => a.own === i && !a.bat)) add('部隊の駐屯', -12); if (n.cap === r) add('首都', -25); return w;
+      add('統治力の不足', o * E.ADM.unrest * c); add('戦争の疲れ', n.ww * .5 * c); if (n.hungry) add('飢え', 45); if (n.unpaid > .1) add('給料の未払い', n.unpaid * 20); if (n.cpi > 1.3) add('物価高', Math.min(25, (n.cpi - 1.3) * 18 * c)); if (n.def > 0) add('国家破産', 10); if (n.use?.cloth) add(n.fill.cloth < .8 ? '布の不足' : '布が行き渡る', n.fill.cloth < .8 ? (1 - n.fill.cloth) * 8 * c : -4); if ((n.lux ?? 1) < .98) add('娯楽品の不足', (1 - n.lux) * 24 * c); if (n.luxKinds > 1) add('娯楽品の種類', -Math.min(3, n.luxKinds - 1) * 4); add('砦', -this.count(r, 'fort') * 4); if (this.at(r).some(a => a.own === i && !a.bat)) add('部隊の駐屯', -12); if (n.cap === r) add('首都', -25); return w;
     },
     calm(i) { const R = this.regsOf[i]; if (!R.length) return 0; return Math.round(100 - R.reduce((a, r) => a + this.s.reg[r].un, 0) / R.length); }, // 安定度
     rebels(i) { return this.regsOf[i].filter(r => this.s.reg[r].reb > 0); },

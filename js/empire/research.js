@@ -10,9 +10,18 @@
     genOf(sd) { const g = { inf: 0, rng: 0, cav: -1, sie: -1 }; for (const k in sd) { const n = N[k]; if (n?.base) g[n.base] = Math.max(g[n.base], n.era); } return g; },
     /* 部隊の兵の世代。専門兵は兵科の時代のまま、鹵獲した兵器は扱える最低の世代 */
     unitEra(a, role) { if (a.own < 0) return 0; const c = E.CORPS[a.corps]; return c ? c.era : Math.max(E.ROLE[role].era || 0, this.gen(a.own, role)); },
-    force(a, role) { return a.own < 0 ? .8 : E.FIELD[role][this.unitEra(a, role)]; },
+    force(a, role) { return a.own < 0 ? .8 : E.FIELD[role][this.unitEra(a, role)] * this.ammo(a, role); },
     unitName(a, role) { return E.CORPS[a.corps]?.name || E.ROLE[role].names[this.unitEra(a, role)]; },
     baseName(i, role) { return E.ROLE[role].names[Math.max(E.ROLE[role].era || 0, this.gen(i, role))]; },
+
+    // ---- 地形と塹壕 ---------------------------------------------------
+    footing(a, k, land) { const t = E.FOOTING[land], u = E.CORPS[a.corps], tank = k === 'cav' && this.unitEra(a, k) === 4 && (!u || ['armor', 'tankhunter', 'scout'].includes(u.type)); return t[tank ? 1 : { cav: 0, rng: 2, sie: 3, inf: 4 }[k]]; },
+    /* 研究で決まる陣地の段階（0〜3） */
+    digLevel(i) { if (i < 0) return 0; const sd = this.s.nat[i].sd; let v = 0; E.DIG.NODE.forEach((k, j) => { if (sd[k]) v = j + 1; }); return v; },
+    /* その戦いで守り手が使える陣地の段階。半分以上掘れた分隊と守備隊だけが使える */
+    battleDig(b) { let v = 0; for (const id of b.d) { const a = this.arm(id); if (a && (a.gar || (a.dig || 0) >= .5)) v = Math.max(v, this.digLevel(a.own)); } return v; },
+    /* 陣地による守り手の打たれ強さの倍率。敵に戦車が多いと効き目が落ちる */
+    cover(b, A, D) { let q = 0, n = 0; for (const a of D) { const lv = this.digLevel(a.own), dug = a.gar ? 1 : a.dig || 0; for (const k of E.ROLES) { const u = a.u[k] || 0; n += u; if (lv && k !== 'cav') q += u * (E.DIG.LV[lv] - 1) * dug; } } if (!q || !n) return 1; let tank = 0, m = 0; for (const a of A) for (const k of E.ROLES) { const v = (a.u[k] || 0) * this.force(a, k); m += v; if (k === 'cav' && a.own >= 0 && this.unitEra(a, k) === 4) tank += v; } const lv = Math.max(...D.map(a => this.digLevel(a.own))); return 1 + q / n * (1 - E.DIG.TANK[lv] * (m ? tank / m : 0)); },
 
     // ---- 研究 ---------------------------------------------------------
     /* 史実の年が、遊ぶ期間のどこにあたるか（0〜1） */
@@ -94,10 +103,10 @@
         for (const role of E.ROLES) if (a.u[role] >= 1) for (let slot = 0; slot < 3; slot++) {
           const k = this.wants(i, a, role, slot); if (!k) continue; used.add(k); if (!ready) continue; const need = Math.floor(a.u[role] - (a.kit?.[k] || 0) + 1e-6); if (need < 1) continue; const have = Math.floor(n.depot[k] || 0);
           if (have > 0) { let q = Math.min(need, have), room = this.vacant(a, k); if (room < q) for (const o in { ...a.kit }) { if (room >= q) break; const g = E.GEAR[o]; if (o === k || g.role !== role || g.slot !== slot) continue; const c = Math.min(a.kit[o], Math.ceil(q - room)); a.kit[o] -= c; n.depot[o] = (n.depot[o] || 0) + c; if (a.kit[o] < .05) delete a.kit[o]; room = this.vacant(a, k); } q = Math.min(q, room); if (q > 0) this.issue(i, a.id, k, q); }
-          else if (rich && this.gearOpen(i, k) && n.forge.length < 6 && !n.forge.some(q => q.k === k)) { const q = Math.min(need, 3), c = E.GEAR[k].cost; if (Object.keys(c).every(x => n.stock[x] - c[x] * q >= (x === 'gold' ? floor * .6 : 25))) this.produce(i, k, q); }
+          else if (rich && this.gearOpen(i, k) && n.forge.length < 6 && !n.forge.some(q => q.k === k)) { const q = Math.min(need, 3), c = this.gearCost(i, k); if (Object.keys(c).every(x => n.stock[x] - c[x] * q >= (x === 'gold' ? floor * .6 : 25))) this.produce(i, k, q); }
         } }
       // 型落ちで誰も使わない在庫は、材料の一部に戻す
-      if ((this.s.e + i) % 40 === 0 && n.autoKit !== false) for (const k in n.depot) if (!used.has(k) && n.depot[k] >= 1 && E.GEAR[k].era < n.era) { for (const x in E.GEAR[k].cost) n.stock[x] += E.GEAR[k].cost[x] * .35 * n.depot[k]; delete n.depot[k]; }
+      if ((this.s.e + i) % 40 === 0 && n.autoKit !== false) for (const k in n.depot) if (!used.has(k) && n.depot[k] >= 1 && E.GEAR[k].era < n.era) { { const c = this.gearCost(i, k); for (const x in c) n.stock[x] += c[x] * .35 * n.depot[k]; } delete n.depot[k]; }
     },
     /* 専門兵のうち、費用に見合って強いもの。CPUの徴兵と「主力」の表示に使う */
     corpsWorth(i, u) { const c = this.specialistCost(i, u.key); let v = 0; for (const k in c) v += c[k] * E.GOOD[k].price; const role = ['morale', 'medic', 'supply', 'engineer', 'recon', 'scout'].includes(u.type) ? .6 : 1; return E.FIELD[u.role][u.era] * (u.atk + u.hp) / 2 * role / Math.sqrt(v || 1); },

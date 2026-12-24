@@ -118,8 +118,15 @@
     const j = own[k] ? own[k][0] : lateOf(kit, g.era, g.name);
     let line = g.cat === 'pack' ? 'log' : g.role; g.node = place(line, g.era, j); N[g.node].gear.push(k);
   }
+  /* 火薬時代からの装備は、火薬・布・鋼・機械を使う */
+  for (const k in E.GEAR) { const g = E.GEAR[k], c = { ...g.cost }, shot = g.firearm || ['rifle', 'cannon', 'shell', 'mag'].includes(g.cat) || k === 'belt'; if (g.era < 2) continue; const put = (a, v) => { if (v >= 1) c[a] = (c[a] || 0) + Math.round(v); };
+    if (g.cat === 'leather' && (g.era >= 3 || /布/.test(g.name)) && c.food) { const v = c.food; delete c.food; put('cloth', v * .45); }
+    if (g.era === 3 && shot && c.iron) { put('powder', 2); c.iron = Math.max(1, c.iron - 2); }
+    if (g.era === 4) { if (c.iron) { const v = c.iron; delete c.iron; put('steel', v * .62); } if (c.coal) { const v = c.coal; delete c.coal; put(shot ? 'powder' : 'machine', shot ? v * .7 : Math.max(1, v * .25)); } if (/燃料/.test(g.name)) put('oil', 3); }
+    g.cost = c; }
   /* 次の時代へ進むのに要る数 */
   E.STUDY.NEED = byEra.map(b => { const o = {}; let t = 0; for (const f in b) { t += b[f].length; o[f] = Math.ceil(b[f].length * E.STUDY.MIN[f]); } o.all = Math.ceil(t * E.STUDY.TOTAL); o.sum = t; return o; });
-  /* 兵種ごとの世代の強さ。3Dの戦闘で「互角になる兵数の比」を測って決めた（tools/calibrate-field.js gen） */
-  E.FIELD = { inf: [1, 1.05, 2.2, 2.3, 5.6], rng: [1, 1.05, 1.8, 1.85, 4.9], cav: [1, 1.1, 2.6, 2.7, 9], sie: [1, 1.1, 1.6, 2.6, 5.5] };
+  /* 兵種ごとの世代の強さ。3Dの戦闘で「互角になる兵数の比」を測って決めた（tools/calibrate-field.js gen）。
+     戦車は20倍の竜騎兵でも3Dでは止められないので、塹壕・地形・対戦車兵で補う前提で上限を決めた */
+  E.FIELD = { inf: [1, 1.05, 2.2, 2.3, 8.5], rng: [1, 1.05, 1.8, 1.85, 13], cav: [1, 1.1, 2.6, 2.7, 36], sie: [1, 1.1, 1.6, 2.6, 14] };
 })(globalThis.MS);

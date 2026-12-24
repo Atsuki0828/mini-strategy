@@ -1,7 +1,7 @@
 /* 「国家と時代」モードの数値。バランス調整はここだけで完結する。時間の単位は 1刻（1倍速で1秒） */
 (function (G) {
   const E = G.E = {
-    VERSION: 9,
+    VERSION: 10,
     // 装具は兵1につき武器・防具を各1点。費用は経済1刻あたり。
     GEAR: {
       spear: { name:'石槍', role:'inf', slot:0, era:0, cost:{wood:7,stone:4}, time:4, fee:.025, atk:.18, guard:.06 },
@@ -18,12 +18,10 @@
       belt:  { name:'給弾帯', role:'rng', slot:0, era:4, cost:{iron:12,coal:6}, time:10, fee:.1, ammo:24, atk:.3 },
     },
     SUPPLY: { queue:12, maxXP:6, veteran:.083, unpaid:.3, extraCamp:.25, speedCap:2,
-      wage:.115, ration:.17, march:.4, excess:.25, wageEra:.3, rationEra:.12 },
+      wage:.135, ration:.17, march:.4, excess:.25, wageEra:.3, rationEra:.12 },
     /* 戦略の兵1は兵士10名。経済の数値は兵1単位のまま、画面と戦場は名数で扱う */
     MEN: 10,
     /* 兵器1つを動かす人数（3Dの戦場で兵1体が表す人数） */
-    /* 産業時代の火器の実戦での撃ち方（冷却・弾の節約・照準の手間）。reload は再装填の伸び、power は威力の変化 */
-    TAME: { inf4: { reload: 1.2 }, rng4: { reload: 3 }, sie4: { reload: 1.5 }, cav4: { reload: 2 } },
     CREW: { gun: 4, tank: 6, cannon: 4 },
     /* 指揮する戦闘で同時に動かす兵の上限（片側）。超える分は兵1体が数名分になる */
     FIELD_CAP: { auto: 200, small: 100, large: 300 },
@@ -39,22 +37,44 @@
       xl: { name: '超大', regions: 150, nations: 12, w: 3080, h: 2050, pace: 6, know: 8.4, hours: 12 },
     },
     SAVE_SLOTS: 3,
-    GOODS: ['gold', 'food', 'wood', 'stone', 'ale', 'copper', 'horse', 'iron', 'spice', 'coal', 'sugar', 'tea'],
+    GOODS: ['gold', 'food', 'wood', 'stone', 'copper', 'horse', 'iron', 'coal', 'oil', 'rubber', 'cloth', 'powder', 'machine', 'steel', 'fert', 'ale', 'spice', 'sugar', 'tea'],
+    /* 画面でまとめる区分。関税もこの区分ごとに決める */
+    GROUP: { food: '食品', mat: '素材', ind: '産業品', lux: '娯楽品' },
+    /* 市場。LOW/HIGH: 国内の物価の幅（基準の何倍）  CARGO: 商人が1回に運ぶ量の基本  FLOOR: 商人が手をつけない国庫の金
+       USE: 毎刻の消費（住民・働き手・兵1あたり、war は戦時の倍率）  MACHINE/FERT: 機械と肥料が行き渡ったときの産出の伸び
+       STOCK: 手元に置いておく量  BASKET: 暮らしの物価の重み  OLD: 新大陸の国が接触まで輸入できない品  TARIFF: 国の型ごとの初めの関税 */
+    MARKET: { LOW: .4, HIGH: 4, CARGO: 6, FLOOR: 40, IMPACT: .029, MACHINE: .2, FERT: .2,
+      USE: { cloth: .0035, machine: .0011, fert: .003, powder: .004, tank: .02, oil: .0006, rubber: .0004, war: 3, wood: .012, stone: .007 }, ROT: .012, DRIFT: .012, DUMP: .55,
+      STOCK: { food: 70, wood: 60, stone: 50, ale: 12, copper: 25, horse: 20, iron: 40, coal: 25, oil: 15, rubber: 8, cloth: 12, powder: 25, machine: 14, steel: 40, fert: 5 },
+      BASKET: { food: .5, wood: .1, cloth: .15, coal: .05, ale: .1, spice: .03, sugar: .04, tea: .03 }, OLD: ['horse', 'iron', 'steel', 'powder', 'machine'],
+      TARIFF: { settle: .1, war: .1, trade: .05, sage: .1 }, RATES: [0, .05, .1, .2, .3, .4],
+      POLICY: { auto: 'おまかせ', noex: '輸出しない', noim: '輸入しない', off: '取引しない' } },
+    /* 財政。LIMIT: 借りられる額（毎刻の収入の何倍か。0は借りられない時代）  RATE: 毎刻の利率  PRINT: 通貨を増やしたときの値下がり  CALM: 物価が落ち着く速さ
+       ADMIN: 人口1あたりの行政費（基本・時代ごとの伸び）  HOARD: 金庫がこれ（×時代）を超えると、超えた分のうち毎刻この割合が汚職で漏れる
+       MAX: 通貨の値下がりの限度  ARREARS: 未払いがこれだけ積もると破産  TIME: 破産の影響が続く刻 */
+    FINANCE: { LIMIT: [0, 0, 50, 130, 220], RATE: [0, 0, .0042, .002, .0011], PRINT: .3, CALM: .003, MAX: 4, ADMIN: [.012, .022], HOARD: [350, .014], ARREARS: 18, TIME: 260 },
     /* 娯楽品。住民が人口に応じて毎刻消費する（時代ごとの1人あたり）。足りないと不満が増え、人口が伸びない */
     LUX: ['ale', 'spice', 'sugar', 'tea'], LUX_NEED: [.003, .006, .01, .014, .018],
     GOOD: {
-      gold:   { name: '金', era: 0, price: 1, color: '#ecc45c' },
-      food:   { name: '食料', era: 0, price: .5, color: '#c9c25a' },
-      wood:   { name: '木', era: 0, price: .6, color: '#b5793f' },
-      stone:  { name: '石', era: 0, price: .7, color: '#b6b6ac' },
-      copper: { name: '銅', era: 1, price: 1.3, color: '#d98650' },
-      horse:  { name: '馬', era: 1, price: 1.6, color: '#a9744d' },
-      iron:   { name: '鉄', era: 2, price: 1.7, color: '#8fa3b5' },
-      spice:  { name: '香辛料', era: 2, price: 2.6, color: '#d1583f', lux: 1 },
-      coal:   { name: '石炭', era: 3, price: 1.9, color: '#5d6470' },
-      ale:    { name: '酒', era: 0, price: .9, color: '#c8873a', lux: 1 },
-      sugar:  { name: '砂糖', era: 3, price: 1.8, color: '#efe6d6', lux: 1 },
-      tea:    { name: '茶', era: 3, price: 2, color: '#6f9a4a', lux: 1 },
+      gold:   { name: '金', era: 0, price: 1, color: '#ecc45c', group: 'mat' },
+      food:   { name: '食料', era: 0, price: .5, color: '#c9c25a', group: 'food' },
+      wood:   { name: '木', era: 0, price: .6, color: '#b5793f', group: 'mat' },
+      stone:  { name: '石', era: 0, price: .7, color: '#b6b6ac', group: 'mat' },
+      copper: { name: '銅', era: 1, price: 1.3, color: '#d98650', group: 'mat' },
+      horse:  { name: '馬', era: 1, price: 1.6, color: '#a9744d', group: 'mat' },
+      iron:   { name: '鉄', era: 2, price: 1.7, color: '#8fa3b5', group: 'mat' },
+      spice:  { name: '香辛料', era: 2, price: 2.6, color: '#d1583f', group: 'lux', lux: 1 },
+      coal:   { name: '石炭', era: 3, price: 1.9, color: '#5d6470', group: 'mat' },
+      ale:    { name: '酒', era: 0, price: .9, color: '#c8873a', group: 'lux', lux: 1 },
+      sugar:  { name: '砂糖', era: 3, price: 1.8, color: '#efe6d6', group: 'lux', lux: 1 },
+      tea:    { name: '茶', era: 3, price: 2, color: '#6f9a4a', group: 'lux', lux: 1 },
+      cloth: { name: '布', era: 2, price: 1.6, color: '#b9a7d6', group: 'ind', node: ['prod22'], sub: { food: 1.2 } },
+      powder: { name: '火薬', era: 3, price: 2, color: '#8d8577', group: 'ind', node: ['inf30', 'sie30'], sub: { wood: .8, stone: .8 } },
+      machine: { name: '機械', era: 3, price: 4.5, color: '#c0a878', group: 'ind', node: ['prod33'], sub: { iron: 1.5, wood: 1 } },
+      steel: { name: '鋼', era: 4, price: 3, color: '#b8c8d8', group: 'ind', node: ['prod40'], sub: { iron: 1.4 } },
+      fert: { name: '肥料', era: 4, price: 1.8, color: '#cfd8a8', group: 'ind', node: ['prod41'], sub: { food: 1 } },
+      oil: { name: '石油', era: 4, price: 2.4, color: '#4a5560', group: 'mat', node: ['cav41', 'prod42'], sub: { coal: 1.2 } },
+      rubber: { name: 'ゴム', era: 4, price: 2.6, color: '#6d5f55', group: 'mat', node: ['cav41', 'prod43'], sub: { wood: 1.5 } },
     },
     // food: 食料の採れやすさ  cap: 養える人口  def: 守りやすさ  move: 行軍の重さ  sub: 副産物
     LAND: {
@@ -123,14 +143,20 @@
       quarry:  { icon: 'quarry', name: '採石場', out: 'stone', rate: .17, slots: 3, cost: { wood: 26 }, time: 18, aff: { hill: 1, sand: .55, dep: .5, forest: .1, plain: .1 }, desc: '石。丘の上に建てる' },
       spec:    { icon: 'mine', name: '採掘場', out: '@', rate: .15, slots: 4, cost: { wood: 36, stone: 22 }, time: 24, aff: { dep: 1 }, desc: '地域の特産品。鉱脈や農園のマス（光るマス）に建てる' },
       brewery: { icon: 'house', name: '醸造所', out: 'ale', rate: .11, use: { food: .12 }, slots: 3, cost: { wood: 30, stone: 8 }, time: 20, desc: '食料から酒（娯楽品）を作る' },
-      market:  { icon: 'house', name: '市場', out: 'gold', rate: .085, slots: 3, cost: { wood: 34, stone: 18 }, time: 22, desc: '金を稼ぐ' },
+      well:    { icon: 'mine', name: '油井・ゴム農園', out: '#', rate: .15, slots: 4, max: 2, cost: { wood: 30, iron: 14 }, time: 26, desc: '石油やゴムの採れる地域に建てる' },
+      mcloth:  { icon: 'house', name: '織物工場', out: 'cloth', rate: .13, use: { food: .1 }, slots: 3, max: 2, mill: 1, cost: { wood: 34, stone: 12 }, time: 22, desc: '畑の亜麻や羊毛（食料）から布を作る。布が足りないと不満が増える' },
+      mpowder: { icon: 'house', name: '火薬工場', out: 'powder', rate: .12, use: { wood: .05, stone: .05 }, slots: 3, max: 2, mill: 1, cost: { wood: 30, stone: 30 }, time: 24, desc: '木炭と鉱石から火薬を作る。銃と大砲が使う' },
+      mmachine:{ icon: 'mine', name: '機械工場', out: 'machine', rate: .11, use: { iron: .1, coal: .06 }, slots: 3, max: 2, mill: 1, cost: { wood: 40, stone: 24, iron: 24 }, time: 28, desc: '鉄と石炭から機械を作る。行き渡ると国全体の産出が最大20%増える' },
+      msteel:  { icon: 'mine', name: '製鉄所', out: 'steel', rate: .16, use: { iron: .11, coal: .06 }, slots: 3, max: 2, mill: 1, cost: { wood: 36, stone: 36, iron: 20 }, time: 28, desc: '鉄と石炭から鋼を作る。産業時代の兵と装備が使う' },
+      mfert:   { icon: 'mine', name: '肥料工場', out: 'fert', rate: .15, use: { coal: .07 }, slots: 3, max: 2, mill: 1, cost: { wood: 34, stone: 26, iron: 14 }, time: 24, desc: '石炭から肥料を作る。行き渡ると畑の産出が最大20%増える' },
+      market:  { icon: 'house', name: '市場', out: 'gold', rate: .085, slots: 3, cost: { wood: 34, stone: 18 }, time: 22, desc: '金を稼ぐ。商人が運べる量も増える' },
       school:  { icon: 'frost', name: '学舎', out: 'know', rate: .055, slots: 3, max: 2, cost: { wood: 30, stone: 26, gold: 18 }, time: 26, desc: '知識を生む（1地域に2つまで）。通商相手が多いほど伸びる' },
       camp:    { icon: 'barracks', name: '兵営', slots: 2, max: 2, cost: { wood: 46, stone: 28, food: 28 }, time: 26, desc: '徴兵できる・兵力上限 +3。働き手がいると訓練が速い' },
       fort:    { icon: 'tower', name: '砦', slots: 0, max: 3, cost: { stone: 64, wood: 28 }, time: 34, desc: '包囲に強くなり、戦場に塔が建つ。不満 -4' },
       store:   { icon: 'wall', name: '倉庫', slots: 0, max: 3, staff: 1, cost: { wood: 36, stone: 14 }, time: 16, desc: '人口を1使う。まわりの施設が町の近くと同じ効率で働く' },
     },
-    FAC_ORDER: ['farm', 'lumber', 'quarry', 'spec', 'brewery', 'market', 'school', 'camp', 'fort', 'store'],
-    SPEC_NAME: { gold: '金山', copper: '銅山', iron: '鉄山', coal: '炭鉱', horse: '牧場', spice: '香料園', sugar: '砂糖農園', tea: '茶園', food: '豊かな畑', wood: '良い森', stone: '石切り場' },
+    FAC_ORDER: ['farm', 'lumber', 'quarry', 'spec', 'well', 'brewery', 'mcloth', 'mpowder', 'mmachine', 'msteel', 'mfert', 'market', 'school', 'camp', 'fort', 'store'],
+    SPEC_NAME: { oil: '油井', rubber: 'ゴム農園', gold: '金山', copper: '銅山', iron: '鉄山', coal: '炭鉱', horse: '牧場', spice: '香料園', sugar: '砂糖農園', tea: '茶園', food: '豊かな畑', wood: '良い森', stone: '石切り場' },
     TILE: { plain: '平地', forest: '森', hill: '丘', mud: '湿地', water: '水辺', sand: '砂地', dep: '特産', town: '町' },
     /* 町か倉庫から REACH マス以内は100%。それより遠いと1マスごとに FALL ずつ下がり、最低 FLOOR。
        地域の効率は 統治 × 首都からの隔たり（1地域ごとに CAP_HOP、最低 CAP_MIN）× 代官（GOV_EFF）。合わせて最低 MIN_EFF */
@@ -143,26 +169,31 @@
     /* 代官の重点 */
     GOV: { bal: '均衡', food: '食料', prod: '物資', gold: '金', know: '知識' },
     ROLE: {
-      inf: { name: '歩兵', beats: 'cav', names: ['戦士', '剣士', '重装歩兵', '銃兵', 'ライフル兵'], cost: [{ food: 24, stone: 6 }, { food: 28, copper: 9 }, { food: 34, iron: 10 }, { food: 40, iron: 12, gold: 16 }, { food: 46, iron: 16, coal: 8, gold: 24 }], atk: 1, hp: 1.15, desc: '騎兵に強い' },
-      rng: { name: '射手', beats: 'inf', names: ['投石兵', '弓兵', '弩兵', '散兵', '機関銃兵'], cost: [{ food: 20, wood: 14 }, { food: 24, wood: 22 }, { food: 28, wood: 26, iron: 4 }, { food: 34, wood: 14, iron: 10, gold: 14 }, { food: 40, iron: 18, coal: 8, gold: 26 }], atk: 1.15, hp: .8, desc: '歩兵に強い' },
-      cav: { name: '騎兵', beats: 'rng', era: 1, names: ['', '騎兵', '騎士', '竜騎兵', '戦車'], cost: [{}, { food: 36, horse: 10 }, { food: 44, horse: 12, iron: 8 }, { food: 50, horse: 14, gold: 18 }, { iron: 36, coal: 22, gold: 34 }], atk: 1.4, hp: 1.1, desc: '射手に強く、足が速い' },
-      sie: { name: '攻城', beats: '', era: 1, names: ['', '破城槌', '投石機', '大砲', '野砲'], cost: [{}, { wood: 50, copper: 8 }, { wood: 60, stone: 25, iron: 6 }, { iron: 24, wood: 24, gold: 24 }, { iron: 34, coal: 16, gold: 34 }], atk: 1.2, hp: .7, desc: '砦を速く落とす' },
+      inf: { name: '歩兵', beats: 'cav', names: ['戦士', '剣士', '重装歩兵', '銃兵', 'ライフル兵'], cost: [{ food: 24, stone: 6 }, { food: 28, copper: 9 }, { food: 34, iron: 10 }, { food: 40, iron: 10, powder: 3, gold: 16 }, { food: 46, steel: 10, powder: 5, gold: 24 }], atk: 1, hp: 1.15, desc: '騎兵に強い' },
+      rng: { name: '射手', beats: 'inf', names: ['投石兵', '弓兵', '弩兵', '散兵', '機関銃兵'], cost: [{ food: 20, wood: 14 }, { food: 24, wood: 22 }, { food: 28, wood: 26, iron: 4 }, { food: 34, wood: 14, iron: 8, powder: 3, gold: 14 }, { food: 40, steel: 12, powder: 7, gold: 26 }], atk: 1.15, hp: .8, desc: '歩兵に強い' },
+      cav: { name: '騎兵', beats: 'rng', era: 1, names: ['', '騎兵', '騎士', '竜騎兵', '戦車'], cost: [{}, { food: 36, horse: 10 }, { food: 44, horse: 12, iron: 8 }, { food: 50, horse: 14, gold: 18 }, { steel: 24, machine: 5, oil: 6, rubber: 2, gold: 34 }], atk: 1.4, hp: 1.1, desc: '射手に強く、足が速い' },
+      sie: { name: '攻城', beats: '', era: 1, names: ['', '破城槌', '投石機', '大砲', '野砲'], cost: [{}, { wood: 50, copper: 8 }, { wood: 60, stone: 25, iron: 6 }, { iron: 22, wood: 20, powder: 5, gold: 24 }, { steel: 22, machine: 2, powder: 8, gold: 34 }], atk: 1.2, hp: .7, desc: '砦を速く落とす' },
     },
     ROLES: ['inf', 'rng', 'cav', 'sie'], TRAIN: 9,
 
     /* 国の気質。war: 好戦性 gold: 商売 know: 学問 grow: 内政。cult: 好む文化 */
     TYPE: {
       settle: { name: '開拓の国', trait: '人口上限 +4%', eff: [['cap', 1.04]], war: .8, gold: 1, know: 1, grow: 1.4, cult: [['river'], ['craft', 'crown']] },
-      war:    { name: '征服の国', trait: '兵の強さ +45%・維持費 -20%・軍事研究が2割安い', eff: [['mil', .8], ['inf', 1.45], ['rng', 1.45], ['cav', 1.45], ['sie', 1.45], ['upkeep', .8]], war: 1.8, gold: 1.1, know: 1.15, grow: 1.1, cult: [['steppe', 'legion'], ['crown', 'levee']] },
+      war:    { name: '征服の国', trait: '兵の強さ +50%・維持費 -45%・軍事研究が3割安い・知識 +20%・金 +15%', eff: [['mil', .7], ['know', 1.2], ['gold', 1.15], ['inf', 1.5], ['rng', 1.5], ['cav', 1.5], ['sie', 1.5], ['upkeep', .55]], war: 1.8, gold: 1.1, know: 1.15, grow: 1.1, cult: [['steppe', 'legion'], ['crown', 'levee']] },
       trade:  { name: '交易の国', trait: '交易 +40%・知識 +15%・統治力 +10%', eff: [['trade', 1.4], ['know', 1.15], ['adm', 1.1]], war: .7, gold: 1.5, know: 1, grow: 1, cult: [['sea'], ['parl', 'craft']] },
       sage:   { name: '学問の国', trait: '知識 +3%・不満 -10%', eff: [['know', 1.03], ['calm', .9]], war: .65, gold: 1, know: 1.4, grow: 1.05, cult: [['river', 'sea'], ['parl']] },
     },
+    /* 地形と兵種。森や沼では馬と車両が、山では大砲が動けない。[馬, 戦車, 射手, 攻城, 歩兵] */
+    FOOTING: { plain: [1.1, 1.15, 1, 1.05, 1], desert: [1.05, 1.05, 1.05, 1, 1], hill: [.88, .8, 1.1, 1, 1.03], forest: [.7, .55, .9, .75, 1.08], mountain: [.6, .4, 1.1, .65, 1.08], marsh: [.62, .4, .95, .6, 1] },
+    /* 塹壕。TIME: 同じ場所に留まって掘り終わるまでの刻  LV: 段階ごとの、徒歩の守り手の打たれ強さ（1: 塹壕 2: 鉄条網つき 3: 対戦車壕つき）
+       TANK: 敵の戦車の割合ぶんだけ効き目が失われる度合い（段階ごと） */
+    DIG: { TIME: 24, LV: [1, 1.5, 2.6, 3], TANK: [0, .9, .75, .35], NODE: ['log31', 'inf41', 'inf43'] },
     /* 戦争。SIEGE: 兵種ごとの包囲する力  GAR: 守備隊（基本・人口1あたり・砦1つあたり・時代ごとの伸び・首都の倍率・1刻の回復・占領地の倍率）
        DMG: 包囲の力1あたり1刻に削る守備兵  SLOW: どんな大軍でも落とすのに最低かかる刻  MIN: 守備の何倍の力がないと包囲が進まないか  FORT: 砦1つで包囲が遅くなる割合  SIE_FORT: 攻城兵器1台で速まる割合
        BITE: 守備兵1人が1刻に包囲側を倒す数  OCC_OUT: 占領地の産出のうち占領国に入る割合  OCC_UN: 占領中に1刻で増える不満
-       LOOT: 占領したときの略奪の上限  REIN: 補充（何刻ごと・費用の割合）  ATTR: 敵地で1刻に兵が倒れる割合（兵数の平方根あたり） */
+       LOOT: 占領したときの略奪の上限（know は進んだ敵から学ぶ研究1項目ぶんの割合）  REIN: 補充（何刻ごと・費用の割合）  ATTR: 敵地で1刻に兵が倒れる割合（兵数の平方根あたり） */
     WAR: { SIEGE: { inf: 1, rng: .8, cav: .7, sie: 3 }, GAR: { base: 3, pop: .35, fort: 3.5, era: .25, cap: 1.5, regen: .03, occ: .4 }, DMG: .022, SLOW: 14, MIN: .35, FORT: .4, SIE_FORT: .25, BITE: .0024, OCC_OUT: .3, OCC_UN: .04,
-      LOOT: { gold: 60, food: 80 }, REIN: { every: 4, cost: .7 }, ATTR: .0013 },
+      LOOT: { gold: 110, food: 120, know: .05 }, REIN: { every: 4, cost: .7 }, ATTR: .0013 },
     /* 統治力。地域の数がこれを超えると、全土の統治が下がり不満が増える */
     ADM: { base: 5, era: 3.2, fresh: .6, vassal: 1.2, ctl: .04, unrest: 8 },
     REBEL: { at: 40, max: 2, time: 110, rest: 500 },
@@ -186,7 +217,7 @@
 
     DIFF: { easy: { name: 'やさしい', ai: .82, war: .35, calm: 2000 }, normal: { name: 'ふつう', ai: 1, war: .58, calm: 1300 }, hard: { name: 'むずかしい', ai: 1.2, war: 1, calm: 700 } },
     WIN_SHARE: .5, WIN_ERA: 4, HOLD: 300,
-    PROJECT: { name: '万国博覧会', stage: 4, names: ['招致', '会場の建設', '各国の招待', '開催'], cost: { gold: 600, iron: 170, coal: 170, spice: 50 }, time: 220, calm: 45 },
+    PROJECT: { name: '万国博覧会', stage: 4, names: ['招致', '会場の建設', '各国の招待', '開催'], cost: { gold: 600, iron: 120, coal: 170, spice: 50, machine: 30 }, time: 220, calm: 45 },
     COUNCIL: { name: '世界会議', need: .68, time: 950, friends: 3, rel: 55 },
 
 

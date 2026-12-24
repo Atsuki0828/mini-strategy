@@ -93,8 +93,15 @@
         if (p < 2 * X) { x = -X + p; z = -Z - 2; } else if ((p -= 2 * X) < 2 * Z) { x = X + 2; z = -Z + p; } else if ((p -= 2 * Z) < 2 * X) { x = X - p; z = Z + 2; } else { p -= 2 * X; x = -X - 2; z = Z - p; }
         d.position.set(x, 0.6, z);
       });
-      const ZONE = { forest: 0x35502a, hill: 0x9a8f52, mud: 0x5a4a34 };
+      const ZONE = { forest: 0x35502a, hill: 0x9a8f52, mud: 0x5a4a34, trench: 0x3d2f1e, wire: 0x6d6a5c, ditch: 0x2c241a };
       b.zones.forEach((zone, i) => {
+        if (zone.w) { // 塹壕・鉄条網・対戦車壕
+          const strip = new T.Mesh(new T.PlaneGeometry(zone.d, zone.w), new T.MeshBasicMaterial({ color: ZONE[zone.type], transparent: true, opacity: zone.type === 'wire' ? 0.3 : 0.75, depthWrite: false }));
+          strip.rotation.x = -Math.PI / 2; strip.position.set(zone.x, 0.05 + i * 0.002, zone.z); g.add(strip);
+          if (zone.type === 'wire') add(new T.BoxGeometry(0.12, 1.1, 0.12), this.std({ color: 0x4b3a28 }), Math.floor(zone.w / 2.2) * 2, (k) => { const row = k % 2; d.position.set(zone.x + (row ? 1.6 : -1.6), 0.55, zone.z - zone.w / 2 + (k >> 1) * 2.2 + row * 1.1); });
+          else for (const side of [-1, 1]) add(new T.BoxGeometry(0.9, 0.55, 2.3), this.std({ color: 0x8a7450 }), Math.floor(zone.w / 2.4), (k) => { d.position.set(zone.x + side * zone.d / 2, 0.25, zone.z - zone.w / 2 + 1.2 + k * 2.4); });
+          return;
+        }
         const disc = new T.Mesh(new T.CircleGeometry(zone.r, 40), new T.MeshBasicMaterial({ color: ZONE[zone.type], transparent: true, opacity: 0.55, depthWrite: false }));
         disc.rotation.x = -Math.PI / 2; disc.position.set(zone.x, 0.03 + i * 0.002, zone.z); g.add(disc);
         if (zone.type === 'mud') return;

@@ -10,9 +10,8 @@
     const open = Object.keys(E.TECH).filter(k => !n.tech[k] && E.TECH[k].era <= era && !n.tech[w.rival(k)] && like(k) >= like(w.rival(k))).sort((a, b) => E.TECH[a].era - E.TECH[b].era);
     for (const k of open) if (!w.policyLeft(i, k)) { w.learn(i, k); break; }
     const sell = s.e > w.END * (kind === 'sage' || kind === 'trade' ? .62 : .7) || n.expo.stage > 0 || kind === 'settle' && w.share(i) < .3;
-    // 時代に必要な物資は市場で計画的にそろえる
-    const goal = era === 4 ? w.expoCost() : {}; delete goal.gold; const lux = (n.lux ?? 1) < .9;
-    for (const g of E.GOODS) { if (g === 'gold' || !w.unlocked(i, g)) continue; const want = Math.max(goal[g] || 0, ({ food: 70, wood: 60, stone: 50, ale: lux ? 30 : 10, copper: era < 2 ? 25 : 0, horse: 20, iron: era >= 2 ? 40 : 0, spice: 0, coal: era >= 4 ? 40 : 0, sugar: 0, tea: 0 }[g] || 0) * (1 + era * .4)), spare = st.gold - (era === 4 && n.expo.on ? w.expoCost().gold * .6 : 0); if (st[g] < want && spare > 45 && (net[g] < .6 || goal[g] || (lux && g === 'ale'))) w.deal(i, g, Math.min(12, Math.ceil(want - st[g]))); else if (st[g] > want * 1.7 + 80 && (s.price[g] > E.GOOD[g].price * .75 || st.gold < 40)) w.deal(i, g, -20); }
+    // 物の売り買いは商人（market.js）に任せ、博覧会に要る物だけ「維持」で計画的にそろえる
+    const goal = era === 4 && sell ? w.expoCost() : {}; delete goal.gold; n.keep = {}; for (const g in goal) if (w.unlocked(i, g)) n.keep[g] = Math.ceil(goal[g] * 1.15);
     // 余った金で学者を招く（時代の物資の分は残す）
     if (s.t % 12 === i % 2 * 6) { let need = era === 4 && sell ? w.expoCost().gold : 0; for (const g in goal) if (st[g] < goal[g]) need += (goal[g] - st[g]) * w.buyPrice(i, g); const keep = 200 * (1 + era) + need * 1.1 + (war ? 300 : 0); for (let k = 0; k < (kind === 'trade' ? 6 : 3) && st.gold > keep + w.knowPrice(i) * ({ trade: 1, war: 1.4, settle: 3, sage: 8 })[kind]; k++) w.buyKnow(i); }
     if (era === 4 && sell && !(n.expo.left > 0) && (!war || n.expo.stage) && s.e > w.END * .6) w.project(i);
@@ -38,8 +37,8 @@
         if(best.length) w.enlist(i,r,best[w.rnd()*Math.min(3,best.length)|0]);
       }
     }
-    if (w.army(i) < want && st.food > 45 && (net.gold > -.6 || st.gold > 120 + (war ? 0 : 60)) && net.food > (hunt ? -.4 : .25)) { const c = R.filter(r => w.count(r, 'camp') && s.reg[r].occ < 0 && s.reg[r].rq.length < 3).sort((a, b) => s.reg[b].pop - s.reg[a].pop)[0]; if (c !== undefined) { const t = { inf: 0, rng: 0, cav: 0, sie: 0 }; for (const a of s.arm) if (a.own === i) for (const k of E.ROLES) t[k] += a.u[k]; const T = sum(t) + 1, mix = { inf: .4, rng: .3, cav: n.cult.includes('steppe') ? .35 : .2, sie: .12 }; for (const k of E.ROLES.slice().sort((a, b) => t[a] / T - mix[a] - (t[b] / T - mix[b]))) if (!w.recruit(i, c, k)) break; } }
-    if (n.hungry > 4 || (!war && (net.food < -1 && st.food < 30 || w.army(i) > w.cap(i) * 1.2 && st.gold < 0))) { const a = s.arm.filter(a => a.own === i && !a.bat).sort((a, b) => sum(a.u) - sum(b.u))[0]; if (a) w.disband(a.id); }
+    if (w.army(i) < want && (war || n.unpaid < .1 && n.infl < 1.6) && st.food > 45 && (net.gold > -.6 || st.gold > 120 + (war ? 0 : 60)) && net.food > (hunt ? -.4 : .25)) { const c = R.filter(r => w.count(r, 'camp') && s.reg[r].occ < 0 && s.reg[r].rq.length < 3).sort((a, b) => s.reg[b].pop - s.reg[a].pop)[0]; if (c !== undefined) { const t = { inf: 0, rng: 0, cav: 0, sie: 0 }; for (const a of s.arm) if (a.own === i) for (const k of E.ROLES) t[k] += a.u[k]; const T = sum(t) + 1, mix = { inf: .4, rng: .3, cav: n.cult.includes('steppe') ? .35 : .2, sie: .12 }; for (const k of E.ROLES.slice().sort((a, b) => t[a] / T - mix[a] - (t[b] / T - mix[b]))) if (!w.recruit(i, c, k)) break; } }
+    if (n.hungry > 4 || (!war && (net.food < -1 && st.food < 30 || w.army(i) > R.length * 1.5 + 3 && (n.unpaid > .2 || n.infl > 1.8 || n.debt > w.debtLimit(i) * .7 && n.debt > 50) && w.rnd() < .25))) { const a = s.arm.filter(a => a.own === i && !a.bat).sort((a, b) => sum(a.u) - sum(b.u))[0]; if (a) w.disband(a.id); }
 
     // --- 外交 ---
     if (s.t % (6 * Math.max(8, s.nat.length)) === i * 6) diplomacy(w, i, dw, free.length ? 0 : clamp(room, 0, 8));

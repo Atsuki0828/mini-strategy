@@ -18,7 +18,7 @@
     },
     specialistCost(i,key) {
       const rate=this.m(i,'recruit');
-      return Object.fromEntries(Object.entries(E.CORPS[key].cost).map(([k,v])=>[k,Math.ceil(v*rate)]));
+      return this.mix(i,Object.fromEntries(Object.entries(E.CORPS[key].cost).map(([k,v])=>[k,Math.ceil(v*rate)])));
     },
     enlist(i,r,key) {
       const err=this.specialistError(i,r,key);
@@ -56,22 +56,22 @@
       if (!this.gearOpen(i,k)) return '「'+E.STUDY.NODE[g.node].name+'」の研究が必要です';
       if (!this.forgeRate(i)) return '包囲・占領されていない自国の兵営が必要です';
       if (n.forge.length + qty > R.queue) return '生産待ちがいっぱいです';
-      const c = Object.fromEntries(Object.entries(g.cost).map(([key,v]) => [key,v*qty]));
+      const c = Object.fromEntries(Object.entries(this.gearCost(i,k)).map(([key,v]) => [key,v*qty]));
       return this.has(i,c) ? null : this.lack(i,c);
     },
     produce(i,k,qty=1) {
       const error = this.forgeError(i,k,qty);
       if (error) return error;
       const n = this.s.nat[i], g = gear[k];
-      this.give(i,g.cost,-qty);
-      for (let j=0;j<qty;j++) n.forge.push({k,left:g.time});
+      const c = this.gearCost(i,k); this.give(i,c,-qty);
+      for (let j=0;j<qty;j++) n.forge.push({k,left:g.time,c});
       return null;
     },
     cancelForge(i,index) {
       const n = this.s.nat[i];
       if (!Number.isInteger(index) || !n.forge[index]) return '生産予定がありません';
       const [job] = n.forge.splice(index,1);
-      this.give(i,gear[job.k].cost);
+      this.give(i,job.c);
       return null;
     },
     tickForge(i) {
@@ -180,7 +180,7 @@
     gearStats(a,k) {
       const stat = {firearm:0,atk:0,hp:0,speed:0,range:0,ammo:0,guard:0,shock:0,siege:0};
       if (!a.u[k] || !a.kit) return stat;
-      const pay = this.s.nat[a.own].stock.gold < 0 ? R.unpaid : 1;
+      const pay = 1 - (1 - R.unpaid) * Math.min(1, (this.s.nat[a.own].unpaid || 0) * 1.5);
       // 自動戦闘中の兵数は小数。装備の効果が損耗で増幅しないよう部位別に上限を設ける。
       const strength=Math.max(1,a.u[k]), occupied=[0,0,0];
       for (const key in a.kit) if (gear[key].role === k) occupied[gear[key].slot]+=a.kit[key];

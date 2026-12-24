@@ -103,7 +103,7 @@
           id: this.squads.length, team, army: a.id, role, key, men, n, weight: men / n, own: a.own, name: this.world.squadName(a), unit: D.units[key].name,
           rank: clamp(Math.round(a.xp || 0), 0, 6), morale: 100 * clamp(a.mor, 0.3, 1),
           form: FORMS[saved.form] ? saved.form : shot && role === 'rng' ? 'line' : role === 'inf' ? 'line' : 'square',
-          fireAt: FIRE[saved.fireAt] ? saved.fireAt : 'normal', order: saved.order === 'hold' || saved.order === 'free' ? saved.order : 'advance',
+          fireAt: FIRE[saved.fireAt] ? saved.fireAt : 'normal', order: saved.order === 'hold' || saved.order === 'free' ? saved.order : this.world.battleDig(this.b) >= 1 && (team === 0) !== this.attacker && role !== 'cav' ? 'hold' : 'advance',
           place: Number.isFinite(saved.back) ? { back: saved.back, z: saved.z } : null, shot,
         });
       }
@@ -135,7 +135,16 @@
           q.x = clamp(q.x, -this.X + 5, this.X - 5); q.z = clamp(q.z, -this.Z + 5, this.Z - 5); q.yaw = team ? -Math.PI / 2 : Math.PI / 2;
         }
       }
-      this.zones = this.terrain();
+      this.zones = [...this.works(), ...this.terrain()];
+    }
+
+    /* 塹壕・鉄条網・対戦車壕。守り手が陣地を築いていれば、歩兵の列に沿って掘られている */
+    works() {
+      const team = this.attacker ? 1 : 0, lv = this.dug = this.world.battleDig(this.b); if (lv < 1) return [];
+      const dir = team ? 1 : -1, foot = this.squads.filter(q => q.team === team && (q.role === 'inf' || q.role === 'rng')); if (!foot.length) return [];
+      const z0 = Math.min(...foot.map(q => q.z - extent(q).w / 2)), z1 = Math.max(...foot.map(q => q.z + extent(q).w / 2)), xs = foot.map(q => Math.abs(q.x)), near = Math.min(...foot.map((q, i) => xs[i] - extent(q).d / 2)), z = (z0 + z1) / 2, w = z1 - z0 + 8;
+      const o = foot.map(q => { const e = extent(q); return { type: 'trench', x: q.x, z: q.z, d: e.d + 3, w: e.w + 5 }; }); // 分隊ごとに1本
+      if (lv >= 2) o.push({ type: 'wire', x: dir * (near - 16), z, d: 5, w: w + 16 }); if (lv >= 3) o.push({ type: 'ditch', x: dir * (near - 26), z, d: 4, w: w + 20 }); return o;
     }
 
     terrain() {
@@ -149,7 +158,7 @@
         const a = this.world.arm(q.army), kit = a?.kit || {}, k = q.role;
         squads.push({ team: q.team, order: q.order, yaw: q.yaw, form: q.form, fireAt: q.fireAt, id: q.id, line: q.role === 'inf' });
         const mod = {};
-        if (q.own >= 0) { const m = Math.sqrt(this.world.m(q.own, k)); mod.hp = m - 1; mod.power = m - 1; } { const t = E.TAME[k + (D.units[q.key].era - 1)]; if (t) for (const x in t) mod[x] = (1 + (mod[x] || 0)) * (1 + t[x]) - 1; }
+        if (q.own >= 0) { const m = Math.sqrt(this.world.m(q.own, k)); mod.hp = m - 1; mod.power = m - 1; }
         /* 装備ごとに、何番目の兵が持つかを決める */
         const items = [], used = {};
         for (const key in kit) {
@@ -276,6 +285,7 @@
         let near = null, bd = Infinity;
         for (const f of foes) { const d = Math.hypot(f.x - c.x, f.z - c.z); if (d < bd) { bd = d; near = f; } }
         const defend = this.attacker && !this.b.drill;
+        if (this.dug && this.attacker && o.order === 'hold' && bd > 14) continue;
         if (o.order === 'hold' && (bd < 45 || (o.hurt && !q.shot && t > 6) || (!this.attacker && t > 8) || t > 150 && !this.fort)) { o.order = 'free'; o.engaged = true; }
         if (defend && t < 2) { o.order = 'hold'; o.engaged = false; }
         if (this.b.drill && t > 3 && o.order === 'hold') o.order = 'advance';
