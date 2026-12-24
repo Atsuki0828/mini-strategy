@@ -65,3 +65,11 @@
 .empire .goodpick button{display:inline-flex;align-items:center;gap:4px}.goodpick small,.pick button small{display:block;font-size:11px;opacity:.85}.tradeinfo dd{min-width:0}
 #modes{grid-template-columns:repeat(5,1fr)!important}.empire #modes button{padding:0 1px;letter-spacing:0;min-width:0}#legend[data-mode=trade]{grid-template-columns:auto auto}@media(max-width:700px){#legend[data-mode=trade]{grid-template-columns:1fr}}
 #modes button{white-space:nowrap}@media(max-width:700px){.empire #modes{gap:2px}.empire #modes button{font-size:11px}}
+/* 師団 */
+.empire .arsenal .divroll{border-left:3px solid #ffd36e}.divin{margin-left:12px;border-left:1px solid #ffd36e55;padding-left:6px}.divsep{display:block;margin:8px 0 4px}.divhead{margin:4px 0}.divhead small{font-size:13px;font-weight:400}
+.divto{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13px}.divto select{flex:1;min-width:0}
+.empire .arsenal .divroll{display:grid;grid-template-columns:1fr auto;align-items:center}
+#divName{flex:1;min-width:0;min-height:38px;padding:6px 10px;background:#0c1622;color:#f3e9cf;border:1px solid #a18554;font:inherit;font-size:16px}
+.naming:has(#divName){display:flex;gap:8px;align-items:center}
+.divto select{min-height:34px;padding:4px 8px;background:#0c1622;color:#f3e9cf;border:1px solid #a18554;font:inherit}
+@media(max-width:700px){.empire .arsenal .muster:has(.divroll){max-height:230px}}

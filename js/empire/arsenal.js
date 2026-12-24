@@ -31,10 +31,12 @@
     finishTraining(r,i) {
       const g=this.s.reg[r], key=g.rq.shift(), spec=E.CORPS[key], role=spec?.role || key;
       g.rp=0;
-      let a=this.at(r).find(o=>o.own===i && !o.bat && !o.gar && !o.path.length && !o.flee && o.corps===spec?.key);
+      const to=this.s.div.length?this.postFor(i,r):null, div=to?.here?to.div:0, want=to&&!to.here?to.div:0; // 新兵の配属先の師団
+      let a=this.at(r).find(o=>o.own===i && !o.bat && !o.gar && !o.path.length && !o.flee && o.corps===spec?.key && (o.div||0)===div && (o.want||0)===want);
       if (!a) {
         a=this.addArmy(i,r,{});
         if (spec) a.corps=key;
+        if (div) a.div=div; if (want) a.want=want;
       }
       const t=sum(a.u);
       a.mor=(a.mor*t+.8)/(t+1);
@@ -166,6 +168,7 @@
       if (name) b.name = name.trim();
       b.mor = a.mor;
       if (a.corps) b.corps=a.corps;
+      if (a.div) b.div=a.div;
       if (a.norein) b.norein=1;
       if (a.std) b.std={...a.std};
       if (a.xp) b.xp = a.xp;
