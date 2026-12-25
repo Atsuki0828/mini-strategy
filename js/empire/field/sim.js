@@ -99,7 +99,7 @@
     });
     const s = {
       f: units, X: o.X || C.X, Z: o.Z || C.Z, limit: o.limit || (units.length > 2 ? 600 : 60), time: 0, over: false, winner: -1, events: [], shots: [],
-      squads: (o.squads || []).map((q) => Object.assign({ engaged: false, speed: Infinity, chargeT: 0, volleyT: 0, focus: -1 }, q)), rand: o.rand || Math.random, zones: o.zones || [], attacker: o.attacker === undefined ? -1 : o.attacker, lastHurt: 0, auraAt: 0, lastAct: 0, gap: Infinity, gapAt: 0,
+      squads: (o.squads || []).map((q) => Object.assign({ engaged: false, speed: Infinity, chargeT: 0, volleyT: 0, focus: -1 }, q)), rand: o.rand || Math.random, skill: o.skill || null, zones: o.zones || [], attacker: o.attacker === undefined ? -1 : o.attacker, lastHurt: 0, auraAt: 0, lastAct: 0, gap: Infinity, gapAt: 0,
     };
     for (const f of units) if (s.squads[f.squad]) s.squads[f.squad].speed = Math.min(s.squads[f.squad].speed, f.speed);
     index(s);
@@ -221,7 +221,8 @@
   const gauss = (r) => (r() + r() + r() - 1.5) * 1.15;
   function fire(s, f, o, w, isCoax) {
     const d = Math.hypot(o.x - f.x, o.z - f.z);
-    const acc = f.accMult * body(f, 'acc') * (1 + (f.buff.acc || 0));
+    const art = s.skill && !isCoax && s.skill[w.shape]; // 弓や投石紐は、熟練度で命中が大きく変わる
+    const acc = f.accMult * (art ? art.acc[0] + (art.acc[1] - art.acc[0]) * Math.min(1, f.rank / 6) : body(f, 'acc')) * (1 + (f.buff.acc || 0));
     const muscle = w.shape === 'bow' || w.shape === 'longbow' || w.shape === 'sling' || w.shape === 'javelin' || w.shape === 'axe';
     const sq = s.squads[f.squad], high = ground(s, f) === 'hill' && ground(s, o) !== 'hill';
     const J = w.J * f.ammo * (muscle ? body(f, 'power') * f.powerMult : 1 + ((f.powerMult - 1) * 0.5)) * (sq && sq.volleyT > s.time ? 1.25 : 1) * (high ? 1.12 : 1);

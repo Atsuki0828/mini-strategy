@@ -185,13 +185,15 @@
       sie: { name: '攻城', beats: '', era: 1, names: ['', '破城槌', '投石機', '大砲', '野砲'], cost: [{}, { wood: 50, copper: 8 }, { wood: 60, stone: 25, iron: 6 }, { iron: 22, wood: 20, powder: 5, gold: 24 }, { steel: 22, machine: 2, powder: 8, gold: 34 }], atk: 1.2, hp: .7, desc: '砦を速く落とす' },
     },
     ROLES: ['inf', 'rng', 'cav', 'sie'], TRAIN: 9,
+    /* 技術の要る飛び道具。train: 訓練時間の倍率  acc: 3D戦闘の命中（熟練度1と7。間は直線）  auto: 自動計算の強さ（同じ）。弩と銃は扱いが易しく、弩だけ差を小さく持つ */
+    SKILL: { sling: { train: 1.8, acc: [.4, 1.5], auto: [.8, 1.25] }, longbow: { train: 2, acc: [.45, 1.6], auto: [.8, 1.3] }, bow: { train: 1.6, acc: [.5, 1.5], auto: [.83, 1.25] }, axe: { train: 1.3, acc: [.6, 1.4], auto: [.9, 1.15] }, javelin: { train: 1.25, acc: [.65, 1.35], auto: [.92, 1.12] }, crossbow: { train: 1, acc: [.85, 1.25], auto: [1, 1] } },
 
     /* 国の気質。war: 好戦性 gold: 商売 know: 学問 grow: 内政。cult: 好む文化 */
     TYPE: {
       settle: { name: '開拓の国', trait: '人口上限 +4%', eff: [['cap', 1.04]], war: .8, gold: 1, know: 1, grow: 1.4, cult: [['river'], ['craft', 'crown']] },
       war:    { name: '征服の国', trait: '兵の強さ +50%・維持費 -45%・軍事研究が3割安い・知識 +20%・金 +25%・統治力 +10%', eff: [['mil', .7], ['know', 1.2], ['gold', 1.25], ['adm', 1.1], ['inf', 1.5], ['rng', 1.5], ['cav', 1.5], ['sie', 1.5], ['upkeep', .55]], war: 1.8, gold: 1.1, know: 1.15, grow: 1.1, cult: [['steppe', 'legion'], ['crown', 'levee']] },
-      trade:  { name: '交易の国', trait: '交易 +30%・知識 +10%・統治力 +5%', eff: [['trade', 1.3], ['know', 1.1], ['adm', 1.05]], war: .7, gold: 1.5, know: 1, grow: 1, cult: [['sea'], ['parl', 'craft']] },
-      sage:   { name: '学問の国', trait: '知識 +9%・不満 -10%', eff: [['know', 1.09], ['calm', .9]], war: .65, gold: 1, know: 1.4, grow: 1.05, cult: [['river', 'sea'], ['parl']] },
+      trade:  { name: '交易の国', trait: '交易 +35%・知識 +14%・統治力 +10%', eff: [['trade', 1.35], ['know', 1.14], ['adm', 1.1]], war: .7, gold: 1.5, know: 1, grow: 1, cult: [['sea'], ['parl', 'craft']] },
+      sage:   { name: '学問の国', trait: '知識 +3%・不満 -10%', eff: [['know', 1.03], ['calm', .9]], war: .65, gold: 1, know: 1.4, grow: 1.05, cult: [['river', 'sea'], ['parl']] },
     },
     /* 地形と兵種。森や沼では馬と車両が、山では大砲が動けない。[馬, 戦車, 射手, 攻城, 歩兵] */
     FOOTING: { plain: [1.1, 1.15, 1, 1.05, 1], desert: [1.05, 1.05, 1.05, 1, 1], hill: [.88, .8, 1.1, 1, 1.03], forest: [.7, .55, .9, .75, 1.08], mountain: [.6, .4, 1.1, .65, 1.08], marsh: [.62, .4, .95, .6, 1] },

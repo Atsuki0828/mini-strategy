@@ -70,8 +70,18 @@
     side(i) { let p = this.pow(i); const n = this.s.nat[i]; for (const j in n.ally) p += this.pow(+j) * .7; for (const j of this.vassals(i)) p += this.pow(j) * .7; if (n.lord >= 0) p += this.pow(n.lord) * .8; return p; }
     /* 1部隊の地力。数の2乗則に近づけるため、比較するときは ^1.5 して使う */
     strength(a, vs, land) { let p = 0; for (const k of E.ROLES) { if (!a.u[k]) continue; const R = E.ROLE[k]; let x = a.u[k] * (R.atk + R.hp) / 2 * (a.own < 0 ? 1 : this.m(a.own, k)); if (a.kit || a.xp) x *= this.gearPower(a, k); const unit = E.CORPS[a.corps];
-      x *= this.force(a, k) * (land ? this.footing(a, k, land) : 1); if (unit) x *= (unit.atk+unit.hp)*.5;
+      x *= this.force(a, k) * (land ? this.footing(a, k, land) : 1); if (unit) x *= (unit.atk+unit.hp)*.5; x *= this.aimOf(a, k);
       if (vs) { const t = sum(vs.u) || 1; x *= 1 + .5 * (vs.u[unit?.beats || R.beats] || 0) / t; } p += x; } return p * (.4 + .6 * a.mor) * this.vet(a); }
+    /* 弓や投石など、技術の要る飛び道具の熟練度の差 */
+    aimOf(a, k) { if (a.own < 0) return 1; let g; for (const x in a.kit || {}) if (E.GEAR[x].role === k && !E.GEAR[x].slot && a.kit[x] >= a.u[k] * .5) g = x; const s = E.SKILL[G.Battle.shapeOf(a.corps, k, this.unitEra(a, k), g)]; return s ? s.auto[0] + (s.auto[1] - s.auto[0]) * Math.min(1, (a.xp || 0) / 6) : 1; }
+    /* 1回の訓練にかかる時間。i は国、key は兵種か兵科 */
+    trainTime(i, key) { const c = E.CORPS[key], role = c?.role || key, s = E.SKILL[G.Battle.shapeOf(c?.key, role, c ? c.era : Math.max(E.ROLE[role].era || 0, this.gen(i, role)))]; return (c?.train || E.TRAIN) * (s?.train || 1); }
+    /* 訓練待ちに入れる。払った分を控えておき、取り消したときに返す */
+    enqueue(r, key, cost) { const g = this.s.reg[r]; g.rc = (g.rc || []).slice(0, g.rq.length); while (g.rc.length < g.rq.length) g.rc.push(null); g.rq.push(key); g.rc.push(cost); }
+    cancelTrain(i, r, j) {
+      const g = this.s.reg[r], key = g?.rq[j]; if (!g || g.own !== i || g.occ >= 0) return '自国の地域を選んでください'; if (key === undefined) return 'この訓練は終わりました';
+      const c = g.rc?.[j] || (E.CORPS[key] ? this.specialistCost(i, key) : this.unitCost(i, key)), n = this.s.nat[i]; for (const k in c) n.stock[k] += c[k]; g.pop += .25; g.rq.splice(j, 1); g.rc?.splice(j, 1); if (!j) g.rp = 0; return null;
+    }
     /* 熟練度の差（熟練度1→7で約1.5倍の兵に相当） */
     vet(a) { return 1 + (a.xp || 0) * E.SUPPLY.veteran; }
     popOf(i) { return this.regsOf[i].reduce((a, r) => a + this.s.reg[r].pop, 0); }
@@ -107,7 +117,7 @@
     unitCost(i, role) { const c = E.ROLE[role].cost[Math.max(E.ROLE[role].era || 0, this.gen(i, role))], o = {}; for (const k in c) o[k] = Math.round(c[k] * this.m(i, 'recruit')); return this.mix(i, o); }
     recruit(i, r, role) {
       const g = this.s.reg[r], n = this.s.nat[i]; if (g.own !== i || g.occ >= 0) return 'ここでは徴兵できません'; if (this.besieged(r)) return '包囲されているので徴兵できません'; if (!this.count(r, 'camp')) return '兵営が必要です'; if (this.gen(i, role) < 0) return `「${E.STUDY.NODE[{ cav: 'cav11', sie: 'sie10' }[role]].name}」の研究が必要です`; if (g.rq.length >= 6) return '訓練待ちがいっぱいです'; if (this.army(i) >= this.cap(i)) return `兵力上限です（${this.cap(i) * E.MEN}名）。兵営か領土を増やしましょう`; if (g.pop < 2) return '人口が足りません';
-      const c = this.unitCost(i, role); if (!this.pay(i, c)) return this.lack(i, c); g.pop -= .25; this.fitPop(r); g.rq.push(role); return null;
+      const c = this.unitCost(i, role); if (!this.pay(i, c)) return this.lack(i, c); g.pop -= .25; this.fitPop(r); this.enqueue(r, role, c); return null;
     }
     settleCost(i, r) { const k = this.regsOf[i].length - 1 + this.s.reg.filter(g => g.set && g.set.by === i).length, f = (1 + .3 * k) * (1 + .12 * this.s.reg[r].wild); return { food: Math.round(42 * f), wood: Math.round(32 * f), gold: Math.round(11 * f) }; }
     settle(i, r) {
@@ -427,11 +437,11 @@
       const g = this.s.reg[r]; if (g.set) { const i = g.set.by; if (this.s.nat[i].dead || g.own >= 0) g.set = null; else if (--g.set.left <= 0) { g.pop = Math.max(g.pop, 2.5); this.take(r, i, .6, 5); if (i === this.s.me) this.note(`${this.rname(r)}への入植が完了しました`, { good: 1, r }); } } if (g.own < 0) return; const i = g.own, n = this.s.nat[i]; if (this.busy(r) > this.jobs(r)) this.fitPop(r); if (!this.besieged(r) && g.gar !== undefined) g.gar = Math.min(this.garMax(r), g.gar + this.garMax(r) * E.WAR.GAR.regen); if (g.occ >= 0) { g.un = Math.min(100, g.un + E.WAR.OCC_UN); return; }
       const c = this.popCap(r), lx = n.lux ?? 1, p0 = Math.floor(g.pop); g.pop += n.hungry ? -g.pop * .004 : g.pop * .0042 * (1 - g.pop / c) * (g.pop < c ? clamp((lx - .35) / .65, 0, 1) : 1); g.pop = Math.max(.8, g.pop); if (Math.floor(g.pop) < p0 || this.busy(r) > this.jobs(r)) this.fitPop(r);
       const ov = this.over(i) * E.ADM.ctl, far = n.cap === r ? Math.max(.6, 1 - ov * .6) : clamp(1 - ov, .35, 1); if (g.ctl < far) g.ctl = Math.min(far, g.ctl + .0016 * this.m(i, 'ctl')); else g.ctl = Math.max(far, g.ctl - .0012); this.tickUnrest(r); if (g.own < 0) return;
-      for (const f of g.f) if (f.b > 0 && --f.b <= 0) { f.b = 0; if (f.k === 'store') { this.refit(r); this.fitPop(r); } if (i === this.s.me) { this.note(`${this.rname(r)}の${E.FAC[f.k].name}が完成しました`, { r }); this.ev.push({ type: 'done', r }); } if (g.gov || i !== this.s.me) this.govern(r); }
+      for (const f of g.f) if (f.b > 0 && --f.b <= 0) { f.b = 0; delete f.c; if (f.k === 'store') { this.refit(r); this.fitPop(r); } if (i === this.s.me) { this.note(`${this.rname(r)}の${E.FAC[f.k].name}が完成しました`, { r }); this.ev.push({ type: 'done', r }); } if (g.gov || i !== this.s.me) this.govern(r); }
       if ((g.gov || i !== this.s.me) && (this.s.e + r * 7) % 30 === 0) this.govern(r);
       else if (!g.gov && i === this.s.me && g.fill !== false && (this.s.e + r) % 10 === 0) this.fill(r);
       const camp = this.count(r, 'camp'), cw = g.f.reduce((a, f) => a + (f.k === 'camp' ? f.w : 0), 0);
-      if (g.rq.length && camp && !this.besieged(r) && ++g.rp >= (E.CORPS[g.rq[0]]?.train || E.TRAIN) / (1 + .25 * (camp - 1) + .3 * cw)) this.finishTraining(r,i);
+      if (g.rq.length && camp && !this.besieged(r) && ++g.rp >= this.trainTime(i, g.rq[0]) / (1 + .25 * (camp - 1) + .3 * cw)) this.finishTraining(r,i);
     }
     /* 娯楽品の消費。種類があるほど満足しやすい。n.lux は満たされた割合 */
     luxUse(i) {

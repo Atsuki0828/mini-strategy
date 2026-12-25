@@ -142,7 +142,7 @@
         if (status || (n.lux ?? 1) < .9) h += `<div class="ng" data-tip="gar:${r}">${status}　${(n.lux ?? 1) < .9 ? '娯楽品不足' : ''}</div>`;
         if (g.occ < 0) {
 
-          if (tab === 'u') h += w.count(r, 'camp') ? `<div class="row">${E.ROLES.map(k => { const u = E.ROLE[k], ok = w.gen(i, k) >= 0, ge = Math.max(u.era || 0, w.gen(i, k)); return `<button class="card ${ok ? '' : 'off'}" data-act="recruit" data-k="${k}" data-tip="unit:${k}">${ico(`unit|${k}|${ge}|${n.color}`, 96, 'p')}<span>${u.names[ge]}</span>${ok ? cost(w.unitCost(i, k)) : '<span class="gc">研究が必要</span>'}</button>`; }).join('')}</div>${DV.dest(r)}` : '<p class="tip">徴兵するには、区画に兵営を建てます。</p>';
+          if (tab === 'u') h += w.count(r, 'camp') ? `<div class="row">${E.ROLES.map(k => { const u = E.ROLE[k], ok = w.gen(i, k) >= 0, ge = Math.max(u.era || 0, w.gen(i, k)); return `<button class="card ${ok ? '' : 'off'}" data-act="recruit" data-k="${k}" data-tip="unit:${k}">${ico(`unit|${k}|${ge}|${n.color}`, 96, 'p')}<span>${u.names[ge]}</span>${ok ? cost(w.unitCost(i, k)) : '<span class="gc">研究が必要</span>'}</button>`; }).join('')}</div>${g.rq.length ? `<div class="rqline"><span>訓練待ち（押すと取り消し）</span>${g.rq.map((k, j) => `<button data-act="untrain" data-r="${r}" data-k="${j}" aria-label="${E.CORPS[k]?.name || w.baseName(i, k)}の訓練を取り消す">${E.CORPS[k]?.name || w.baseName(i, k)} ×</button>`).join('')}</div>` : ''}${DV.dest(r)}` : '<p class="tip">徴兵するには、区画に兵営を建てます。</p>';
         }
       }
     } else { const v = advice(); h = `<div class="tip"><b>${v[0]}</b><span>${v[1]}</span>${v[2] ? `<button class="main" data-act="${v[2]}" data-k="${v[3]}" data-r="${v[3]}">${v[4]}</button>` : ''}</div>`; }
@@ -292,15 +292,15 @@
         ${skillHints[u.type]?`<small class="trait">${skillHints[u.type]}</small>`:''}
         <div>${cost(w.specialistCost(i,u.key))}　<small>俸給 金${annual(u.fee*w.m(i,'upkeep'))}/年</small></div></div>
         <div><button class="main" data-act="enlist" data-k="${u.key}" ${reason?'disabled':''}>訓練</button>
-        <small>${reason || '標準 '+dur(u.train)}</small></div>
+        <small>${reason || '標準 '+dur(w.trainTime(i,u.key))}</small></div>
       </article>`;
     }).join('')}</div></section>
     <aside><h3>訓練する兵営</h3>
     ${g?`${DV.dest(r)}<select id="base" aria-label="兵営を選択">${bases.map(v=>`<option value="${v}" ${r===v?'selected':''}>${w.rname(v)}　人口 ${w.s.reg[v].pop.toFixed(1)}</option>`).join('')}</select>
     <h3>訓練待ち　${g.rq.length} / 6</h3>
-    ${g.rq.map((k,j)=>`<div class="equipment-row">${E.CORPS[k]?.name||w.baseName(i,k)} <small>${j?'待機中':'訓練中'}</small></div>`).join('')||'<small>待ちなし</small>'}
+    ${g.rq.map((k,j)=>`<div class="equipment-row">${E.CORPS[k]?.name||w.baseName(i,k)} <small>${j?'待機中':'訓練中'}</small><button data-act="untrain" data-r="${r}" data-k="${j}" aria-label="${E.CORPS[k]?.name||w.baseName(i,k)}の訓練を取り消す">取消</button></div>`).join('')||'<small>待ちなし</small>'}
     ${g.rq.length?'<button class="main" data-act="mresume">地図で訓練を進める</button>':''}`:'<p>自領の区画に兵営を建てましょう。</p>'}
-    <p>1回につき兵10名、人口を0.25消費。完成後は同じ兵科の待機分隊に合流します。専門兵は時代が進んでも兵科を保ちます。</p>
+    <p>1回につき兵10名、人口を0.25消費。弓・長弓・投石は習得に時間がかかり、熟練度で命中が大きく変わります。弩と銃は短い訓練で扱えます。完成後は同じ兵科の待機分隊に合流します。専門兵は時代が進んでも兵科を保ちます。</p>
     <p>能力は同時代の基本兵種を100%とした補正です。有利な相手への1.5倍は自動戦闘の計算で、指揮する戦いでは実際の武器と防具で決まります。</p>
     <button data-act="toCamp">通常兵の徴兵へ</button>
     </aside></div>`;
@@ -516,7 +516,7 @@
       if (sel && sel.f !== undefined && g.f[sel.f]) {
         const f = g.f[sel.f], D = E.FAC[f.k], o = w.facOut(r, sel.f), a = w.aff(r, f.k, f.x, f.y), nr = w.near(r, f.x, f.y);
         h += `<div class="fsel">${`<canvas width="96" height="96" class="p" data-fac="${f.k}"></canvas>`}<div><b>${facName(r, f.k)}</b><small>${D.desc}</small>${f.b ? `<small>建設中　残り${dur(f.b)}</small><div class="bar"><i style="width:${100 * (1 - f.b / D.time)}%"></i></div>` : D.slots ? `<small>効率 ${pct(a * nr)}（マス${pct(a)} × 町からの近さ${pct(nr)}）</small><small>${Object.keys(o).map(k => `${k === 'know' ? '知識' : E.GOOD[k].name}${net(o[k])}`).join('・') || '働き手がいません'}</small>` : ''}</div>
-          ${D.slots && !f.b ? wk(sel.f) : ''}</div><div class="stack"><button class="warn" data-act="fdemo">取り壊す</button><button data-act="regsel">選択をやめる</button></div>`;
+          ${D.slots && !f.b ? wk(sel.f) : ''}</div><div class="stack"><button class="warn" data-act="fdemo">${f.b ? '建設をやめる<small>払った資源が戻ります</small>' : '取り壊す'}</button><button data-act="regsel">選択をやめる</button></div>`;
       } else if (sel) {
         const e0 = w.spotError(r, sel.x, sel.y);
         h += e0 ? `<p class="tip ng">${e0}</p>` : `<p class="hint">ここに建てる施設を選びます（効率はマスの向き × 町からの近さ）</p><div class="row facs">${E.FAC_ORDER.filter(k => k === 'well' ? m.well && w.unlocked(i, m.well) : !E.FAC[k].mill || w.unlocked(i, E.FAC[k].out)).map(k => { const D = E.FAC[k], e = w.facError(i, r, k) || (D.aff && w.aff(r, k, sel.x, sel.y) <= 0 ? (k === 'spec' ? '光るマスに建てる' : 'このマスでは働けない') : null), v = (D.aff ? w.aff(r, k, sel.x, sel.y) : 1) * w.near(r, sel.x, sel.y), c = w.facCost(i, r, k); return `<button class="card ${e ? 'off' : ''}" data-act="fbuild" data-k="${k}" data-tip="fac:${k}" ${e ? 'disabled' : ''}><canvas width="96" height="96" class="p" data-fac="${k}"></canvas><span>${facName(r, k)}</span>${e ? `<span class="gc">${e}</span>` : `${D.slots && D.out ? `<small class="${v >= .8 ? 'ok' : v >= .5 ? '' : 'ng'}">効率${pct(v)}</small>` : ''}${cost(c)}`}</button>`; }).join('')}</div>`;
@@ -901,7 +901,7 @@
       box.scrollTo(cx*cv.clientWidth - box.clientWidth/2, cy*cv.clientHeight - box.clientHeight/2);
       document.querySelectorAll('.rgzoom button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.k === gridZoom));
     },
-    fwork(d) { say(w.work(i0(), arg, +d.j, +d.k)); draw(); }, fpick(d) { regSel = regSel?.f === +d.j ? null : { f: +d.j }; draw(); }, fdemo() { const f = w.s.reg[arg]?.f[regSel?.f]; if (!f) return; if (!sure(`demo${arg}:${f.k}:${f.x}:${f.y}`, `もう一度押すと${E.FAC[f.k].name}を取り壊します`)) return; if (say(w.demolish(i0(), arg, regSel.f), '取り壊しました')) regSel = null; draw(); },
+    fwork(d) { say(w.work(i0(), arg, +d.j, +d.k)); draw(); }, fpick(d) { regSel = regSel?.f === +d.j ? null : { f: +d.j }; draw(); }, fdemo() { const f = w.s.reg[arg]?.f[regSel?.f]; if (!f) return; if (!sure(`demo${arg}:${f.k}:${f.x}:${f.y}`, `もう一度押すと${E.FAC[f.k].name}${f.b ? 'の建設をやめます' : 'を取り壊します'}`)) return; const half = f.b > 0; if (say(w.demolish(i0(), arg, regSel.f), half ? '建設をやめ、資源が戻りました' : '取り壊しました')) regSel = null; draw(); },
     gov(d) { say(w.setGov(i0(), arg, d.k === 'me' ? null : d.k), d.k === 'me' ? '自分で治めます' : `代官に任せました（重点：${E.GOV[d.k]}）`); draw(); }, fauto() { say(w.assign(arg), '働き手をおまかせで割り振り直しました'); draw(); }, regsel() { regSel = null; draw(); }, ffill() { const g = w.s.reg[arg]; g.fill = g.fill === false; draw(); }, recruit(d) { say(w.recruit(i0(), ui.sel, d.k)); },
     merge() {
       if (!arm()) return; const {r,corps,div}=arm();
@@ -914,6 +914,7 @@
     rein() { const a = arm(); if (!a) return; w.setRein(a.id, !!a.norein); toast(a.norein ? 'この部隊は補充しません' : '自国の領土で止まると、兵を補充します'); panel(true); },
     buyknow() { if (say(w.buyKnow(i0()), `知識 +${w.knowLot(i0())}`)) G.sfx.play('tech'); draw(); },
     battle(d) { open('battle', +d.k); }, lead() { lead(arg); }, autob() { shut(); }, alwaysauto() { w.s.cmd = 'none'; toast('設定からいつでも戻せます'); shut(); }, fleeb() { const b = w.s.bat.find(x => x.id === arg), a = b && w.sides(b).flat().find(a => a.own === i0()); if (a && !say(w.flee(a.id))) return; shut(); }, bdone: bexit,
+    untrain(d) { if (say(w.cancelTrain(i0(), +d.r, +d.k), '訓練を取り消し、資源と人口が戻りました')) save(); if (modal) draw(); },
     enlist(d) { if (say(w.enlist(i0(),desk.base,d.k),E.CORPS[d.k].name+'の訓練を予約しました')) {save();draw();} },
     mdept(d) {
       resetDesk(d.id?+d.id:desk.id,d.k); open('army'); $('#modal .box').scrollTop=0;

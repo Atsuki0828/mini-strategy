@@ -24,13 +24,14 @@
       const err=this.specialistError(i,r,key);
       if (err) return err;
       const g=this.s.reg[r];
-      this.pay(i,this.specialistCost(i,key)); g.pop-=.25;
-      this.fitPop(r); g.rq.push(key);
+      const cost=this.specialistCost(i,key);
+      this.pay(i,cost); g.pop-=.25;
+      this.fitPop(r); this.enqueue(r,key,cost);
       return null;
     },
     finishTraining(r,i) {
       const g=this.s.reg[r], key=g.rq.shift(), spec=E.CORPS[key], role=spec?.role || key;
-      g.rp=0;
+      g.rp=0; g.rc?.shift();
       const to=this.s.div.length?this.postFor(i,r):null, div=to?.here?to.div:0, want=to&&!to.here?to.div:0; // 新兵の配属先の師団
       let a=this.at(r).find(o=>o.own===i && !o.bat && !o.gar && !o.path.length && !o.flee && o.corps===spec?.key && (o.div||0)===div && (o.want||0)===want);
       if (!a) {

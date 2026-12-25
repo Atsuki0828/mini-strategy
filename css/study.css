@@ -73,3 +73,4 @@
 .naming:has(#divName){display:flex;gap:8px;align-items:center}
 .divto select{min-height:34px;padding:4px 8px;background:#0c1622;color:#f3e9cf;border:1px solid #a18554;font:inherit}
 @media(max-width:700px){.empire .arsenal .muster:has(.divroll){max-height:230px}}
+.rqline{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:6px 0;font-size:12px}.empire .rqline button{padding:3px 9px;font-size:12px;min-height:32px}

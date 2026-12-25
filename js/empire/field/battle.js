@@ -203,7 +203,7 @@
         });
       }
       if (this.fort) this.walls(list);
-      this.sim = Sim.create(list, { squads, X: this.X, Z: this.Z, zones: this.zones, attacker: this.attacker ? 0 : 1, rand: G.rng(this.seed + 11), limit: 600 });
+      this.sim = Sim.create(list, { squads, X: this.X, Z: this.Z, zones: this.zones, attacker: this.attacker ? 0 : 1, rand: G.rng(this.seed + 11), limit: 600, skill: E.SKILL });
       const table = (rank) => F.KNIGHTS && F.KNIGHTS[AI.GAMES[rank]];
       this.pilots = this.sim.f.map((f) => AI.soldier(table(f.rank)));
       this.controls = new Array(this.sim.f.length);
@@ -399,6 +399,12 @@
     const s = { key: unitKey(corps, role, era) }, b = Sim.resolve(s), own = (b.shot || b.melee)?.name; if (own === bare(g.name)) return '元からの武器';
     equip(s, gear, true); return s.w ? (Sim.resolve(s).shot ? '持ち替えて撃つ' : '持ち替えて戦う') : s.side ? '接近戦で使う' : '持ち替えず、性能の補正だけ';
   };
+  /* 兵科が元から使う飛び道具の形（弓・投石紐など）。支給品 gear があればその形 */
+  const shapes = {};
+  Battle.shapeOf = (corps, role, era, gear) => shapes[`${corps}|${role}|${era}|${gear}`] ??= (() => {
+    const g = gear && E.GEAR[gear], w = g && D.find(D.weapons, g.era + 1, bare(g.name)); if (w) return w.kind === 'ranged' ? w.shape : '';
+    const r = Sim.resolve({ key: unitKey(corps, role, Math.max(0, era)) }); return r.shot && !r.veh ? r.shot.shape : '';
+  })();
   Battle.equip = equip; Battle.unitKey = unitKey;
   G.Battle = Battle;
 })(globalThis.MS);
