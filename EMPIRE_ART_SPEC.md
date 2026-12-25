@@ -391,72 +391,72 @@
 
 | ファイル | 名前 | 時代 | 内容 | 状態 |
 |---|---|---|---|---|
-| `assets/empire/units/spear0.png` | 石槍の戦士 | 石器 | 毛皮と青緑の腰布、両手で石の穂先の槍 | 未 |
-| `assets/empire/units/spear1.png` | 槍兵 | 古代 | 青銅の兜と胸当て、青緑の腰布、円盾と長めの槍 | 未 |
-| `assets/empire/units/pike2.png` | 長柄兵 | 中世 | 鉄兜と青緑の胴着、両手で身長より長いパイク（盾なし） | 未 |
-| `assets/empire/units/axe1.png` | 斧兵 | 古代 | 青緑の胴着、両手で幅広の戦斧（盾なし） | 未 |
-| `assets/empire/units/great2.png` | 大剣兵 | 中世 | 鎖かたびら、両手で身長ほどの大剣を肩に担ぐ | 未 |
-| `assets/empire/units/mace2.png` | 鎚矛兵 | 中世 | 鉄兜と鎖かたびら、とげのある鎚矛と青緑の小盾 | 未 |
-| `assets/empire/units/jav0.png` | 投槍兵 | 石器・古代 | 軽装に青緑の帯、投槍を振りかぶり、背に予備の槍 | 未 |
-| `assets/empire/units/lbow2.png` | 長弓兵 | 中世 | 革の胴着と青緑の頭巾、身長ほどの長弓を引く | 未 |
-| `assets/empire/units/xbow1.png` | 弩兵（古代） | 古代 | 青緑の短衣、横長の弩を両手で構える | 未 |
-| `assets/empire/units/gren3.png` | 擲弾兵 | 火薬 | 高い帽子と青緑の軍服、火のついた丸い手榴弾を振りかぶる | 未 |
-| `assets/empire/units/smg4.png` | 短機関銃兵 | 産業 | 鉄帽と青緑の軍服、短い銃を腰だめに構える | 未 |
-| `assets/empire/units/snipe4.png` | 狙撃兵 | 産業 | 青緑の外套、照準器付きの長銃を膝立ちで構える | 未 |
-| `assets/empire/units/rocket4.png` | 対戦車兵 | 産業 | 鉄帽と青緑の軍服、肩に太い筒 | 未 |
-| `assets/empire/units/flame4.png` | 火炎放射兵 | 産業 | 背中に2本のタンク、太いノズル（炎は出さない） | 未 |
+| `assets/empire/units/spear0.png` | 石槍の戦士 | 石器 | 毛皮と青緑の腰布、両手で石の穂先の槍 | 済 |
+| `assets/empire/units/spear1.png` | 槍兵 | 古代 | 青銅の兜と胸当て、青緑の腰布、円盾と長めの槍 | 済 |
+| `assets/empire/units/pike2.png` | 長柄兵 | 中世 | 鉄兜と青緑の胴着、両手で身長より長いパイク（盾なし） | 済 |
+| `assets/empire/units/axe1.png` | 斧兵 | 古代 | 青緑の胴着、両手で幅広の戦斧（盾なし） | 済 |
+| `assets/empire/units/great2.png` | 大剣兵 | 中世 | 鎖かたびら、両手で身長ほどの大剣を肩に担ぐ | 済 |
+| `assets/empire/units/mace2.png` | 鎚矛兵 | 中世 | 鉄兜と鎖かたびら、とげのある鎚矛と青緑の小盾 | 済 |
+| `assets/empire/units/jav0.png` | 投槍兵 | 石器・古代 | 軽装に青緑の帯、投槍を振りかぶり、背に予備の槍 | 済 |
+| `assets/empire/units/lbow2.png` | 長弓兵 | 中世 | 革の胴着と青緑の頭巾、身長ほどの長弓を引く | 済 |
+| `assets/empire/units/xbow1.png` | 弩兵（古代） | 古代 | 青緑の短衣、横長の弩を両手で構える | 済 |
+| `assets/empire/units/gren3.png` | 擲弾兵 | 火薬 | 高い帽子と青緑の軍服、火のついた丸い手榴弾を振りかぶる | 済 |
+| `assets/empire/units/smg4.png` | 短機関銃兵 | 産業 | 鉄帽と青緑の軍服、短い銃を腰だめに構える | 済 |
+| `assets/empire/units/snipe4.png` | 狙撃兵 | 産業 | 青緑の外套、照準器付きの長銃を膝立ちで構える | 済 |
+| `assets/empire/units/rocket4.png` | 対戦車兵 | 産業 | 鉄帽と青緑の軍服、肩に太い筒 | 済 |
+| `assets/empire/units/flame4.png` | 火炎放射兵 | 産業 | 背中に2本のタンク、太いノズル（炎は出さない） | 済 |
 
 ### 騎乗
 
 | ファイル | 名前 | 時代 | 内容 | 状態 |
 |---|---|---|---|---|
-| `assets/empire/units/hbow1.png` | 弓騎兵 | 古代 | 茶色の馬、鎧のない軽装の騎手が短い弓を引く | 未 |
-| `assets/empire/units/hbow2.png` | 弓騎兵 | 中世 | 革鎧と兜の騎手が反りの強い弓を引く。馬に青緑の布 | 未 |
-| `assets/empire/units/sabre3.png` | サーベル騎兵 | 火薬 | 黒い馬、青緑の軍服と高い帽子、反った剣を振り上げる | 未 |
-| `assets/empire/units/eleph1.png` | 戦象 | 古代 | 牙に金具をつけた象、青緑の背布、背に槍の兵1人 | 未 |
-| `assets/empire/units/elebow1.png` | 象上弓兵 | 古代 | 象の背の木のやぐらから弓を引く兵1人。やぐらに青緑の布 | 未 |
+| `assets/empire/units/hbow1.png` | 弓騎兵 | 古代 | 茶色の馬、鎧のない軽装の騎手が短い弓を引く | 済 |
+| `assets/empire/units/hbow2.png` | 弓騎兵 | 中世 | 革鎧と兜の騎手が反りの強い弓を引く。馬に青緑の布 | 済 |
+| `assets/empire/units/sabre3.png` | サーベル騎兵 | 火薬 | 黒い馬、青緑の軍服と高い帽子、反った剣を振り上げる | 済 |
+| `assets/empire/units/eleph1.png` | 戦象 | 古代 | 牙に金具をつけた象、青緑の背布、背に槍の兵1人 | 済 |
+| `assets/empire/units/elebow1.png` | 象上弓兵 | 古代 | 象の背の木のやぐらから弓を引く兵1人。やぐらに青緑の布 | 済 |
 
 ### 車両
 
 | ファイル | 名前 | 時代 | 内容 | 状態 |
 |---|---|---|---|---|
-| `assets/empire/units/chariot1.png` | チャリオット | 古代 | 馬1頭が引く二輪の車、槍の兵1人。車体に青緑 | 未 |
-| `assets/empire/units/charbow1.png` | 戦車弓兵 | 古代 | 同じ二輪の車で、弓を引く兵1人 | 未 |
-| `assets/empire/units/car4.png` | 軍用自動車 | 産業 | 屋根のない小型四輪車、青緑のドア | 未 |
-| `assets/empire/units/moto4.png` | 軍用オートバイ | 産業 | 側車付きの二輪車と青緑の軍服の兵1人 | 未 |
-| `assets/empire/units/armcar4.png` | 装甲車 | 産業 | 角ばった装甲の四輪車、青緑の帯 | 未 |
-| `assets/empire/units/tankl4.png` | 軽戦車 | 産業 | 小さな車体と短い砲、青緑の帯 | 未 |
-| `assets/empire/units/tankh4.png` | 重戦車 | 産業 | cav4 より大きく分厚い車体、太く長い砲、青緑の紋章 | 未 |
-| `assets/empire/units/train4.png` | 装甲列車 | 産業 | 装甲板の機関車と砲塔、青緑の帯。線路は描かない | 未 |
-| `assets/empire/units/aatank4.png` | 自走対空砲 | 産業 | 履帯の車体に、上を向いた細い2連の砲 | 未 |
+| `assets/empire/units/chariot1.png` | チャリオット | 古代 | 馬1頭が引く二輪の車、槍の兵1人。車体に青緑 | 済 |
+| `assets/empire/units/charbow1.png` | 戦車弓兵 | 古代 | 同じ二輪の車で、弓を引く兵1人 | 済 |
+| `assets/empire/units/car4.png` | 軍用自動車 | 産業 | 屋根のない小型四輪車、青緑のドア | 済 |
+| `assets/empire/units/moto4.png` | 軍用オートバイ | 産業 | 側車付きの二輪車と青緑の軍服の兵1人 | 済 |
+| `assets/empire/units/armcar4.png` | 装甲車 | 産業 | 角ばった装甲の四輪車、青緑の帯 | 済 |
+| `assets/empire/units/tankl4.png` | 軽戦車 | 産業 | 小さな車体と短い砲、青緑の帯 | 済 |
+| `assets/empire/units/tankh4.png` | 重戦車 | 産業 | cav4 より大きく分厚い車体、太く長い砲、青緑の紋章 | 済 |
+| `assets/empire/units/train4.png` | 装甲列車 | 産業 | 装甲板の機関車と砲塔、青緑の帯。線路は描かない | 済 |
+| `assets/empire/units/aatank4.png` | 自走対空砲 | 産業 | 履帯の車体に、上を向いた細い2連の砲 | 済 |
 
 ### 砲
 
 | ファイル | 名前 | 時代 | 内容 | 状態 |
 |---|---|---|---|---|
-| `assets/empire/units/ballista1.png` | バリスタ | 古代 | 木の台に載った巨大な弩、青緑の布 | 未 |
-| `assets/empire/units/tower1.png` | 攻城塔 | 古代 | 車輪付きの高い木の塔、青緑の旗、はね橋 | 未 |
-| `assets/empire/units/treb2.png` | トレビュシェット | 中世 | 長い腕と重りの箱がある大型投石機 | 未 |
-| `assets/empire/units/mortar3.png` | 臼砲 | 火薬 | 太く短い砲身が上を向く。木の台座に青緑の帯 | 未 |
-| `assets/empire/units/rocket3.png` | ロケット砲 | 火薬・産業 | 車輪付きの台に筒が並ぶ | 未 |
-| `assets/empire/units/gat3.png` | 多砲身砲 | 火薬 | 車輪付きの砲架に細い砲身の束 | 未 |
-| `assets/empire/units/mortar4.png` | 迫撃砲 | 産業 | 二脚に立てた細い筒と丸い底板、横に砲弾 | 未 |
-| `assets/empire/units/how4.png` | 榴弾砲 | 産業 | 太い砲身を高く上げた大型砲、大きな車輪、青緑の防盾 | 未 |
-| `assets/empire/units/sp4.png` | 自走砲 | 産業 | 履帯の車体に固定の大きな砲（回る砲塔なし）、青緑の帯 | 未 |
-| `assets/empire/units/rail4.png` | 列車砲 | 産業 | 鉄道の台車に載った巨大な砲。線路は描かない | 未 |
-| `assets/empire/units/aa4.png` | 高射砲 | 産業 | 十字の台座から長い砲身を斜め上へ向ける | 未 |
+| `assets/empire/units/ballista1.png` | バリスタ | 古代 | 木の台に載った巨大な弩、青緑の布 | 済 |
+| `assets/empire/units/tower1.png` | 攻城塔 | 古代 | 車輪付きの高い木の塔、青緑の旗、はね橋 | 済 |
+| `assets/empire/units/treb2.png` | トレビュシェット | 中世 | 長い腕と重りの箱がある大型投石機 | 済 |
+| `assets/empire/units/mortar3.png` | 臼砲 | 火薬 | 太く短い砲身が上を向く。木の台座に青緑の帯 | 済 |
+| `assets/empire/units/rocket3.png` | ロケット砲 | 火薬・産業 | 車輪付きの台に筒が並ぶ | 済 |
+| `assets/empire/units/gat3.png` | 多砲身砲 | 火薬 | 車輪付きの砲架に細い砲身の束 | 済 |
+| `assets/empire/units/mortar4.png` | 迫撃砲 | 産業 | 二脚に立てた細い筒と丸い底板、横に砲弾 | 済 |
+| `assets/empire/units/how4.png` | 榴弾砲 | 産業 | 太い砲身を高く上げた大型砲、大きな車輪、青緑の防盾 | 済 |
+| `assets/empire/units/sp4.png` | 自走砲 | 産業 | 履帯の車体に固定の大きな砲（回る砲塔なし）、青緑の帯 | 済 |
+| `assets/empire/units/rail4.png` | 列車砲 | 産業 | 鉄道の台車に載った巨大な砲。線路は描かない | 済 |
+| `assets/empire/units/aa4.png` | 高射砲 | 産業 | 十字の台座から長い砲身を斜め上へ向ける | 済 |
 
 ### 支援
 
 | ファイル | 名前 | 時代 | 内容 | 状態 |
 |---|---|---|---|---|
-| `assets/empire/units/healer1.png` | 軍医・聖職者 | 石器〜中世 | 青緑の長衣、薬草と巻いた布の入った籠 | 未 |
-| `assets/empire/units/medic4.png` | 衛生兵 | 火薬・産業 | 鉄帽と青緑の軍服、肩に白い救急かばん（赤十字の印は使わず、白い丸だけ） | 未 |
-| `assets/empire/units/eng1.png` | 工兵 | 古代〜火薬 | 青緑の上着に革の前掛け、つるはしと木槌 | 未 |
-| `assets/empire/units/eng4.png` | 工兵（産業） | 産業 | 鉄帽と青緑の軍服、スコップと工具箱 | 未 |
-| `assets/empire/units/flag1.png` | 軍旗兵 | 古代〜 | 兜と青緑の胴着、大きな青緑の旗（模様なし） | 未 |
-| `assets/empire/units/general2.png` | 指揮官 | 古代〜火薬 | 青緑の長いマント、羽根飾りの兜、剣で前を指す | 未 |
-| `assets/empire/units/drum2.png` | 鼓手 | 中世・火薬 | 青緑の上着、腰の太鼓とばち | 未 |
-| `assets/empire/units/wagon1.png` | 補給の荷馬車 | 石器〜火薬 | 馬1頭が引く荷馬車、青緑の幌、袋と木箱 | 未 |
-| `assets/empire/units/truck4.png` | 輸送トラック | 産業 | 青緑の幌をかけた軍用トラック | 未 |
-| `assets/empire/units/signal4.png` | 通信兵 | 産業 | 青緑の軍服、背に無線機と長いアンテナ、受話器を持つ | 未 |
+| `assets/empire/units/healer1.png` | 軍医・聖職者 | 石器〜中世 | 青緑の長衣、薬草と巻いた布の入った籠 | 済 |
+| `assets/empire/units/medic4.png` | 衛生兵 | 火薬・産業 | 鉄帽と青緑の軍服、肩に白い救急かばん（赤十字の印は使わず、白い丸だけ） | 済 |
+| `assets/empire/units/eng1.png` | 工兵 | 古代〜火薬 | 青緑の上着に革の前掛け、つるはしと木槌 | 済 |
+| `assets/empire/units/eng4.png` | 工兵（産業） | 産業 | 鉄帽と青緑の軍服、スコップと工具箱 | 済 |
+| `assets/empire/units/flag1.png` | 軍旗兵 | 古代〜 | 兜と青緑の胴着、大きな青緑の旗（模様なし） | 済 |
+| `assets/empire/units/general2.png` | 指揮官 | 古代〜火薬 | 青緑の長いマント、羽根飾りの兜、剣で前を指す | 済 |
+| `assets/empire/units/drum2.png` | 鼓手 | 中世・火薬 | 青緑の上着、腰の太鼓とばち | 済 |
+| `assets/empire/units/wagon1.png` | 補給の荷馬車 | 石器〜火薬 | 馬1頭が引く荷馬車、青緑の幌、袋と木箱 | 済 |
+| `assets/empire/units/truck4.png` | 輸送トラック | 産業 | 青緑の幌をかけた軍用トラック | 済 |
+| `assets/empire/units/signal4.png` | 通信兵 | 産業 | 青緑の軍服、背に無線機と長いアンテナ、受話器を持つ | 済 |
