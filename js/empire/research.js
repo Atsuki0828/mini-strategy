@@ -82,6 +82,7 @@
     fits(corps, era, role, k) {
       const g = E.GEAR[k]; if (g.role !== role || g.era > era) return false; const c = E.CORPS[corps], T = c?.type, veh = role === 'cav' && era === 4 && (!c || ['armor', 'tankhunter', 'scout'].includes(T));
       if (role === 'cav') { const vg = g.cat === 'vehicle' || /戦車/.test(g.name); if (veh !== vg) return false; }
+      if (g.slot === 0 && (role === 'inf' && /投槍/.test(g.name) && T !== 'skirmish' || role === 'cav' && g.name === '騎兵銃' && !['mounted', 'scout'].includes(T))) return false; // 白兵の兵に飛び道具を自動では配らない
       if (g.slot === 0) { if (role === 'inf') { const gun = g.cat === 'rifle' || !!g.firearm, sh = era >= 3 || T === 'shot'; if (gun !== sh) return false; if (/火炎|対戦車|手榴弾/.test(g.name) && !['flame', 'anti'].includes(T)) return false; if (T === 'flame' && !/火炎/.test(g.name) || T === 'anti' && !/対戦車/.test(g.name)) return false; if (T === 'spear' && era < 3 && g.cat !== 'pole') return false; if (T === 'shock' && era < 3 && g.cat === 'pole') return false; }
         if (role === 'rng') { if (['cross', 'rapid'].includes(T) ? g.cat !== 'cross' : ['bow', 'long'].includes(T) && g.cat !== 'bow') return false; if (era >= 3 && g.cat === 'bow') return false; } }
       return true;

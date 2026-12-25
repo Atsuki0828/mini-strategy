@@ -368,7 +368,7 @@
       ${keys.map(k=>{
         const g=E.GEAR[k], issued=a.kit?.[k]||0, free=w.vacant(a,k), stored=n.depot[k]||0, qty=Math.min(stored,free);
         return `<div data-entry="${k}" class="equipment-item">${gearArt(k)}<div><b>${g.name}</b>　<small>${E.ROLE[g.role].name}　${E.SLOTS[g.slot]}</small>
-          <small>${gearText(g)}　金 ${annual(g.fee)}/年</small>
+          <small>${gearText(g)}　金 ${annual(g.fee)}/年${(t=>t?`　<b class="${/だけ/.test(t)?"ng":"ok"}">${t}</b>`:"")(G.Battle.useOf(a.corps,g.role,w.unitEra(a,g.role),k))}</small>
           <small>在庫 ${men(stored)}人分　支給 ${men(issued)}人分　空き ${men(free)}人分</small></div>
           <button data-act="missue" data-k="${k}" data-q="-1" ${err||!issued?'disabled':''}>返却</button>
           <button data-act="missue" class="main" data-k="${k}" data-q="1" ${err||!free&&a.std?.[g.role+g.slot]===k||!stored&&!w.gearOpen(i,k)?'disabled':''}>${a.std?.[g.role+g.slot]===k?'支給中':'この装備にする'}</button></div>`;

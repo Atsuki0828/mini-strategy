@@ -23,10 +23,22 @@
   /* 支給した装備を、兵の武器や防具に置き換える。
      置き換えても何も良くならない品（同じ物・格下の物）は、戦略側と同じ性能の上乗せにする */
   const measure = (k) => [k.shot?.J || 0, k.shot?.range || 0, k.melee?.J || 0, [k.body, k.head, k.limb, k.shield, k.barding].reduce((v, a) => v + (a?.J || 0), 0), k.mm, k.hpMax, k.speed];
-  function equip(spec, key) {
+  const beats = (a, b) => a && (!b || a.J > b.J || (a.range || a.reach) > (b.range || b.reach) || a.reload < b.reload);
+  /* 武器の持ち替え。飛び道具を渡せば撃ち、元の近接武器は予備に回す。射手に近接武器を渡せば、寄られたときに使う。
+     hand: 自分で選んだ品。長所が1つでもあれば持ち替える。そうでない品は、すべての面で劣らないときだけ */
+  function rearm(spec, base, w, hand) {
+    if (base.veh || base.mm) return false;
+    if (w.kind === 'ranged' && !base.shot) { spec.w = w.name; if (!spec.side && base.melee?.name) spec.side = base.melee.name; return true; }
+    if (w.kind === 'melee' && base.shot) { if (!beats(w, base.melee) || w.J < base.melee.J) return false; spec.side = w.name; return true; }
+    const now = base.shot || base.melee;
+    if (!hand || !now || now.name === w.name || !beats(w, now)) return false;
+    spec.w = w.name; return true;
+  }
+  function equip(spec, key, hand, ok = true) {
     const g = E.GEAR[key], u = D.units[spec.key], name = bare(g.name), era = g.era + 1, base = Sim.resolve(Object.assign({}, spec, { mod: {} }));
     const w = D.find(D.weapons, era, name), a = D.find(D.armors, era, name), o = D.find(D.gear, era, name);
     const tries = [];
+    if (w && (w.kind !== 'ranged' || base.shot || hand || ok) && rearm(spec, base, w, hand)) return true;
     if (w && !base.veh && w.kind === (base.shot ? 'ranged' : 'melee')) tries.push(['w', w.name]);
     if (a) {
       const slot = { body: 'body', head: 'head', limb: 'limb', shield: 'sh', mount: 'barding' }[a.slot];
@@ -98,7 +110,7 @@
         if (men < 1) continue;
         const spec = E.CORPS[a.corps], era = this.world.unitEra(a, role);
         const key = unitKey(a.corps, role, era), n = Math.max(1, Math.round(men / weight / crewOf(key))), saved = a.dep?.[role] || {};
-        const shot = !!Sim.resolve({ key }).shot;
+        const shot = this.armsOf(a, role, key);
         this.squads.push({
           id: this.squads.length, team, army: a.id, role, key, men, n, weight: men / n, own: a.own, name: this.world.squadName(a), unit: D.units[key].name,
           rank: clamp(Math.round(a.xp || 0), 0, 6), morale: 100 * clamp(a.mor, 0.3, 1),
@@ -109,10 +121,20 @@
       }
     }
 
+    /* 自分で選んだ品か、兵科に合う品か。どちらでもない飛び道具は、近接の兵には持ち替えさせない */
+    picked(a, k) { const g = E.GEAR[k]; return a.std?.[g.role + g.slot] === k; }
+    suits(a, k) { const g = E.GEAR[k]; return a.own >= 0 && this.world.fits(a.corps, this.world.unitEra(a, g.role), g.role, k); }
+    /* 支給品も含めて、この分隊の3割以上が持つ飛び道具。なければ null */
+    armsOf(a, role, key) {
+      let best = Sim.resolve({ key }).shot;
+      for (const k in a.kit || {}) { if (E.GEAR[k].role !== role || a.kit[k] < a.u[role] * 0.3) continue; const u = { key }; if (equip(u, k, this.picked(a, k), this.suits(a, k)) && u.w) best = Sim.resolve(u).shot || best; }
+      return best;
+    }
+
     /* 戦場の広さと開始位置。兵の数と飛び道具の射程に合わせる */
     layout() {
       const men = this.squads.reduce((v, q) => v + q.n, 0);
-      const reach = Math.max(0, ...this.squads.map((q) => Sim.resolve({ key: q.key }).shot?.range || 0));
+      const reach = Math.max(0, ...this.squads.map((q) => q.shot?.range || 0));
       this.gap = clamp(reach * 0.55, 35, 130);
       this.X = clamp(this.gap + 110 + men * 0.15, 170, 330);
       this.Z = 220;
@@ -166,13 +188,13 @@
           if (g.role !== k) continue;
           const share = Math.min(1, kit[key] / Math.max(a.u[k], 0.1)), from = used[g.slot] || 0;
           used[g.slot] = from + share;
-          items.push({ key, from, to: from + share });
+          items.push({ key, from, to: from + share, hand: this.picked(a, key), ok: this.suits(a, key) });
         }
         slots(q.key, q.n, q.form, q.yaw).forEach((p, i) => {
           const u = { key: q.key, team: q.team, rank: q.rank, squad: q.id, x: q.x + p.x, z: q.z + p.z, yaw: q.yaw, weight: q.weight, morale: q.morale, mod: Object.assign({}, mod) };
           const at = (i + 0.5) / q.n;
           for (const it of items) {
-            if (at < it.from || at >= it.to || equip(u, it.key)) continue;
+            if (at < it.from || at >= it.to || equip(u, it.key, it.hand, it.ok)) continue;
             const g = E.GEAR[it.key];
             for (const [from, to] of [['atk', 'power'], ['hp', 'hp'], ['speed', 'speed'], ['guard', 'guard']]) if (g[from]) u.mod[to] = (u.mod[to] || 0) + g[from];
             if (g.range) u.mod.range = (u.mod.range || 0) + g.range / 4;
@@ -371,5 +393,12 @@
     }
   }
   Object.assign(Battle, { DT, FORMS, FIRE, ORDERS, unitKey, crewOf, slots, extent });
+  /* 装備画面の説明：この武器を手で支給すると、指揮する戦闘でどう使うか */
+  Battle.useOf = (corps, role, era, gear) => {
+    const g = E.GEAR[gear]; if (g.slot !== 0 || !D.find(D.weapons, g.era + 1, bare(g.name))) return '';
+    const s = { key: unitKey(corps, role, era) }, b = Sim.resolve(s), own = (b.shot || b.melee)?.name; if (own === bare(g.name)) return '元からの武器';
+    equip(s, gear, true); return s.w ? (Sim.resolve(s).shot ? '持ち替えて撃つ' : '持ち替えて戦う') : s.side ? '接近戦で使う' : '持ち替えず、性能の補正だけ';
+  };
+  Battle.equip = equip; Battle.unitKey = unitKey;
   G.Battle = Battle;
 })(globalThis.MS);

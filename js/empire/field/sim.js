@@ -53,7 +53,8 @@
     /* 主武器と予備の近接武器 */
     let shot = weapon && weapon.kind === 'ranged' ? weapon : null;
     let melee = weapon && weapon.kind === 'melee' ? weapon : null;
-    if (!melee && u.side) melee = D.find(D.weapons, u.era, u.side);
+    const side = spec.side || u.side; // spec.side: 支給品を主武器にした兵が、予備として持つ近接武器
+    if (!melee && side) melee = D.find(D.weapons, u.era, side);
     if (!melee && !veh) melee = shot && shot.shape === 'longgun' ? { J: 90, reach: 2.0, mass: 4, type: 'blunt' } : { J: 40, reach: 1.5, mass: 0.6, type: 'thrust' };
     if (u.veh === 'ram') melee = { J: 4000, reach: 3, mass: 12, type: 'blunt' };
     if (u.veh === 'chariot') melee = melee || { J: 80, reach: 2.4, mass: 1.5, type: 'thrust' };
@@ -83,7 +84,7 @@
     const o = opts || {};
     const cache = new Map();
     const units = list.map((u, i) => {
-      const sig = JSON.stringify([u.key, u.w, u.body, u.head, u.limb, u.sh, u.gear, u.plate, u.mod]);
+      const sig = JSON.stringify([u.key, u.w, u.body, u.head, u.limb, u.sh, u.gear, u.plate, u.mod, u.side]);
       if (!cache.has(sig)) cache.set(sig, resolve(u));
       const k = Object.assign({}, cache.get(sig));
       if (u.structure) Object.assign(k, { structure: true, hq: !!u.hq, speed: 0, radius: u.radius || k.radius, hpMax: u.hp, fights: false, melee: null, support: false, aura: {} }, { mm: 0 }, u.hq ? { shot: null } : {});
