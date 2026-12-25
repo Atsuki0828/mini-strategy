@@ -33,11 +33,12 @@
     if (s.t % 60===0 && w.army(i)<want && st.gold>60 && st.food>65 && s.arm.filter(a=>a.own===i&&a.corps).length<2) {
       const r=R.find(r=>w.count(r,'camp')&&!s.reg[r].rq.length);
       if (r!==undefined) {
-        const best=w.mainCorps(i).filter(k=>!w.specialistError(i,r,k)).sort((x,y)=>w.corpsWorth(i,E.CORPS[y])-w.corpsWorth(i,E.CORPS[x]));
-        if(best.length) w.enlist(i,r,best[w.rnd()*Math.min(3,best.length)|0]);
+        const best=w.reco(i).map(x=>({t:x.t,c:w.draft(x.t)})).filter(x=>w.has(i,w.specCost(i,x.c))).sort((x,y)=>w.corpsWorth(i,y.c)-w.corpsWorth(i,x.c));
+        if(best.length) w.enlist(i,r,w.ensureTpl(i,best[w.rnd()*Math.min(3,best.length)|0].t));
       }
     }
     if (w.army(i) < want && (war || n.unpaid < .1 && n.infl < 1.6) && st.food > 45 && (net.gold > -.6 || st.gold > 120 + (war ? 0 : 60)) && net.food > (hunt ? -.4 : .25)) { const c = R.filter(r => w.count(r, 'camp') && s.reg[r].occ < 0 && s.reg[r].rq.length < 3).sort((a, b) => s.reg[b].pop - s.reg[a].pop)[0]; if (c !== undefined) { const t = { inf: 0, rng: 0, cav: 0, sie: 0 }; for (const a of s.arm) if (a.own === i) for (const k of E.ROLES) t[k] += a.u[k]; const T = sum(t) + 1, mix = { inf: .4, rng: .3, cav: n.cult.includes('steppe') ? .35 : .2, sie: .12 }; for (const k of E.ROLES.slice().sort((a, b) => t[a] / T - mix[a] - (t[b] / T - mix[b]))) if (!w.recruit(i, c, k)) break; } }
+    if (s.t % 120 === i * 6 && st.gold > 150 + 100 * n.era && !war) for (const t of w.tpls(i, true)) if (w.unitsOf(i, t.k).length && (w.better(i, t.k) || w.unitsOf(i, t.k, true).length)) w.upgradeTpl(i, t.k);
     if (n.hungry > 4 || (!war && (net.food < -1 && st.food < 30 || w.army(i) > R.length * 1.5 + 3 && (n.unpaid > .2 || n.infl > 1.8 || n.debt > w.debtLimit(i) * .7 && n.debt > 50) && w.rnd() < .25))) { const a = s.arm.filter(a => a.own === i && !a.bat).sort((a, b) => sum(a.u) - sum(b.u))[0]; if (a) w.disband(a.id); }
 
     // --- 外交 ---

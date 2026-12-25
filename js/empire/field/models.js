@@ -25,7 +25,7 @@
       waist: lathe([[0.19, -0.02], [0.205, 0.08], [0.23, 0.17]]).scale(1, 1, 0.76),
       torso: lathe([[0.2, 0], [0.245, 0.06], [0.275, 0.18], [0.25, 0.29], [0.16, 0.37], [0.09, 0.4], [0.001, 0.4]]).scale(1, 1, 0.74),
       helm: lathe([[0.135, -0.02], [0.155, 0.04], [0.16, 0.14], [0.15, 0.22], [0.11, 0.29], [0.001, 0.32]]),
-      limb: new T.CapsuleGeometry(0.5, 1, level ? 1 : 3, level ? 6 : 10).scale(1, 0.5, 1),
+      limb: new T.CapsuleGeometry(0.5, 1, level ? 1 : 3, level ? 6 : 10).scale(1, 0.8, 1),
       blade: extrude((s) => { s.moveTo(-0.5, 0); s.lineTo(-0.4, 0.86); s.lineTo(0, 1); s.lineTo(0.4, 0.86); s.lineTo(0.5, 0); }),
       axe: extrude((s) => { s.moveTo(0, -0.18); s.quadraticCurveTo(0.6, -0.5, 1, -0.5); s.quadraticCurveTo(1.2, 0, 1, 0.5); s.quadraticCurveTo(0.6, 0.5, 0, 0.18); }),
       kite: extrude((s) => { s.moveTo(-0.5, 0.35); s.quadraticCurveTo(0, 0.55, 0.5, 0.35); s.quadraticCurveTo(0.45, -0.2, 0, -0.65); s.quadraticCurveTo(-0.45, -0.2, -0.5, 0.35); }),

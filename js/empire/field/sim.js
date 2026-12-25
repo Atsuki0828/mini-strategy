@@ -89,7 +89,7 @@
       const k = Object.assign({}, cache.get(sig));
       if (u.structure) Object.assign(k, { structure: true, hq: !!u.hq, speed: 0, radius: u.radius || k.radius, hpMax: u.hp, fights: false, melee: null, support: false, aura: {} }, { mm: 0 }, u.hq ? { shot: null } : {});
       return Object.assign(k, {
-        i, key: u.key, team: u.team, rank: u.rank || 0, player: !!u.player, squad: u.squad === undefined ? -1 : u.squad,
+        i, key: u.key, team: u.team, rank: u.rank || 0, aimRank: u.aim ?? (u.rank || 0), player: !!u.player, squad: u.squad === undefined ? -1 : u.squad,
         x: u.x, z: u.z, yaw: u.yaw || 0, hp: k.hpMax, st: C.ST, cd: k.shot ? Math.min(k.shot.reload, 1 + (i % 5) * 0.2) : 0, state: 'free', prev: 'free', t: 0,
         skirmish: !!(o.squads && o.squads[u.squad] && o.squads[u.squad].form === 'skirmish') && !k.veh,
         hit: false, evaded: false, dx: 0, dz: 0, moving: 0, target: -1, retarget: 0, dealt: 0, taken: 0, heavyDealt: 0, blocks: 0, evades: 0, breaks: 0, kills: 0,
@@ -222,7 +222,7 @@
   function fire(s, f, o, w, isCoax) {
     const d = Math.hypot(o.x - f.x, o.z - f.z);
     const art = s.skill && !isCoax && s.skill[w.shape]; // 弓や投石紐は、熟練度で命中が大きく変わる
-    const acc = f.accMult * (art ? art.acc[0] + (art.acc[1] - art.acc[0]) * Math.min(1, f.rank / 6) : body(f, 'acc')) * (1 + (f.buff.acc || 0));
+    const acc = f.accMult * (art ? art.acc[0] + (art.acc[1] - art.acc[0]) * Math.min(1, f.aimRank / 6) : body(f, 'acc')) * (1 + (f.buff.acc || 0));
     const muscle = w.shape === 'bow' || w.shape === 'longbow' || w.shape === 'sling' || w.shape === 'javelin' || w.shape === 'axe';
     const sq = s.squads[f.squad], high = ground(s, f) === 'hill' && ground(s, o) !== 'hill';
     const J = w.J * f.ammo * (muscle ? body(f, 'power') * f.powerMult : 1 + ((f.powerMult - 1) * 0.5)) * (sq && sq.volleyT > s.time ? 1.25 : 1) * (high ? 1.12 : 1);

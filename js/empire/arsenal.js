@@ -5,10 +5,11 @@
   const valid = k => Object.hasOwn(gear, k);
   Object.assign(G.World.prototype, {
     specialistError(i,r,key) {
-      const spec=E.CORPS[key], n=this.s.nat[i], g=this.s.reg[r];
-      if (!Object.hasOwn(E.CORPS,key)) return '兵科を選んでください';
+      const spec=this.C(key), n=this.s.nat[i], g=this.s.reg[r];
+      if (!spec) return '編制を選んでください';
       if (spec.civ && (this.s.mapk!=='earth' || spec.civ!==n.name)) return spec.civ+'固有';
-      if (!this.corpsOpen(i,key)) return '「'+E.STUDY.NODE[spec.node].name+'」の研究が必要です';
+      if (spec.tpl) { if (spec.tpl.own!==i || spec.tpl.old) return '編制を選んでください'; const e=this.tplError(i,spec.tpl); if (e) return e; }
+      else if (!this.corpsOpen(i,key)) return '「'+E.STUDY.NODE[spec.node].name+'」の研究が必要です';
       if (!g || g.own!==i || g.occ>=0 || !this.count(r,'camp') || this.besieged(r)) return '稼働中の兵営が必要です';
       if (g.rq.length>=6) return '訓練待ちがいっぱいです';
       if (this.army(i)>=this.cap(i)) return '兵力上限です';
@@ -16,9 +17,10 @@
       const cost=this.specialistCost(i,key);
       return this.has(i,cost)?null:this.lack(i,cost);
     },
-    specialistCost(i,key) {
+    specialistCost(i,key) { return this.specCost(i,this.C(key)); },
+    specCost(i,spec) {
       const rate=this.m(i,'recruit');
-      return this.mix(i,Object.fromEntries(Object.entries(E.CORPS[key].cost).map(([k,v])=>[k,Math.ceil(v*rate)])));
+      return this.mix(i,Object.fromEntries(Object.entries(spec.cost).map(([k,v])=>[k,Math.ceil(v*rate)])));
     },
     enlist(i,r,key) {
       const err=this.specialistError(i,r,key);
@@ -30,10 +32,10 @@
       return null;
     },
     finishTraining(r,i) {
-      const g=this.s.reg[r], key=g.rq.shift(), spec=E.CORPS[key], role=spec?.role || key;
+      const g=this.s.reg[r], key=g.rq.shift(), spec=this.C(key), role=spec?.role || key;
       g.rp=0; g.rc?.shift();
       const to=this.s.div.length?this.postFor(i,r):null, div=to?.here?to.div:0, want=to&&!to.here?to.div:0; // 新兵の配属先の師団
-      let a=this.at(r).find(o=>o.own===i && !o.bat && !o.gar && !o.path.length && !o.flee && o.corps===spec?.key && (o.div||0)===div && (o.want||0)===want);
+      let a=this.at(r).find(o=>o.own===i && !o.bat && !o.gar && !o.path.length && !o.flee && !o.ref && o.corps===spec?.key && (o.div||0)===div && (o.want||0)===want);
       if (!a) {
         a=this.addArmy(i,r,{});
         if (spec) a.corps=key;
@@ -42,7 +44,7 @@
       const t=sum(a.u);
       a.mor=(a.mor*t+.8)/(t+1);
       a.u[role]++;
-      if (a.xp) a.xp*=t/(t+1);
+      a.xp=((a.xp||0)*t+this.startXp(spec?.key))/(t+1);
       if (a.pk) a.pk[role]=Math.max((a.pk[role]||0)+1,a.u[role]);
       if (spec && i===this.s.me) this.note(spec.name+'の訓練が完了しました',{r,good:1});
     },
@@ -90,7 +92,7 @@
     },
     squadName(a) {
       if (a.name) return a.name;
-      if (a.corps) return E.CORPS[a.corps].name+' 第'+a.id+'隊';
+      if (a.corps) return this.C(a.corps).name+' 第'+a.id+'隊';
       if (a.gar) return '守備隊';
       const k = E.ROLES.reduce((p,q) => a.u[p] >= a.u[q] ? p : q);
       return '第' + a.id + E.ROLE[k].name + '隊';
@@ -112,8 +114,9 @@
     // 同じ部位の装備は兵数まで。異なる武器の混在と一部配備に対応。
     vacant(a,k) {
       const g = gear[k];
-      let n = a.u[g.role];
-      for (const v in a.kit) if (gear[v].role === g.role && gear[v].slot === g.slot) n -= a.kit[v];
+      const role = this.gr(a,k);
+      let n = a.u[role];
+      for (const v in a.kit) if (this.gr(a,v) === role && gear[v].slot === g.slot) n -= a.kit[v];
       return Math.max(0,Math.floor(n + 1e-6));
     },
     issue(i,id,k,qty) {
@@ -145,8 +148,8 @@
       if (!a.kit) return;
       const left = {};
       for (const k of Object.keys(a.kit)) {
-        const g = gear[k], slot = g.role + g.slot;
-        left[slot] ??= Math.max(0,Math.round(a.u[g.role]*10)/10);
+        const role = this.gr(a,k), slot = role + gear[k].slot;
+        left[slot] ??= Math.max(0,Math.round(a.u[role]*10)/10);
         const move = Math.max(0,a.kit[k] - left[slot]);
         if (to && move) { to.kit ??= {}; to.kit[k] = (to.kit[k]||0) + move; }
         a.kit[k] = Math.round((a.kit[k] - move)*10)/10;
@@ -156,7 +159,7 @@
     },
     detach(i,id,counts,name) {
       const a = this.arm(id);
-      if (!a || a.own !== i || i < 0 || a.gar || a.bat || a.path.length || a.flee > 0) return '待機中の分隊を選んでください';
+      if (!a || a.own !== i || i < 0 || a.gar || a.bat || a.path.length || a.flee > 0 || a.ref) return a?.ref ? '編制を変える訓練の途中です' : '待機中の分隊を選んでください';
       const u = {};
       for (const k of E.ROLES) {
         const v = counts?.[k] ?? 0;
@@ -173,6 +176,7 @@
       if (a.norein) b.norein=1;
       if (a.std) b.std={...a.std};
       if (a.xp) b.xp = a.xp;
+      if (a.green) b.green = a.green;
       a.pk ??= {...a.u};
       for (const k of E.ROLES) {
         a.u[k] = Math.max(0, Math.round((a.u[k] - u[k])*10)/10);
@@ -187,10 +191,10 @@
       const pay = 1 - (1 - R.unpaid) * Math.min(1, (this.s.nat[a.own].unpaid || 0) * 1.5);
       // 自動戦闘中の兵数は小数。装備の効果が損耗で増幅しないよう部位別に上限を設ける。
       const strength=Math.max(1,a.u[k]), occupied=[0,0,0];
-      for (const key in a.kit) if (gear[key].role === k) occupied[gear[key].slot]+=a.kit[key];
+      for (const key in a.kit) if (this.gr(a,key) === k) occupied[gear[key].slot]+=a.kit[key];
       for (const key in a.kit) {
         const g = gear[key];
-        if (g.role !== k) continue;
+        if (this.gr(a,key) !== k) continue;
         const share = pay * a.kit[key] / Math.max(occupied[g.slot],strength);
         if (g.firearm) stat.firearm+=share;
         for (const attr of bonus) if (g[attr]) stat[attr] += share * g[attr];
@@ -212,7 +216,7 @@
       for (const a of one ? [one] : this.s.arm) if (a.own === i) {
         far += sum(a.u)*R.march*Math.max(0,this.depth(a)-1);
         if (a.kit) kit += this.kitFee(a);
-        if (a.corps) specialist+=sum(a.u)*(E.CORPS[a.corps].fee-R.wage*(1+n.era*R.wageEra));
+        if (a.corps) specialist+=sum(a.u)*(this.C(a.corps).fee-R.wage*(1+n.era*R.wageEra));
       }
       const rate = this.m(i,'upkeep'), base = R.wage*(1+n.era*R.wageEra)*rate;
       const extra = Math.max(0,total-this.cap(i))*R.excess*rate*size/(total || 1);

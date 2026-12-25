@@ -1,7 +1,7 @@
 /* 「国家と時代」モードの数値。バランス調整はここだけで完結する。時間の単位は 1刻（1倍速で1秒） */
 (function (G) {
   const E = G.E = {
-    VERSION: 13, OLDEST: 11, // OLDEST 以降のセーブは、足りない項目を補って読み込む
+    VERSION: 14, OLDEST: 11, // OLDEST 以降のセーブは、足りない項目を補って読み込む
     // 装具は兵1につき武器・防具を各1点。費用は経済1刻あたり。
     GEAR: {
       spear: { name:'石槍', role:'inf', slot:0, era:0, cost:{wood:7,stone:4}, time:4, fee:.025, atk:.18, guard:.06 },
@@ -185,15 +185,20 @@
       sie: { name: '攻城', beats: '', era: 1, names: ['', '破城槌', '投石機', '大砲', '野砲'], cost: [{}, { wood: 50, copper: 8 }, { wood: 60, stone: 25, iron: 6 }, { iron: 22, wood: 20, powder: 5, gold: 24 }, { steel: 22, machine: 2, powder: 8, gold: 34 }], atk: 1.2, hp: .7, desc: '砦を速く落とす' },
     },
     ROLES: ['inf', 'rng', 'cav', 'sie'], TRAIN: 9,
+    /* 編制（muster.js）。TRAIN: 民兵・正規兵・精鋭（費用・時間・強さ・足・維持費の倍率、xp: 始まりの熟練度−1）  ELITE: 精鋭を解禁する研究  MAX: 保存できる数
+       REFIT: 編制を変える費用（最低の割合・元の兵の値打ち）と時間（別の兵へ・同じ系統へ） */
+    MUSTER: { MAX: 24, ELITE: 'inf01', REFIT: [.12, .85, .8, .4],
+      TRAIN: [{ name: '民兵', tag: '民兵の', desc: '安くて早いが弱い', cost: .6, time: .5, grade: .85, speed: 1, fee: .75, xp: 0 }, { name: '正規兵', tag: '', desc: 'ふつうの訓練', cost: 1, time: 1, grade: 1, speed: 1, fee: 1, xp: 1 }, { name: '精鋭', tag: '精鋭', desc: '高くて遅いが、初めから腕が立つ', cost: 1.65, time: 2.2, grade: 1.12, speed: 1.03, fee: 1.4, xp: 2 }],
+      KIND: { foot: { name: '徒歩' }, horse: { name: '騎乗', body: '乗り物' }, car: { name: '車両', body: '車体' }, gun: { name: '砲', body: '砲' }, aid: { name: '支援', body: '役目' } } },
     /* 技術の要る飛び道具。train: 訓練時間の倍率  acc: 3D戦闘の命中（熟練度1と7。間は直線）  auto: 自動計算の強さ（同じ）。弩と銃は扱いが易しく、弩だけ差を小さく持つ */
     SKILL: { sling: { train: 1.8, acc: [.4, 1.5], auto: [.8, 1.25] }, longbow: { train: 2, acc: [.45, 1.6], auto: [.8, 1.3] }, bow: { train: 1.6, acc: [.5, 1.5], auto: [.83, 1.25] }, axe: { train: 1.3, acc: [.6, 1.4], auto: [.9, 1.15] }, javelin: { train: 1.25, acc: [.65, 1.35], auto: [.92, 1.12] }, crossbow: { train: 1, acc: [.85, 1.25], auto: [1, 1] } },
 
     /* 国の気質。war: 好戦性 gold: 商売 know: 学問 grow: 内政。cult: 好む文化 */
     TYPE: {
-      settle: { name: '開拓の国', trait: '人口上限 +4%', eff: [['cap', 1.04]], war: .8, gold: 1, know: 1, grow: 1.4, cult: [['river'], ['craft', 'crown']] },
+      settle: { name: '開拓の国', trait: '人口上限 +3%', eff: [['cap', 1.03]], war: .8, gold: 1, know: 1, grow: 1.4, cult: [['river'], ['craft', 'crown']] },
       war:    { name: '征服の国', trait: '兵の強さ +50%・維持費 -45%・軍事研究が3割安い・知識 +20%・金 +25%・統治力 +10%', eff: [['mil', .7], ['know', 1.2], ['gold', 1.25], ['adm', 1.1], ['inf', 1.5], ['rng', 1.5], ['cav', 1.5], ['sie', 1.5], ['upkeep', .55]], war: 1.8, gold: 1.1, know: 1.15, grow: 1.1, cult: [['steppe', 'legion'], ['crown', 'levee']] },
-      trade:  { name: '交易の国', trait: '交易 +35%・知識 +14%・統治力 +10%', eff: [['trade', 1.35], ['know', 1.14], ['adm', 1.1]], war: .7, gold: 1.5, know: 1, grow: 1, cult: [['sea'], ['parl', 'craft']] },
-      sage:   { name: '学問の国', trait: '知識 +3%・不満 -10%', eff: [['know', 1.03], ['calm', .9]], war: .65, gold: 1, know: 1.4, grow: 1.05, cult: [['river', 'sea'], ['parl']] },
+      trade:  { name: '交易の国', trait: '交易 +35%・知識 +15%・統治力 +10%', eff: [['trade', 1.35], ['know', 1.15], ['adm', 1.1]], war: .7, gold: 1.5, know: 1, grow: 1, cult: [['sea'], ['parl', 'craft']] },
+      sage:   { name: '学問の国', trait: '知識 +6%・不満 -10%', eff: [['know', 1.06], ['calm', .9]], war: .65, gold: 1, know: 1.4, grow: 1.05, cult: [['river', 'sea'], ['parl']] },
     },
     /* 地形と兵種。森や沼では馬と車両が、山では大砲が動けない。[馬, 戦車, 射手, 攻城, 歩兵] */
     FOOTING: { plain: [1.1, 1.15, 1, 1.05, 1], desert: [1.05, 1.05, 1.05, 1, 1], hill: [.88, .8, 1.1, 1, 1.03], forest: [.7, .55, .9, .75, 1.08], mountain: [.6, .4, 1.1, .65, 1.08], marsh: [.62, .4, .95, .6, 1] },
@@ -239,7 +244,7 @@
 
 /* 兵科の原型。兵種、得意な相手、攻撃・耐久・移動の倍率、基礎射程、特性。 */
 (function (E) {
-  const patterns = {
+  const patterns = E.PATTERN = {
     spear:['inf','cav',.98,1.08,.93,40,'槍衾'],
     line:['inf','cav',1,1.08,.96,27,'戦列'],
     shock:['inf','inf',1.26,.89,1.08,28,'突破'],

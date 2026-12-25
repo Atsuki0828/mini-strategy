@@ -116,7 +116,7 @@
   for (const k in E.GEAR) {
     const g = E.GEAR[k]; g.key = k; if (own[k]) g.cat = own[k][1];
     const j = own[k] ? own[k][0] : lateOf(kit, g.era, g.name);
-    let line = g.cat === 'pack' ? 'log' : g.role; g.node = place(line, g.era, j); N[g.node].gear.push(k);
+    let line = g.cat === 'pack' ? 'log' : g.role; g.node = { パヴィース: 'rng22', 車輪式銃: 'rng30', 軽量馬鎧: 'cav32' }[g.name] || place(line, g.era, j); N[g.node].gear.push(k);
   }
   /* 火薬時代からの装備は、火薬・布・鋼・機械を使う */
   for (const k in E.GEAR) { const g = E.GEAR[k], c = { ...g.cost }, shot = g.firearm || ['rifle', 'cannon', 'shell', 'mag'].includes(g.cat) || k === 'belt'; if (g.era < 2) continue; const put = (a, v) => { if (v >= 1) c[a] = (c[a] || 0) + Math.round(v); };

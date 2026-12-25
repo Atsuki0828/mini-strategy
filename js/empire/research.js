@@ -9,13 +9,13 @@
     gen(i, role) { return i < 0 ? 0 : this.gens[i][role]; },
     genOf(sd) { const g = { inf: 0, rng: 0, cav: -1, sie: -1 }; for (const k in sd) { const n = N[k]; if (n?.base) g[n.base] = Math.max(g[n.base], n.era); } return g; },
     /* 部隊の兵の世代。専門兵は兵科の時代のまま、鹵獲した兵器は扱える最低の世代 */
-    unitEra(a, role) { if (a.own < 0) return 0; const c = E.CORPS[a.corps]; return c ? c.era : Math.max(E.ROLE[role].era || 0, this.gen(a.own, role)); },
-    force(a, role) { return a.own < 0 ? .8 : E.FIELD[role][this.unitEra(a, role)] * this.ammo(a, role); },
-    unitName(a, role) { return E.CORPS[a.corps]?.name || E.ROLE[role].names[this.unitEra(a, role)]; },
+    unitEra(a, role) { if (a.own < 0) return 0; const c = this.C(a.corps); return c && (c.role === role || !c.tpl) ? c.era : Math.max(E.ROLE[role].era || 0, this.gen(a.own, role)); },
+    force(a, role) { if (a.own < 0) return .8; const c = this.C(a.corps); return (c?.field && c.role === role ? c.field : E.FIELD[role][this.unitEra(a, role)]) * this.ammo(a, role); },
+    unitName(a, role) { const c = this.C(a.corps); return c && (c.role === role || !c.tpl) ? c.name : E.ROLE[role].names[this.unitEra(a, role)]; },
     baseName(i, role) { return E.ROLE[role].names[Math.max(E.ROLE[role].era || 0, this.gen(i, role))]; },
 
     // ---- 地形と塹壕 ---------------------------------------------------
-    footing(a, k, land) { const t = E.FOOTING[land], u = E.CORPS[a.corps], tank = k === 'cav' && this.unitEra(a, k) === 4 && (!u || ['armor', 'tankhunter', 'scout'].includes(u.type)); return t[tank ? 1 : { cav: 0, rng: 2, sie: 3, inf: 4 }[k]]; },
+    footing(a, k, land) { const t = E.FOOTING[land], u = this.C(a.corps), tank = k === 'cav' && this.unitEra(a, k) === 4 && (!u || ['armor', 'tankhunter', 'scout'].includes(u.type)); return t[tank ? 1 : { cav: 0, rng: 2, sie: 3, inf: 4 }[k]]; },
     /* 研究で決まる陣地の段階（0〜3） */
     digLevel(i) { if (i < 0) return 0; const sd = this.s.nat[i].sd; let v = 0; E.DIG.NODE.forEach((k, j) => { if (sd[k]) v = j + 1; }); return v; },
     /* その戦いで守り手が使える陣地の段階。半分以上掘れた分隊と守備隊だけが使える */
@@ -61,7 +61,7 @@
     },
     finishStudy(i, id) {
       const n = this.s.nat[i], x = N[id], me = i === this.s.me; n.sd[id] = 1; delete n.sp[id]; for (const f in n.want || {}) if (n.want[f] === id) delete n.want[f];
-      this.remod(i); if (me) { this.note(`研究「${x.name}」が完成しました`, { good: 1, study: id }); this.ev.push({ type: 'study', id }); }
+      this.remod(i); if (me) { this.tellTpl(i); this.note(`研究「${x.name}」が完成しました`, { good: 1, study: id }); this.ev.push({ type: 'study', id }); }
       if (this.eraState(i).ok && E.ERA[n.era + 1]) this.eraUp(i);
     },
     setStudy(i, id) { const e = this.studyError(i, id); if (e) return e; const n = this.s.nat[i], f = N[id].field; n.want ??= {}; n.want[f] = id; n.st[f] = id; return null; },
@@ -80,7 +80,7 @@
     gearOpen(i, k) { return !!this.s.nat[i].sd[E.GEAR[k].node]; },
     /* その兵がその装備を使えるか（車両に馬具、古い兵に銃などは合わない） */
     fits(corps, era, role, k) {
-      const g = E.GEAR[k]; if (g.role !== role || g.era > era) return false; const c = E.CORPS[corps], T = c?.type, veh = role === 'cav' && era === 4 && (!c || ['armor', 'tankhunter', 'scout'].includes(T));
+      const g = E.GEAR[k]; if (g.role !== role || g.era > era) return false; const c = this.C(corps); if (c?.tpl && !c.tpl.body) return !this.partError(c.tpl, g.slot, k) && (g.slot > 0 || c.g[0] === k); const T = c?.type, veh = role === 'cav' && era === 4 && (!c || ['armor', 'tankhunter', 'scout'].includes(T));
       if (role === 'cav') { const vg = g.cat === 'vehicle' || /戦車/.test(g.name); if (veh !== vg) return false; }
       if (g.slot === 0 && (role === 'inf' && /投槍/.test(g.name) && T !== 'skirmish' || role === 'cav' && g.name === '騎兵銃' && !['mounted', 'scout'].includes(T))) return false; // 白兵の兵に飛び道具を自動では配らない
       if (g.slot === 0) { if (role === 'inf') { const gun = g.cat === 'rifle' || !!g.firearm, sh = era >= 3 || T === 'shot'; if (gun !== sh) return false; if (/火炎|対戦車|手榴弾/.test(g.name) && !['flame', 'anti'].includes(T)) return false; if (T === 'flame' && !/火炎/.test(g.name) || T === 'anti' && !/対戦車/.test(g.name)) return false; if (T === 'spear' && era < 3 && g.cat !== 'pole') return false; if (T === 'shock' && era < 3 && g.cat === 'pole') return false; }
@@ -94,8 +94,8 @@
       return this.kits[key] = o;
     },
     /* 分隊が持つべき装備。手で決めたもの（a.std）が優先 */
-    wants(i, a, role, slot) { const m = a.std?.[role + slot]; if (m) return m === '-' ? null : m; return this.s.nat[i].autoKit === false ? null : this.stdKit(i, a, role)[slot]; },
-    setStd(i, id, k) { const a = this.arm(id); if (!a || a.own !== i || a.gar) return '自軍の分隊を選んでください'; const g = E.GEAR[k]; if (!g || !a.u[g.role]) return '対象の兵がいません'; (a.std ??= {})[g.role + g.slot] = k; return null; },
+    wants(i, a, role, slot) { const m = a.std?.[role + slot]; if (m) return m === '-' ? null : m; if (this.s.nat[i].autoKit === false) return null; const c = this.C(a.corps), t = c?.g && c.role === role ? c.g[slot] : null; return t === '-' ? null : t ||  this.stdKit(i, a, role)[slot]; },
+    setStd(i, id, k) { const a = this.arm(id); if (!a || a.own !== i || a.gar) return '自軍の分隊を選んでください'; const g = E.GEAR[k]; const role = g && this.gr(a, k); if (!g || !a.u[role]) return '対象の兵がいません'; (a.std ??= {})[role + g.slot] = k; return null; },
     clearStd(i, id) { const a = this.arm(id); if (!a || a.own !== i) return '自軍の分隊を選んでください'; delete a.std; return null; },
     /* 数刻ごとに、自領で待機中の分隊へ装備を配る。足りなければ工房に発注する。金に余裕がないときは作らない */
     autoKit(i) {
@@ -103,15 +103,15 @@
       for (const a of this.s.arm) { if (a.own !== i || a.gar) continue; const ready = !this.readyError(i, a);
         for (const role of E.ROLES) if (a.u[role] >= 1) for (let slot = 0; slot < 3; slot++) {
           const k = this.wants(i, a, role, slot); if (!k) continue; used.add(k); if (!ready) continue; const need = Math.floor(a.u[role] - (a.kit?.[k] || 0) + 1e-6); if (need < 1) continue; const have = Math.floor(n.depot[k] || 0);
-          if (have > 0) { let q = Math.min(need, have), room = this.vacant(a, k); if (room < q) for (const o in { ...a.kit }) { if (room >= q) break; const g = E.GEAR[o]; if (o === k || g.role !== role || g.slot !== slot) continue; const c = Math.min(a.kit[o], Math.ceil(q - room)); a.kit[o] -= c; n.depot[o] = (n.depot[o] || 0) + c; if (a.kit[o] < .05) delete a.kit[o]; room = this.vacant(a, k); } q = Math.min(q, room); if (q > 0) this.issue(i, a.id, k, q); }
+          if (have > 0) { let q = Math.min(need, have), room = this.vacant(a, k); if (room < q) for (const o in { ...a.kit }) { if (room >= q) break; const g = E.GEAR[o]; if (o === k || this.gr(a, o) !== role || g.slot !== slot) continue; const c = Math.min(a.kit[o], Math.ceil(q - room)); a.kit[o] -= c; n.depot[o] = (n.depot[o] || 0) + c; if (a.kit[o] < .05) delete a.kit[o]; room = this.vacant(a, k); } q = Math.min(q, room); if (q > 0) this.issue(i, a.id, k, q); }
           else if (rich && this.gearOpen(i, k) && n.forge.length < 6 && !n.forge.some(q => q.k === k)) { const q = Math.min(need, 3), c = this.gearCost(i, k); if (Object.keys(c).every(x => n.stock[x] - c[x] * q >= (x === 'gold' ? floor * .6 : 25))) this.produce(i, k, q); }
         } }
       // 型落ちで誰も使わない在庫は、材料の一部に戻す
       if ((this.s.e + i) % 40 === 0 && n.autoKit !== false) for (const k in n.depot) if (!used.has(k) && n.depot[k] >= 1 && E.GEAR[k].era < n.era) { { const c = this.gearCost(i, k); for (const x in c) n.stock[x] += c[x] * .35 * n.depot[k]; } delete n.depot[k]; }
     },
     /* 専門兵のうち、費用に見合って強いもの。CPUの徴兵と「主力」の表示に使う */
-    corpsWorth(i, u) { const c = this.specialistCost(i, u.key); let v = 0; for (const k in c) v += c[k] * E.GOOD[k].price; const role = ['morale', 'medic', 'supply', 'engineer', 'recon', 'scout'].includes(u.type) ? .6 : 1; return E.FIELD[u.role][u.era] * (u.atk + u.hp) / 2 * role / Math.sqrt(v || 1); },
-    corpsOpen(i, key) { const u = E.CORPS[key]; return !!this.s.nat[i].sd[u.node]; },
+    corpsWorth(i, u) { const c = this.specCost(i, u); let v = 0; for (const k in c) v += c[k] * E.GOOD[k].price; const role = ['morale', 'medic', 'supply', 'engineer', 'recon', 'scout'].includes(u.type) ? .6 : 1; return (u.field || E.FIELD[u.role][u.era]) * (u.atk + u.hp) / 2 * role / Math.sqrt(v || 1); },
+    corpsOpen(i, key) { const u = this.C(key); return u.tpl ? !this.tplError(i, u.tpl) : !!this.s.nat[i].sd[u.node]; },
     /* 今の主力：研究ずみのうち、系統ごとに新しいもの。固有兵はいつも出す */
     mainCorps(i) { const n = this.s.nat[i], o = []; const ok = Object.values(E.CORPS).filter(u => this.corpsOpen(i, u.key) && (!u.civ || this.s.mapk === 'earth' && u.civ === n.name)); for (const line of Object.keys(S.LINE)) { const l = ok.filter(u => N[u.node].line === line && !u.civ).sort((a, b) => N[b.node].year - N[a.node].year); if (!l.length) continue; const top = N[l[0].node].year, last = l.filter(u => N[u.node].year === top); const more = l.filter(u => N[u.node].year !== top).sort((a, b) => this.corpsWorth(i, b) - this.corpsWorth(i, a)); o.push(...last.concat(more).slice(0, line === 'log' ? 2 : 3)); } return ok.filter(u => u.civ && u.era >= n.era - 1).concat(o).map(u => u.key); },
   });

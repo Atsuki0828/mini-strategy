@@ -108,11 +108,11 @@
       for (const a of armies) for (const role of E.ROLES) {
         const men = Math.round(a.u[role] * E.MEN);
         if (men < 1) continue;
-        const spec = E.CORPS[a.corps], era = this.world.unitEra(a, role);
-        const key = unitKey(a.corps, role, era), n = Math.max(1, Math.round(men / weight / crewOf(key))), saved = a.dep?.[role] || {};
+        const era = this.world.unitEra(a, role);
+        const key = unitKey(this.world.bodyOf(a.corps), role, era), n = Math.max(1, Math.round(men / weight / crewOf(key))), saved = a.dep?.[role] || {};
         const shot = this.armsOf(a, role, key);
         this.squads.push({
-          id: this.squads.length, team, army: a.id, role, key, men, n, weight: men / n, own: a.own, name: this.world.squadName(a), unit: D.units[key].name,
+          id: this.squads.length, team, army: a.id, role, key, men, n, weight: men / n, own: a.own, name: this.world.squadName(a), unit: this.world.unitName(a, role), aim: clamp(Math.round(this.world.aimXp(a)), 0, 6),
           rank: clamp(Math.round(a.xp || 0), 0, 6), morale: 100 * clamp(a.mor, 0.3, 1),
           form: FORMS[saved.form] ? saved.form : shot && role === 'rng' ? 'line' : role === 'inf' ? 'line' : 'square',
           fireAt: FIRE[saved.fireAt] ? saved.fireAt : 'normal', order: saved.order === 'hold' || saved.order === 'free' ? saved.order : this.world.battleDig(this.b) >= 1 && (team === 0) !== this.attacker && role !== 'cav' ? 'hold' : 'advance',
@@ -122,12 +122,12 @@
     }
 
     /* 自分で選んだ品か、兵科に合う品か。どちらでもない飛び道具は、近接の兵には持ち替えさせない */
-    picked(a, k) { const g = E.GEAR[k]; return a.std?.[g.role + g.slot] === k; }
-    suits(a, k) { const g = E.GEAR[k]; return a.own >= 0 && this.world.fits(a.corps, this.world.unitEra(a, g.role), g.role, k); }
+    picked(a, k) { const g = E.GEAR[k]; return a.std?.[this.world.gr(a, k) + g.slot] === k || this.world.C(a.corps)?.g?.[g.slot] === k; }
+    suits(a, k) { const g = E.GEAR[k]; return a.own >= 0 && this.world.fits(a.corps, this.world.unitEra(a, this.world.gr(a, k)), this.world.gr(a, k), k); }
     /* 支給品も含めて、この分隊の3割以上が持つ飛び道具。なければ null */
     armsOf(a, role, key) {
       let best = Sim.resolve({ key }).shot;
-      for (const k in a.kit || {}) { if (E.GEAR[k].role !== role || a.kit[k] < a.u[role] * 0.3) continue; const u = { key }; if (equip(u, k, this.picked(a, k), this.suits(a, k)) && u.w) best = Sim.resolve(u).shot || best; }
+      for (const k in a.kit || {}) { if (this.world.gr(a, k) !== role || a.kit[k] < a.u[role] * 0.3) continue; const u = { key }; if (equip(u, k, this.picked(a, k), this.suits(a, k)) && u.w) best = Sim.resolve(u).shot || best; }
       return best;
     }
 
@@ -185,13 +185,13 @@
         const items = [], used = {};
         for (const key in kit) {
           const g = E.GEAR[key];
-          if (g.role !== k) continue;
+          if (this.world.gr(a, key) !== k) continue;
           const share = Math.min(1, kit[key] / Math.max(a.u[k], 0.1)), from = used[g.slot] || 0;
           used[g.slot] = from + share;
           items.push({ key, from, to: from + share, hand: this.picked(a, key), ok: this.suits(a, key) });
         }
         slots(q.key, q.n, q.form, q.yaw).forEach((p, i) => {
-          const u = { key: q.key, team: q.team, rank: q.rank, squad: q.id, x: q.x + p.x, z: q.z + p.z, yaw: q.yaw, weight: q.weight, morale: q.morale, mod: Object.assign({}, mod) };
+          const u = { key: q.key, team: q.team, rank: q.rank, aim: q.aim, squad: q.id, x: q.x + p.x, z: q.z + p.z, yaw: q.yaw, weight: q.weight, morale: q.morale, mod: Object.assign({}, mod) };
           const at = (i + 0.5) / q.n;
           for (const it of items) {
             if (at < it.from || at >= it.to || equip(u, it.key, it.hand, it.ok)) continue;
