@@ -18,3 +18,11 @@ test('同じ編制は1つにまとまり、使っている間は消しても部�
 test('銃の時代の白兵や、古い武器の兵は、銃兵の強さにならない', () => { const { w } = mk(4), f = t => w.corpsWorth(0, w.draft(t)) , c = n => w.draft(tp('foot', 1, n)); ok.equal(c('軍刀').field, E.FIELD.inf[2]); ok.equal(c('長槍').field, E.FIELD.inf[1]); ok.equal(c('自動小銃').field, E.FIELD.inf[4]); });
 test('昔の兵科のセーブは、強さを変えずに編制へ移る', () => { const { w, c } = mk(2), v0 = w.save(); const keys = ['重装槍兵', '軍医', 'バリスタ', '弓騎兵']; for (const k of keys) { const s = E.CORPS[k], a = w.addArmy(0, c, { [s.role]: 4 }); a.corps = k; a.xp = 2; } w.s.reg[c].rq = ['重装槍兵', 'inf']; const p = w.s.arm.map(a => w.strength(a)), v = w.save(); v.v = v.state.v = 13; delete v.state.tpl; const x = new G.World({ save: v }); ok.deepEqual(x.s.arm.map(a => Math.round(x.strength(a) * 1e6)), p.map(q => Math.round(q * 1e6))); ok.ok(x.s.arm.filter(a => a.corps).every(a => x.tpl(a.corps))); ok.equal(x.C(x.s.reg[c].rq[0]).name, '重装槍兵'); ok.equal(x.s.reg[c].rq[1], 'inf'); const y = new G.World({ save: x.save() }); ok.equal(y.s.tpl.length, x.s.tpl.length); for (let k = 0; k < 200; k++) { y.tick(); y.ev.length = 0; } });
 test('軍事の研究は、どれも何かを解禁する', () => { for (const x of Object.values(E.STUDY.NODE)) if (x.field === 'mil') ok.ok(x.gear.length || x.base || x.units.some(k => E.CORPS[k].solid && !E.CORPS[k].civ), x.name); });
+
+test('兵の絵の名前：武器と体つきで決まり、発注書とそろっている', () => {
+  const fs = require('node:fs'), path = require('node:path'), L = E.LOOK, names = new Set(Object.values(E.GEAR).map(g => g.name)), spec = fs.readFileSync(path.join(__dirname, '../EMPIRE_ART_SPEC.md'), 'utf8');
+  const all = new Set([...Object.values(L.GEAR).flatMap(Object.values), ...L.BODY.map(b => b[0])]);
+  for (const k of all) ok.ok(spec.includes(`units/${k}.png`), k);
+  for (const g of Object.values(L.GEAR)) for (const k in g) ok.ok(names.has(k), k);
+  const solid = Object.values(E.CORPS).filter(c => c.solid); for (const [k, re] of L.BODY) ok.ok(solid.some(c => L.BODY.find(b => b[1].test(c.name))?.[0] === k), k + ' ' + re);
+});

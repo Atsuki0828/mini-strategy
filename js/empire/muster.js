@@ -43,6 +43,8 @@
   }
 
   add({
+    /* 兵の絵の名前。部隊の編制（番号か中身）から決める。当てはまる物がなければ空で、兵種と時代の絵になる */
+    lookOf(c) { if (typeof c === 'string') c = this.C(c); if (!c) return ''; const b = c.tpl ? c.tpl.body && E.CORPS[c.tpl.body] : c.solid && c; if (b) return E.LOOK.BODY.find(([, re]) => re.test(b.name))?.[0] || ''; const g = c.g && GEAR[c.g[0]]; return g && E.LOOK.GEAR[c.kind || c.tpl?.kind]?.[g.name] || ''; },
     C(key) { if (!key) return undefined; const c = E.CORPS[key]; if (c) return c; this.specs ??= {}; if (this.specs[key]) return this.specs[key]; const t = this.s.tpl.find(t => t.k === key); return t && (this.specs[key] = compile(t)); },
     /* まだ保存していない案の仕様（画面の見積もり用） */
     draft(t) { return compile({ k: 'draft', ...t }); },

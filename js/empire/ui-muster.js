@@ -4,7 +4,7 @@
   G.musterParts = c => {
     const W = () => c.w(), me = () => W().s.me, { ico, esc, men, cost, dur, gearArt, gearText, annual } = c, KINDS = Object.keys(T.KIND);
     const blank = () => ({ kind: 'foot', body: '', tr: 1, g: [null, null, null] }), st = { t: blank(), from: null, name: '', old: false, open: null };
-    const icon = s => ico(`unit|${s.role}|${s.era}|${W().s.nat[me()].color}`, 96), pct = v => Math.round(v * 100) + '%';
+    const icon = s => ico(`unit|${s.role}|${s.era}|${W().s.nat[me()].color}|${W().lookOf(s)}`, 96), pct = v => Math.round(v * 100) + '%';
     const parts = t => { const n = t.g.map((k, s) => k === '-' ? '' : k ? GEAR[k].name : s || t.body ? '' : ''); const l = n.filter(Boolean); return l.length ? l.join('・') + (t.g.some((k, s) => !k && s) ? '・ほかはおまかせ' : '') : '装備はおまかせ'; };
     const about = s => { const w = W(), i = me(); return `<small>${T.TRAIN[s.tr].name}・熟練度${T.TRAIN[s.tr].xp + 1}から・有利 ${s.beats ? E.ROLE[s.beats].name : 'なし'}${s.trait ? '・' + s.trait : ''}${s.doctrine?.name ? '・' + s.doctrine.name : ''}</small>`; };
     /* 登録前の案も含めて、費用と時間を出す */
@@ -23,7 +23,7 @@
     }
     /* 地図の「徴兵」に並べる札 */
     function cards(r) {
-      const w = W(), i = me(), l = w.tpls(i), rec = l.length > 3 ? [] : w.reco(i).map((x, j) => ({ ...x, j })).filter(x => !l.some(t => w.same(t, x.t))).slice(0, 4 - l.length), one = (s, attr, sub = '') => `<button class="card" ${attr}>${ico(`unit|${s.role}|${s.era}|${w.s.nat[i].color}`, 96, 'p')}<span>${esc(s.name)}</span>${sub}${cost(price(s).cost)}</button>`;
+      const w = W(), i = me(), l = w.tpls(i), rec = l.length > 3 ? [] : w.reco(i).map((x, j) => ({ ...x, j })).filter(x => !l.some(t => w.same(t, x.t))).slice(0, 4 - l.length), one = (s, attr, sub = '') => `<button class="card" ${attr}>${ico(`unit|${s.role}|${s.era}|${w.s.nat[i].color}|${w.lookOf(s)}`, 96, 'p')}<span>${esc(s.name)}</span>${sub}${cost(price(s).cost)}</button>`;
       return l.map(t => one(w.C(t.k), `data-act="tplgo" data-k="${t.k}" data-r="${r}"`)).join('') + rec.map(x => one(w.draft(x.t), `data-act="tplrec" data-k="${x.j}" data-r="${r}"`, '<span class="gc">おすすめ</span>')).join('') + '<button class="card" data-act="mdept" data-k="troops"><span style="font-size:24px">＋</span><span>編制を作る</span></button>';
     }
 

@@ -5,7 +5,7 @@
     const W = () => c.w(), { men, esc, ico } = c, sum = G.World.sum, st = { pick: new Set(), name: '', key: '' };
     const role = u => E.ROLES.reduce((b, r) => u[r] > u[b] ? r : b, 'inf'), tot = l => l.reduce((o, a) => { for (const k of E.ROLES) o[k] += a.u[k]; return o; }, { inf: 0, rng: 0, cav: 0, sie: 0 });
     const mix = l => { const u = tot(l); return E.ROLES.filter(k => men(u[k])).map(k => `${E.ROLE[k].name}<strong>${men(u[k])}</strong>`).join('・'); };
-    const icon = a => { const w = W(), k = role(a.u); return ico(`unit|${k}|${w.unitEra(a, k)}|${w.s.nat[a.own].color}`, 96); };
+    const icon = a => { const w = W(), k = role(a.u); return ico(`unit|${k}|${w.unitEra(a, k)}|${w.s.nat[a.own].color}|${w.lookOf(a.corps)}`, 96); };
     const row = (a, btn) => { const w = W(); return `<div class="deal">${icon(a)}<div><b>${esc(w.squadName(a))}</b><small>${men(sum(a.u))}名・士気 ${Math.round(a.mor * 100)}%・熟練度 ${(1 + (a.xp || 0)).toFixed(1)}</small></div>${btn}</div>`; };
     const field = (v, ph) => `<input id="divName" value="${esc(v)}" maxlength="12" aria-label="師団名" placeholder="${esc(ph)}">`;
     const naming = () => { const e = document.querySelector('#divName'); return e ? e.value : ''; };
