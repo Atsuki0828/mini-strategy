@@ -2,7 +2,7 @@
 (function (G) {
   const T = globalThis.THREE, F = globalThis.MSF;
   const RANKS = ['#b9bec6', '#c8a26a', '#8fc07a', '#6fb6d8', '#8f8ce0', '#d883c0', '#ffd257'];
-  const MAXSHOT = 500, MAXRING = 700;
+  const MAXSHOT = 1500, MAXRING = 6000;
 
   function grass() {
     const c = document.createElement('canvas'); c.width = c.height = 512;
@@ -74,7 +74,7 @@
 
   class FieldView {
     constructor(canvas, hooks) {
-      this.cv = canvas; this.hooks = hooks;
+      this.cv = canvas; this.hooks = hooks; this.small = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 560; // スマホ：細かく動かす兵を減らす
       const r = this.renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
       r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.toneMapping = T.ACESFilmicToneMapping;
       const s = this.scene = new T.Scene();
@@ -125,7 +125,6 @@
     units() {
       const f = this.b.sim.f;
       this.army.reset(f);
-      this.army.update(f, 0.016, 0, true);
       this.sim = this.b.sim;
     }
     clear() {
@@ -194,11 +193,12 @@
     /* ---- 視点 ---- */
     overview() {
       const b = this.b, mine = b.squads.filter((q) => q.team === 0), z = mine.reduce((v, q) => v + q.z, 0) / (mine.length || 1);
+      let lo = 0, hi = 0; for (const q of mine) { const w = G.Battle.extent(q).w / 2; lo = Math.min(lo, q.z - z - w); hi = Math.max(hi, q.z - z + w); } // 軍の幅が画面に入る距離まで引く
       const wide = this.cv.clientWidth / Math.max(1, this.cv.clientHeight);
-      Object.assign(this.cam, { x: -b.gap * 0.35, z, yaw: Math.PI / 2, pitch: 0.8, dist: Math.min(380, Math.max(110, b.gap * 3.2 / Math.min(1, wide + 0.35))) });
+      Object.assign(this.cam, { x: -b.gap * 0.35, z, yaw: Math.PI / 2, pitch: 0.8, dist: Math.min(480, Math.max(110, b.gap * 3.2 / Math.min(1, wide + 0.35), (hi - lo) * 1.15 / Math.max(0.75, wide))) });
     }
     look(x, z) { this.cam.x = x; this.cam.z = z; }
-    zoom(k) { this.cam.dist = Math.max(8, Math.min(600, this.cam.dist * k)); }
+    zoom(k) { this.cam.dist = Math.max(8, Math.min(800, this.cam.dist * k)); }
     /* 画面の (x0,y0) にあった地面が (x1,y1) に来るように動かす。間に do_ を行えば、その点を中心に拡大・回転する */
     grab(x0, y0, x1, y1, do_) {
       this.place(); const a = this.ground(x0, y0), far = this.cam.dist * 3; if (do_) { do_(); this.place(); } const b = this.ground(x1, y1), c = this.cam;
@@ -387,7 +387,7 @@
       const l = Math.hypot(e.vx, e.vy, e.vz) || 1, o = e.type === 'hit' ? this.b.sim.f[e.to] : null, p = { k, t: 0, o: o || null, dx: e.vx / l, dy: e.vy / l, dz: e.vz / l, x: e.x, y: e.y, z: e.z };
       if (o) { // 体に刺さった矢は、その兵と一緒に動く
         if (o.hp <= 0 || o.veh) return; const c = Math.cos(o.yaw), s = Math.sin(o.yaw), turn = (x, z) => [x * c - z * s, x * s + z * c];
-        const r = Math.hypot(e.x - o.x, e.z - o.z) || 1, in_ = Math.min(1, 0.2 / r); [p.x, p.z] = turn((e.x - o.x) * in_, (e.z - o.z) * in_); [p.dx, p.dz] = turn(p.dx, p.dz);
+        const r = Math.hypot(e.x - e.ox, e.z - e.oz) || 1, in_ = Math.min(1, 0.2 / r); [p.x, p.z] = turn((e.x - e.ox) * in_, (e.z - e.oz) * in_); [p.dx, p.dz] = turn(p.dx, p.dz);
       }
       this.pins.push(p); if (this.pins.length > MAXSTUCK) this.pins.shift();
     }
@@ -409,17 +409,13 @@
       this.place();
       const f = b.sim.f;
       this.time += dt;
-      if (dt > 0) this.army.update(f, dt, this.time);
-      const cp = this.camera.position, order = f.map((u, i) => [Math.hypot(cp.x - u.x, cp.z - u.z, cp.y - 1), i]).sort((p, q) => p[0] - q[0]);
-      const levels = new Array(f.length).fill(1);
-      for (let i = 0; i < Math.min(28, order.length); i++) if (order[i][0] < 70) levels[order[i][1]] = 0;
-      this.army.draw(f, levels);
-      this.renderer.shadowMap.enabled = this.sun.castShadow = f.length <= 260;
+      this.army.draw(f, dt, this.time, this.camera, this.small ? { full: 60, fine: 16 } : { full: 170, fine: 36 });
+      this.renderer.shadowMap.enabled = this.sun.castShadow = !this.small || f.length <= 260;
       for (const e of b.fx.splice(0)) this.spawn(e);
       this.animate(real);
       this.drawShots(); this.drawPins(dt);
       let n = 0;
-      const d = this.dummy, size = Math.max(1, this.cam.dist / 130);
+      const d = this.dummy, size = f.length > 400 ? 1 : Math.max(1, this.cam.dist / 130);
       for (const u of f) {
         if (n >= MAXRING) break;
         if (u.hp <= 0 || !selected.has(u.squad)) continue;
@@ -431,7 +427,7 @@
         const live = b.alive(q.id);
         if (!live.length) { if (this.flag[q.id]) this.flag[q.id].visible = false; continue; }
         const c = b.center(q.id), broken = live.filter((u) => u.broken).length > live.length / 2;
-        const s = this.banner(q, [`${q.team === 0 ? q.number + ' ' : ''}${q.unit}`, `${Math.round(live.length * q.weight) * MS.E.SCALE}名${broken ? '　潰走' : ''}`], selected.has(q.id));
+        const s = this.banner(q, [`${q.team === 0 ? q.number + ' ' : ''}${q.unit}`, `${Math.round(live.length * q.weight)}名${broken ? '　潰走' : ''}`], selected.has(q.id));
         s.visible = true; s.position.set(c.x, 4 + this.cam.dist * 0.012, c.z);
       }
       for (const u of f) {

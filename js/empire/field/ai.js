@@ -45,14 +45,15 @@
     else { c.dodge = true; const k = f.i % 2 ? 1 : -1; c.mx = uz * k - ux * 0.5; c.mz = -ux * k - uz * 0.5; }
     // 目の前を味方がふさいでいたら横に回り込む
     if (a === 0 && s.f.length > 2 && d > 2) {
-      for (const m of s.f) {
-        if (m === f || m.team !== f.team || m.hp <= 0) continue;
+      let done = false;
+      Sim.near(s, f.x + ux, f.z + uz, f.radius + 4, (m) => {
+        if (done || m === f || m.team !== f.team || m.hp <= 0) return;
         const x = m.x - f.x, z = m.z - f.z, r = f.radius + m.radius + 0.4;
         if (Math.abs(x) < r && Math.abs(z) < r && x * ux + z * uz > 0.3) {
           const side = x * uz - z * ux > 0 ? -1 : 1;
-          c.mx = ux * 0.4 + uz * side; c.mz = uz * 0.4 - ux * side; break;
+          c.mx = ux * 0.4 + uz * side; c.mz = uz * 0.4 - ux * side; done = true;
         }
-      }
+      });
     }
     return c;
   }
@@ -208,11 +209,13 @@
         const hold = q && q.order === 'hold';
         if (f.support && !(o && d < 5)) { // 支援兵は傷ついた味方のそばにつく
           let best = null, score = Infinity;
-          for (const m of s.f) {
-            if (m.team !== f.team || m === f || m.hp <= 0 || !m.fights) continue;
+          const see = (m) => {
+            if (m.team !== f.team || m === f || m.hp <= 0 || !m.fights) return;
             const v = Math.hypot(m.x - f.x, m.z - f.z) - (1 - m.hp / m.hpMax) * 25;
             if (v < score) { score = v; best = m; }
-          }
+          };
+          if (s.f.length > 400) Sim.near(s, f.x, f.z, 30, see);
+          if (!best) s.f.forEach(see);
           if (!best || hold) return {};
           const x = best.x - f.x, z = best.z - f.z, l = Math.hypot(x, z);
           return l > 4 + f.radius + best.radius ? { mx: x / l, mz: z / l } : {};

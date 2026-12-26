@@ -13,16 +13,16 @@ function setup() {
 }
 function run(b) { let n = 0; while (!b.over && n++ < 20000) b.tick(); return b; }
 
-test('戦略の兵1は10名として戦場に出て、上限を超える大軍はまとめて表す', () => {
+test('戦略の兵1は100名として戦場に出て、上限を超える大軍だけまとめて表す', () => {
   const { w, r } = setup();
   w.addArmy(0, r, { inf: 6, rng: 2.5 });
   w.engage(w.addArmy(1, r, { inf: 60 }));
-  const b = new G.Battle(w, w.s.bat[0], 0, { cap: 200 });
+  const b = new G.Battle(w, w.s.bat[0], 0, { cap: 2000 });
   const mine = b.squads.filter((q) => q.team === 0), foe = b.squads.filter((q) => q.team === 1);
-  ok.equal(mine.reduce((v, q) => v + q.n, 0), 85);
-  ok.equal(foe.reduce((v, q) => v + q.men, 0), 600);
-  ok.ok(foe.reduce((v, q) => v + q.n, 0) <= 200);
-  ok.ok(Math.abs(b.strength(1) - 600) < 1e-6);
+  ok.equal(mine.reduce((v, q) => v + q.n, 0), 850);
+  ok.equal(foe.reduce((v, q) => v + q.men, 0), 6000);
+  ok.ok(foe.reduce((v, q) => v + q.n, 0) <= 2000);
+  ok.ok(Math.abs(b.strength(1) - 6000) < 1e-6);
 });
 
 test('装備を配った人数だけ武器が変わり、戦歴が熟練度になる', () => {
@@ -124,7 +124,7 @@ test('損害は分隊ごとに1名単位で残り、全滅した分隊は消え�
   const q = b.result();
   w.settleBattle(battle.id, q.win, q.keep);
   ok.equal(w.arm(c.id), undefined);
-  ok.ok(Math.abs(a.u.inf - 2.3) < 1e-9);
+  ok.ok(Math.abs(a.u.inf - 2.93) < 1e-9);
   ok.equal(a.xp, 1);
 });
 

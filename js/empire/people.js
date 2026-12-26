@@ -21,7 +21,7 @@
     peopleAt(r) { this.syncPeople(r); return this.s.reg[r].hd; },
     people(i) { return this.regsOf[i].reduce((a, r) => a + this.peopleAt(r), 0); },
     /* 兵 q 単位ぶんの若者を、働き手の単位に直す */
-    draftPop(r, q = 1) { return q * E.MEN * E.SCALE / 1e4 / this.s.reg[r].per; },
+    draftPop(r, q = 1) { return q * E.MEN / 1e4 / this.s.reg[r].per; },
     /* 衛生の水準（0〜1）。医学の研究と、衛生の予算で上がる */
     hygiene(i) { const n = this.s.nat[i]; let v = 0; for (const k in P.HEAL) if (n.sd[k] || n.tech[k]) v += P.HEAL[k]; return clamp(v * (.7 + .3 * (n.inv?.health ?? 1)) + .03 * (n.inv?.works ?? 1), 0, 1); },
     /* 1年あたりの出生・死亡（千人あたり） */

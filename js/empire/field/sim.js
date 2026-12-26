@@ -86,6 +86,23 @@
     return { wind, act: 0.14, rec: wind * 0.9 + 0.12, reach: w.reach + (k - 1) * 0.3, arc: k > 1 ? 0.8 : 1.0, J: w.J * (k > 1 ? 1.35 : 0.75), cost: (9 + Math.min(w.mass, 8) * 2) * k };
   }
 
+  /* 戦場の1体。何千体も毎刻読むので、項目の並びをそろえて作る（Object.assign で足すと読み書きが10倍遅くなる） */
+  class Fighter {
+    constructor(k, u, i, skirmish, look) {
+            this.def = k.def; this.cls = k.cls; this.veh = k.veh; this.mount = k.mount; this.hpMax = k.hpMax; this.speed = k.speed; this.radius = k.radius; this.mm = k.mm; this.shot = k.shot; this.melee =
+      k.melee; this.coax = k.coax; this.aura = k.aura; this.support = k.support; this.ammo = k.ammo; this.penMult = k.penMult; this.accMult = k.accMult; this.reloadMult = k.reloadMult; this.regenMult =
+      k.regenMult; this.powerMult = k.powerMult; this.guardMult = k.guardMult; this.body = k.body; this.head = k.head; this.limb = k.limb; this.shield = k.shield; this.barding = k.barding; this.gear =
+      k.gear; this.hide = k.hide; this.fights = k.fights; this.pen = k.pen;
+      this.structure = !!k.structure; this.hq = !!k.hq; this.look = look; // look: 同じ姿の兵をまとめて描くための印
+      this.i = i; this.key = u.key; this.team = u.team; this.rank = u.rank || 0; this.aimRank = u.aim ?? (u.rank || 0); this.player = !!u.player; this.squad = u.squad === undefined ? -1 : u.squad;
+      this.x = u.x; this.z = u.z; this.yaw = u.yaw || 0; this.hp = k.hpMax; this.st = C.ST; this.cd = k.shot ? Math.min(k.shot.reload, 1 + (i % 5) * 0.2) : 0; this.state = 'free'; this.prev = 'free'; this.t = 0; this.skirmish = skirmish;
+      this.hit = false; this.evaded = false; this.dx = 0; this.dz = 0; this.vx = 0; this.vz = 0; this.px = u.x; this.pz = u.z; this.moving = 0; this.target = -1; this.retarget = 0; this.wait = 0;
+      this.dealt = 0; this.taken = 0; this.heavyDealt = 0; this.blocks = 0; this.evades = 0; this.breaks = 0; this.kills = 0;
+      this.atk = k.melee ? { light: attack(k.melee, 'light'), heavy: attack(k.melee, 'heavy') } : null; this.buff = {}; this.trample = 0; this.coaxCd = 0; this.aim = u.yaw || 0;
+      this.morale = u.morale === undefined ? 100 : u.morale; this.broken = false; this.hurtAt = -99; this.safeAt = 0; this.ox = 0; this.oz = 0; this.weight = u.weight || 1;
+    }
+  }
+
   /* list: [{key, team, rank, x, z, yaw, squad, player, w, body, head, limb, sh, gear, plate}]
      squads: [{team, order: 'advance'|'hold'|'free'}] */
   function create(list, opts) {
@@ -93,24 +110,17 @@
     const cache = new Map();
     const units = list.map((u, i) => {
       const sig = JSON.stringify([u.key, u.w, u.body, u.head, u.limb, u.sh, u.gear, u.plate, u.mod, u.side]);
-      if (!cache.has(sig)) cache.set(sig, resolve(u));
-      const k = Object.assign({}, cache.get(sig));
-      if (u.structure) Object.assign(k, { structure: true, hq: !!u.hq, speed: 0, radius: u.radius || k.radius, hpMax: u.hp, fights: false, melee: null, support: false, aura: {} }, { mm: 0 }, u.hq ? { shot: null } : {});
-      return Object.assign(k, {
-        i, key: u.key, team: u.team, rank: u.rank || 0, aimRank: u.aim ?? (u.rank || 0), player: !!u.player, squad: u.squad === undefined ? -1 : u.squad,
-        x: u.x, z: u.z, yaw: u.yaw || 0, hp: k.hpMax, st: C.ST, cd: k.shot ? Math.min(k.shot.reload, 1 + (i % 5) * 0.2) : 0, state: 'free', prev: 'free', t: 0,
-        skirmish: !!(o.squads && o.squads[u.squad] && o.squads[u.squad].form === 'skirmish') && !k.veh,
-        hit: false, evaded: false, dx: 0, dz: 0, vx: 0, vz: 0, px: u.x, pz: u.z, moving: 0, target: -1, retarget: 0, dealt: 0, taken: 0, heavyDealt: 0, blocks: 0, evades: 0, breaks: 0, kills: 0,
-        atk: k.melee ? { light: attack(k.melee, 'light'), heavy: attack(k.melee, 'heavy') } : null, buff: {}, trample: 0, coaxCd: 0, aim: u.yaw || 0,
-        morale: u.morale === undefined ? 100 : u.morale, broken: false, hurtAt: -99, safeAt: 0, ox: 0, oz: 0, weight: u.weight || 1,
-      });
+      if (!cache.has(sig)) cache.set(sig, Object.assign(resolve(u), { sight: JSON.stringify([u.key, u.w, u.body, u.head, u.limb, u.sh, u.gear, u.plate, u.side]) }));
+      let k = cache.get(sig);
+      if (u.structure) k = Object.assign({}, k, { structure: true, hq: !!u.hq, speed: 0, radius: u.radius || k.radius, hpMax: u.hp, fights: false, melee: null, support: false, aura: {} }, { mm: 0 }, u.hq ? { shot: null } : u.quick ? { reloadMult: k.reloadMult / u.quick } : {});
+      return new Fighter(k, u, i, !!(o.squads && o.squads[u.squad] && o.squads[u.squad].form === 'skirmish') && !k.veh, k.sight);
     });
     const s = {
       f: units, X: o.X || C.X, Z: o.Z || C.Z, limit: o.limit || (units.length > 2 ? 600 : 60), time: 0, over: false, winner: -1, events: [], shots: [],
       squads: (o.squads || []).map((q) => Object.assign({ engaged: false, speed: Infinity, chargeT: 0, volleyT: 0, focus: -1 }, q)), rand: o.rand || Math.random, skill: o.skill || null, zones: o.zones || [], attacker: o.attacker === undefined ? -1 : o.attacker, lastHurt: 0, auraAt: 0, lastAct: 0, gap: Infinity, gapAt: 0,
     };
     for (const f of units) if (s.squads[f.squad]) s.squads[f.squad].speed = Math.min(s.squads[f.squad].speed, f.speed);
-    index(s);
+    s.hq = units.find((f) => f.hq); index(s);
     for (const f of units) pickTarget(s, f);
     s.start = [0, 1].map((t) => units.filter((f) => f.team === t && f.fights).length);
     return s;
@@ -118,25 +128,25 @@
 
 
   /* 近くの兵だけを調べるための格子。人数が増えても計算が急に重くならないようにする */
-  const CELL = 8;
-  const cellKey = (x, z) => (Math.floor(x / CELL) + 512) * 4096 + Math.floor(z / CELL) + 512;
+  const CELL = 4, SIDE = 256, HALF = SIDE / 2, cellOf = (v) => { const c = Math.floor(v / CELL) + HALF; return c < 0 ? 0 : c >= SIDE ? SIDE - 1 : c; };
   function index(s) {
-    const g = s.grid || (s.grid = new Map());
-    for (const a of g.values()) a.length = 0;
-    for (const f of s.f) {
-      if (f.hp <= 0) continue;
-      const k = cellKey(f.x, f.z);
-      let a = g.get(k);
-      if (!a) g.set(k, (a = []));
-      a.push(f);
+    const g = s.grid || (s.grid = { head: new Int32Array(SIDE * SIDE), next: new Int32Array(s.f.length) }), l = s.f;
+    if (g.next.length < l.length) g.next = new Int32Array(l.length);
+    g.head.fill(-1);
+    for (let i = l.length - 1; i >= 0; i--) { // 番号の若い順に取り出せるように、後ろから入れる
+      const f = l[i]; if (f.hp <= 0) continue;
+      const k = cellOf(f.x) * SIDE + cellOf(f.z); g.next[i] = g.head[k]; g.head[k] = i;
     }
   }
   function near(s, x, z, r, fn) {
-    const x0 = Math.floor((x - r) / CELL), x1 = Math.floor((x + r) / CELL), z0 = Math.floor((z - r) / CELL), z1 = Math.floor((z + r) / CELL);
-    for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) {
-      const a = s.grid.get((i + 512) * 4096 + j + 512);
-      if (a) for (let n = 0; n < a.length; n++) fn(a[n]);
-    }
+    const x0 = cellOf(x - r), x1 = cellOf(x + r), z0 = cellOf(z - r), z1 = cellOf(z + r), { head, next } = s.grid, l = s.f;
+    for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) for (let n = head[i * SIDE + j]; n >= 0; n = next[n]) fn(l[n]);
+  }
+  /* 大軍（BIG 体より多い戦い）では、遠くの敵は隊ごとにまとめて探す */
+  const BIG = 400;
+  function masses(s) {
+    const m = new Map(); for (const f of s.f) { if (f.hp <= 0) continue; const k = f.squad < 0 ? 'u' + f.i : f.squad; let o = m.get(k); if (!o) m.set(k, o = { team: f.team, x: 0, z: 0, squad: f.squad, l: [] }); o.x += f.x; o.z += f.z; o.l.push(f); }
+    s.mass = [...m.values()]; for (const o of s.mass) { o.x /= o.l.length; o.z /= o.l.length; }
   }
   /* 地形: 森は撃たれにくく少し遅い、丘は上から有利、泥は遅く突撃できない */
   function ground(s, f) {
@@ -153,7 +163,7 @@
 
   /* 傷つけられる敵のうち近いものを狙う。味方が多く狙っている敵は後回し */
   function pickTarget(s, f, c) {
-    const crowd = s.crowd || (s.crowd = {});
+    const crowd = s.crowd || (s.crowd = new Int16Array(s.f.length));
     const want = c && (c.mx || c.mz) ? Math.atan2(c.mx, c.mz) : null;
     let best = -1, score = Infinity;
     const q = s.squads[f.squad], focus = q ? q.focus : -1;
@@ -161,7 +171,7 @@
       if (e.team === f.team || e.hp <= 0 || !canHarm(f, e)) return;
       let v = Math.hypot(e.x - f.x, e.z - f.z);
       if (f.player) { if (want !== null) v += Math.abs(wrap(Math.atan2(e.x - f.x, e.z - f.z) - want)) * 3; }
-      else v += (crowd[f.team + ':' + e.i] || 0) * (f.shot ? 2.5 : 1.1);
+      else v += crowd[e.i] * (f.shot ? 2.5 : 1.1);
       if (!e.fights) v += 25;
       if (e.broken) v += 30;
       if (focus >= 0 && e.squad === focus) v -= 1000;
@@ -170,9 +180,13 @@
       if (v < score) { score = v; best = e.i; }
     };
     if (focus < 0) for (const r of [12, 40]) { near(s, f.x, f.z, r, look); if (score < r - 6) break; best = -1; score = Infinity; }
-    if (best < 0) for (const e of s.f) look(e);
-    if (f.target >= 0) crowd[f.team + ':' + f.target] = Math.max(0, (crowd[f.team + ':' + f.target] || 0) - 1);
-    if (best >= 0) crowd[f.team + ':' + best] = (crowd[f.team + ':' + best] || 0) + 1;
+    if (best < 0 && s.f.length > BIG && !f.player) { // 近い隊から順に、数人おきに見て選ぶ
+      if (!s.mass) masses(s);
+      const l = s.mass.filter((m) => m.team !== f.team).sort((a, b) => (a.squad === focus && focus >= 0 ? -1e9 : (a.x - f.x) ** 2 + (a.z - f.z) ** 2) - (b.squad === focus && focus >= 0 ? -1e9 : (b.x - f.x) ** 2 + (b.z - f.z) ** 2));
+      for (let k = 0; k < l.length && (k < 3 || best < 0); k++) { const m = l[k].l, st = Math.max(1, Math.floor(m.length / 14)); for (let i = f.i % st; i < m.length; i += st) look(m[i]); }
+    } else if (best < 0) for (const e of s.f) look(e);
+    if (f.target >= 0 && crowd[f.target] > 0) crowd[f.target]--;
+    if (best >= 0) crowd[best]++;
     f.target = best;
   }
 
@@ -196,8 +210,10 @@
     }
     if (s.squads[o.squad]) s.squads[o.squad].engaged = s.squads[o.squad].hurt = true;
     if (o.hp <= 0.5) {
-      o.hp = 0; if (by) by.kills++; set(o, 'dead');
-      near(s, o.x, o.z, 8, (m) => { if (m.team === o.team && m !== o && m.hp > 0 && !m.veh && !m.structure) m.morale = Math.max(0, m.morale - 2.5); });
+      o.hp = 0; if (by) by.kills += o.structure ? 0 : o.weight; /* 倒した人数 */ set(o, 'dead');
+      /* 倒れた兵を見た周りの動揺。密集した大部隊では1人の死は小さい（合計は30人の隊と同じ） */
+      let n = 0; const sees = (m) => m.team === o.team && m !== o && m.hp > 0 && !m.veh && !m.structure; near(s, o.x, o.z, 8, (m) => { if (sees(m)) n++; });
+      const shock = 75 / Math.max(30, n); near(s, o.x, o.z, 8, (m) => { if (sees(m)) m.morale = Math.max(0, m.morale - shock); });
     }
     else if (!o.veh && o.mount !== 'elephant' && dmg > 8 && o.state !== 'dodge' && type !== 'blast') set(o, 'hit');
     return dmg;
@@ -340,7 +356,7 @@
     }
     const mark = { by: p.by, x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, shape: w.shape };
     if (!o) { s.events.push(Object.assign(mark, { type: 'ground' })); return; }
-    p.hit = o.i;
+    p.hit = o.i; mark.ox = o.x; mark.oz = o.z; // 当たった瞬間の相手の位置
     const front = Math.abs(wrap(Math.atan2(-p.vx, -p.vz) - o.yaw)) < 1.2; // 弾が来た向き
     let J = p.J;
     if (o.shield && front && s.rand() < (o.state === 'guard' ? 0.8 : 0.3)) {
@@ -524,12 +540,12 @@
     if (s.over) { for (const f of s.f) f.t += dt; return; }
     s.time += dt;
     index(s);
-    if (s.time >= s.auraAt) { s.auraAt = s.time + 0.5; auras(s); s.crowd = {}; for (const f of s.f) if (f.hp > 0 && f.target >= 0) s.crowd[f.team + ':' + f.target] = (s.crowd[f.team + ':' + f.target] || 0) + 1; }
+    if (s.time >= s.auraAt) { s.auraAt = s.time + 0.5; auras(s); if (s.crowd) s.crowd.fill(0); if (s.f.length > BIG) masses(s); for (const f of s.f) if (f.hp > 0 && f.target >= 0) s.crowd[f.target]++; }
     for (const f of s.f) control(s, f, controls[f.i] || {}, dt);
     for (const f of s.f) advance(s, f, dt);
     strikes(s);
     for (const f of s.f) { f.vx += ((f.x - f.px) / dt - f.vx) * 0.25; f.vz += ((f.z - f.pz) / dt - f.vz) * 0.25; f.px = f.x; f.pz = f.z; }
-    s.large = s.f.filter((f) => f.radius > 1.2 && f.hp > 0);
+    if (s.shots.length) s.large = s.f.filter((f) => f.radius > 1.2 && f.hp > 0);
     let kept = 0; const shots = s.shots.splice(0); for (const p of shots) if (!fly(s, p, dt)) s.shots[kept++] = p;
     constrain(s);
     morale(s, dt);
@@ -544,7 +560,7 @@
     }
     const stale = s.time > 90 && s.time - s.lastAct > 45;
     const routed = (t, k) => !k.fighters || (s.start[t] >= 10 && k.fighters < s.start[t] * 0.15);
-    const hq = s.f.find((f) => f.hq);
+    const hq = s.hq;
     const ra = routed(0, a), rb = routed(1, b);
     if (ra || rb || (hq && hq.hp <= 0) || s.time >= s.limit || stale) {
       s.over = true;

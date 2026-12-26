@@ -3,6 +3,7 @@
 (function (G) {
   const E = G.E, F = globalThis.MSF, D = F.DATA, Sim = F.Sim, AI = F.AI;
   const DT = 1 / 30, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const WALL = 8; // 数百〜数千人が相手なので、砦は兵の数に合わせて頑丈にする
   const FORMS = { line: '横陣', column: '縦陣', square: '方陣', skirmish: '散兵' };
   const FIRE = { far: '遠距離から', normal: '標準', close: '引きつける' };
   const ORDERS = { advance: '前進', hold: '待機', free: '自由攻撃' };
@@ -68,8 +69,8 @@
   const radiusOf = {};
   const spacing = (key) => { const r = (radiusOf[key] ??= Sim.resolve({ key }).radius); return r <= 0.5 ? 1.5 : r * 2 + 1; };
   function columns(form, n) {
-    if (form === 'column') return Math.min(n, n > 40 ? 6 : 3);
-    if (form === 'line') return Math.ceil(n / (n > 60 ? 4 : n > 8 ? 2 : 1));
+    if (form === 'column') return Math.min(n, n > 400 ? 14 : n > 120 ? 9 : n > 40 ? 6 : 3);
+    if (form === 'line') return Math.ceil(n / (n > 250 ? 8 : n > 120 ? 6 : n > 60 ? 4 : n > 8 ? 2 : 1)); // 大きな隊ほど列を深くする
     if (form === 'skirmish') return Math.min(n, Math.ceil(Math.sqrt(n * 2.5)));
     return Math.ceil(Math.sqrt(n));
   }
@@ -89,7 +90,7 @@
 
   class Battle {
     constructor(world, b, me, opts = {}) {
-      this.world = world; this.b = b; this.me = me; this.cap = opts.cap || 200;
+      this.world = world; this.b = b; this.me = me; this.cap = opts.cap || E.FIELD_CAP;
       const S = world.sides(b); this.mySide = S[0].some((a) => a.own === me) ? 0 : 1; this.attacker = this.mySide === 0;
       this.land = world.map.regs[b.r].land;
       this.own = [S[this.mySide].some((a) => a.own === me) ? me : S[this.mySide][0].own, S[1 - this.mySide][0].own];
@@ -137,10 +138,15 @@
       const men = this.squads.reduce((v, q) => v + q.n, 0);
       const reach = Math.max(0, ...this.squads.map((q) => q.shot?.range || 0));
       this.gap = clamp(reach * 0.55, 35, 130);
-      this.X = clamp(this.gap + 110 + men * 0.15, 170, 330);
-      this.Z = 220;
+      this.X = clamp(this.gap + 110 + men * 0.04, 170, 420);
+      this.Z = clamp(180 + men * 0.03, 220, 340);
       for (const team of [0, 1]) {
         const dir = team ? 1 : -1, mine = this.squads.filter((q) => q.team === team);
+        /* 横に並びきらない隊は、後ろの列に回す。返り値は [いちばん広い列の幅, 奥行き] */
+        const rows = (list, back) => {
+          const lines = [[]]; let w = 0; for (const q of list) { const e = extent(q).w + 4; if (w + e > this.Z * 1.7 && lines.at(-1).length) { lines.push([]); w = 0; } lines.at(-1).push(q); w += e; }
+          let at = back, wide = 0; for (const l of lines) { wide = Math.max(wide, row(l, at)); at += Math.max(0, ...l.map((q) => extent(q).d)) + 6; } return [wide, at - back];
+        };
         const row = (list, back) => {
           let width = list.reduce((v, q) => v + extent(q).w + 4, -4), z = -width / 2;
           const k = Math.min(1, (this.Z * 1.7) / Math.max(1, width));
@@ -148,9 +154,9 @@
           return width;
         };
         const gun = (q) => q.role === 'rng' && q.shot && q.shot.type === 'bullet' && !q.shot.splash && !/bow|sling/.test(q.shot.shape); // 銃は味方越しに撃てないので、前の列に並ぶ
-        const front = row(mine.filter((q) => q.role === 'inf' || gun(q)), 0);
-        row(mine.filter((q) => q.role === 'rng' && !gun(q)), 14);
-        row(mine.filter((q) => q.role === 'sie'), 34);
+        const [front, deep] = rows(mine.filter((q) => q.role === 'inf' || gun(q)), 0);
+        const [, deep2] = rows(mine.filter((q) => q.role === 'rng' && !gun(q)), Math.max(14, deep + 2));
+        rows(mine.filter((q) => q.role === 'sie'), Math.max(34, deep + deep2 + 6));
         const horse = mine.filter((q) => q.role === 'cav');
         let out = [Math.max(front, 20) / 2 + 8, Math.max(front, 20) / 2 + 8];
         horse.forEach((q, i) => { const s = i % 2, w = extent(q).w; q.x = dir * (this.gap + 6); q.z = (s ? -1 : 1) * Math.min(this.Z - 10, out[s] + w / 2); out[s] += w + 5; });
@@ -193,19 +199,22 @@
           items.push({ key, from, to: from + share, slot, hand: this.picked(a, key), ok: this.suits(a, key) });
         }
         items.sort((x, y) => (x.slot === 7) - (y.slot === 7) || x.slot - y.slot);
+        const made = new Map(); // 同じ装備の兵は、組み立てた結果を使い回す
         slots(q.key, q.n, q.form, q.yaw).forEach((p, i) => {
+          const at = (i + 0.5) / q.n, has = items.filter((it) => at >= it.from && at < it.to), sig = has.map((it) => it.key).join('|'), old = made.get(sig);
+          if (old) { list.push(Object.assign({}, old, { x: q.x + p.x, z: q.z + p.z })); return; }
           const u = { key: q.key, team: q.team, rank: q.rank, aim: q.aim, squad: q.id, x: q.x + p.x, z: q.z + p.z, yaw: q.yaw, weight: q.weight, morale: q.morale, mod: Object.assign({}, mod) };
-          const at = (i + 0.5) / q.n;
-          for (const it of items) {
-            if (at < it.from || at >= it.to || equip(u, it.key, it.hand, it.ok, it.slot)) continue;
+          for (const it of has) {
+            if (equip(u, it.key, it.hand, it.ok, it.slot)) continue;
             const g = E.GEAR[it.key], part = it.slot === 7 ? E.SIDE_WEIGHT : 1;
             for (const [from, to] of [['atk', 'power'], ['hp', 'hp'], ['speed', 'speed'], ['guard', 'guard']]) if (g[from]) u.mod[to] = (u.mod[to] || 0) + g[from] * part;
             if (g.range) u.mod.range = (u.mod.range || 0) + g.range / 4;
           }
-          list.push(u);
+          list.push(u); made.set(sig, u);
         });
       }
       if (this.fort) this.walls(list);
+      this.dt = list.length > 3400 ? 1 / 20 : DT; // とくに大きな戦いは、計算の間隔をあける
       this.sim = Sim.create(list, { squads, X: this.X, Z: this.Z, zones: this.zones, attacker: this.attacker ? 0 : 1, rand: G.rng(this.seed + 11), limit: 600, skill: E.SKILL });
       const table = (rank) => F.KNIGHTS && F.KNIGHTS[AI.GAMES[rank]];
       this.pilots = this.sim.f.map((f) => AI.soldier(table(f.rank)));
@@ -219,9 +228,9 @@
     walls(list) {
       const team = this.attacker ? 1 : 0, dir = team ? 1 : -1, nat = this.own[team] >= 0 ? this.world.s.nat[this.own[team]] : null, era = nat ? nat.era : 0;
       const gun = (byName['要塞砲'] || [])[0], wood = (byName['攻城塔'] || [])[0];
-      list.push({ key: wood, team, x: dir * Math.min(this.X - 15, this.gap + 55), z: 0, yaw: -dir * Math.PI / 2, squad: -1, structure: true, hq: true, hp: Math.round(5000 * (1 + era * 0.6)), radius: 6 });
+      list.push({ key: wood, team, x: dir * Math.min(this.X - 15, this.gap + 55), z: 0, yaw: -dir * Math.PI / 2, squad: -1, structure: true, hq: true, hp: Math.round(5000 * WALL * (1 + era * 0.6)), radius: 6 });
       const spots = [-30, 30, -60, 60, 0];
-      for (let i = 0; i < Math.min(5, this.fort); i++) list.push({ key: era >= 3 ? gun : wood, team, x: dir * (this.gap + (spots[i] ? -4 : 30)), z: spots[i], yaw: -dir * Math.PI / 2, squad: -1, structure: true, hp: Math.round(1200 * (1 + era * 0.6)), radius: 2.5 });
+      for (let i = 0; i < Math.min(5, this.fort); i++) list.push({ key: era >= 3 ? gun : wood, team, x: dir * (this.gap + (spots[i] ? -4 : 30)), z: spots[i], yaw: -dir * Math.PI / 2, squad: -1, structure: true, quick: 3, hp: Math.round(1200 * WALL * (1 + era * 0.6)), radius: 2.5 });
     }
 
     /* 布陣: 分隊の場所と陣形を変える。開戦後は使えない */
@@ -294,7 +303,7 @@
     }
     info(id) {
       const q = this.squads[id], l = this.alive(id), n = l.length || 1;
-      return { men: Math.round(l.length * q.weight), broken: l.filter((f) => f.broken).length / n, morale: l.reduce((v, f) => v + f.morale, 0) / n, order: this.sim.squads[id].order, kills: Math.round(this.byId[id].reduce((v, f) => v + f.kills, 0) * q.weight) };
+      return { men: Math.round(l.length * q.weight), broken: l.filter((f) => f.broken).length / n, morale: l.reduce((v, f) => v + f.morale, 0) / n, order: this.sim.squads[id].order, kills: Math.round(this.byId[id].reduce((v, f) => v + f.kills, 0)) };
     }
     strength(team) { return this.sim.f.reduce((v, f) => v + (f.team === team && !f.structure && f.hp > 0 ? f.weight : 0), 0); }
     ratio(team) { return this.hp0[team] ? this.strength(team) / this.hp0[team] : 0; }
@@ -329,7 +338,7 @@
       this.started = true;
       const s = this.sim;
       if (s.time >= this.think) { this.think = s.time + 1.5; this.plan(); }
-      for (const f of s.f) this.controls[f.i] = this.pilots[f.i].act(s, f, DT);
+      for (const f of s.f) this.controls[f.i] = this.pilots[f.i].act(s, f, this.dt);
       const hero = this.hero;
       if (hero) {
         if (hero.hp <= 0) this.possess(null);
@@ -340,7 +349,7 @@
           this.controls[hero.i] = c; i.heavy = i.dodge = false;
         }
       }
-      Sim.step(s, this.controls, DT);
+      Sim.step(s, this.controls, this.dt);
       if (this.fx.length < 300) this.fx.push(...s.events);
       if (s.over) this.end(s.winner === 0);
     }

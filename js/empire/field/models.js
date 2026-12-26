@@ -636,49 +636,116 @@ const face = () => { P(head, 'skull', 'skin', [0, 0.115, 0], [0.235, 0.29, 0.25]
     const mats = {};
     for (const [k, [c, metal, rough]] of Object.entries(MATS)) mats[k] = new T.MeshStandardMaterial({ color: c, metalness: metal, roughness: rough, side: k === 'cloth' ? T.DoubleSide : T.FrontSide });
     /* 近くの兵だけ、表面の絵と顔を付ける */
-    const near = {}; for (const k in mats) near[k] = SKIN[k] ? dress(mats[k].clone(), k) : mats[k];
-    for (let i = 1; i <= 4; i++) near['face' + i] = new T.MeshStandardMaterial({ map: picture('face' + i, 'png'), transparent: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 });
-    const geos = [shapes(0), shapes(1)];
+    const near0 = {}; for (const k in mats) near0[k] = SKIN[k] ? dress(mats[k].clone(), k) : mats[k];
+    for (let i = 1; i <= 4; i++) near0['face' + i] = new T.MeshStandardMaterial({ map: picture('face' + i, 'png'), transparent: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 });
+    const geos = [shapes(0), shapes(1)], low = {}; // low: 遠くの兵の部品。大きさだけ合わせた箱
+    for (const k in geos[1]) { const g = geos[1][k]; g.computeBoundingBox(); const x = g.boundingBox, d = x.getSize(new T.Vector3()), c = x.getCenter(new T.Vector3()), r = /box|blade|axe|kite/.test(k) ? 1 : 0.84; low[k] = new T.BoxGeometry(d.x * r, d.y, d.z * r).translate(c.x, c.y, c.z); }
     const colors = { cloth: teamColors.map((c) => new T.Color(c)), crest: rankColors.map((c) => new T.Color(c)) };
-    let models = [], meshes = new Map();
-    function clear() { for (const e of meshes.values()) { scene.remove(e.mesh); e.mesh.dispose(); } meshes = new Map(); }
+    const flat = new T.MeshLambertMaterial({ vertexColors: true });
+
+    /* 数が足りなくなったら広げる、まとめ描きの入れ物 */
+    const entries = new Map();
+    function entry(key, geo, mat, tinted, shadow) {
+      let e = entries.get(key);
+      if (!e) entries.set(key, e = { mesh: null, n: 0, cap: 0, geo, mat, tinted, shadow });
+      return e;
+    }
+    function grow(e) {
+      const old = e.mesh, cap = e.cap ? e.cap * 2 : 16, m = e.mesh = new T.InstancedMesh(e.geo, e.mat, cap);
+      m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = m.receiveShadow = !!e.shadow; if (e.mat.map) m.castShadow = false;
+      if (e.tinted) m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
+      if (old) { m.instanceMatrix.array.set(old.instanceMatrix.array); if (e.tinted) m.instanceColor.array.set(old.instanceColor.array); scene.remove(old); old.dispose(); }
+      e.cap = cap; scene.add(m);
+    }
+    function put(e, matrix, color) { if (e.n >= e.cap) grow(e); matrix.toArray(e.mesh.instanceMatrix.array, e.n * 16); if (color) color.toArray(e.mesh.instanceColor.array, e.n * 3); e.n++; }
+
+    /* ---- 遠くの兵: 姿ごとに、決まった姿勢の形を1つに焼いておき、位置と向きだけを変えて並べる ---- */
+    const WALK = 6, looks = new Map(), M = new T.Matrix4(), V = new T.Vector3(), N = new T.Matrix3(), C = new T.Color();
+    const keyOf = (f) => f.look + '|' + f.team + '|' + f.rank;
+    function lookFor(f) { const k = keyOf(f); let l = looks.get(k); if (!l) looks.set(k, l = { f: Object.assign(Object.create(Object.getPrototypeOf(f)), f), key: k, pose: {}, free: [], rep: null }); return l; }
+    function stand(l, name) { // 姿勢 name をとらせた模型
+      const u = l.f, m = l.rep || (l.rep = unit(u)), still = (o) => { Object.assign(u, { x: 0, z: 0, yaw: 0, aim: 0, hp: u.hpMax, state: 'free', prev: 'free', t: 0, cd: 0, i: 0 }, o); m.snap(); m.update(u, 0.05, 0); };
+      if (name[0] === 'w') { const step = Math.PI * 2 / WALK / (u.mount || u.veh ? 2.6 : 4.2), dt = step / Math.max(1.5, u.speed * 0.7); still({}); for (let k = 0; k < WALK * 5 + +name[1]; k++) { u.z += step; m.update(u, dt, 0); } return m; }
+      const a = u.atk && u.atk.light, o = { idle: {}, load: { cd: u.shot ? u.shot.reload * 0.5 : 0 }, shoot: { state: 'shoot', t: 0.1 }, guard: { state: 'guard' }, hit: { state: 'hit', t: 0.05 }, dead: { state: 'dead', hp: 0, t: 1 }, wind: a ? { state: 'light', t: a.wind * 0.95 } : {}, act: a ? { state: 'light', t: a.wind + a.act * 0.7 } : {} }[name];
+      still(o); return m;
+    }
+    function bake(l, name) {
+      const m = stand(l, name), at = m.root.position, out = [];
+      for (const lod of [0, 1]) {
+        const pos = [], nor = [], col = [], idx = [];
+        for (const [node, shape, mat, , detail] of m.nodes) {
+          if (detail || !node.visible || !mats[mat]) continue;
+          const g = (lod ? low : geos[1])[shape]; M.copy(node.matrixWorld); M.elements[12] -= at.x; M.elements[14] -= at.z;
+          if (lod) { const b = g.boundingBox || (g.computeBoundingBox(), g.boundingBox), e = M.elements, x = Math.hypot(e[0], e[1], e[2]) * (b.max.x - b.min.x), y = Math.hypot(e[4], e[5], e[6]) * (b.max.y - b.min.y), z = Math.hypot(e[8], e[9], e[10]) * (b.max.z - b.min.z); if (Math.max(x, y, z) < 0.17) continue; }
+          N.getNormalMatrix(M); const p = g.attributes.position, q = g.attributes.normal, base = pos.length / 3;
+          if (mat === 'cloth') C.copy(colors.cloth[l.f.team]); else if (mat === 'crest') C.copy(colors.crest[l.f.rank]); else C.setHex(MATS[mat][0]).multiplyScalar(1 - MATS[mat][1] * 0.3);
+          for (let i = 0; i < p.count; i++) { V.fromBufferAttribute(p, i).applyMatrix4(M); pos.push(V.x, V.y, V.z); V.fromBufferAttribute(q, i).applyMatrix3(N).normalize(); nor.push(V.x, V.y, V.z); col.push(C.r, C.g, C.b); }
+          if (g.index) for (let i = 0; i < g.index.count; i++) idx.push(base + g.index.getX(i)); else for (let i = 0; i < p.count; i++) idx.push(base + i);
+        }
+        const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+        out.push(entry(l.key + '|' + name + '|' + lod, g, flat));
+      }
+      return l.pose[name] = out;
+    }
+    function poseOf(f, walk, moving) {
+      if (f.hp <= 0) return 'dead'; const st = f.state;
+      if (st === 'light' || st === 'heavy') return f.atk && f.t < f.atk[st].wind ? 'wind' : 'act';
+      if (st === 'shoot' || st === 'guard') return st; if (st === 'hit' || st === 'stun') return 'hit';
+      return moving > 0.6 ? 'w' + ((Math.floor(walk) % WALK + WALK) % WALK) : f.shot && f.cd > 0.4 ? 'load' : 'idle';
+    }
+
+    let look = [], held = [], lx = new Float32Array(0), lz = lx, walk = lx, pace = lx, dist = lx, pick = [];
+    const frustum = new T.Frustum(), ball = new T.Sphere(new T.Vector3(), 2.5), pv = new T.Matrix4();
+    const wipe = () => { for (const e of entries.values()) if (e.mesh) { scene.remove(e.mesh); e.mesh.dispose(); if (e.mat === flat) e.geo.dispose(); } entries.clear(); looks.clear(); };
     return {
       reset(units) {
-        clear();
-        models = units.map(unit);
-        const count = new Map();
-        for (const m of models) for (const [, shape, mat] of m.nodes) count.set(shape + '|' + mat, (count.get(shape + '|' + mat) || 0) + 1);
-        for (const [key, n] of count) {
-          const [shape, mat] = key.split('|');
-          geos.forEach((set, level) => {
-            if (level && !mats[mat]) return;
-            const mesh = new T.InstancedMesh(set[shape], level ? mats[mat] : near[mat], n);
-            mesh.instanceMatrix.setUsage(T.DynamicDrawUsage); mesh.frustumCulled = false; mesh.count = 0; mesh.castShadow = level === 0 && !!mats[mat]; mesh.receiveShadow = level === 0;
-            if (mat === 'cloth' || mat === 'crest') mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3);
-            scene.add(mesh); meshes.set(key + '|' + level, { mesh, mat });
-          });
-        }
-        for (const m of models) for (const node of m.nodes) node[3] = [meshes.get(node[1] + '|' + node[2] + '|0'), meshes.get(node[1] + '|' + node[2] + '|1')];
+        for (let i = 0; i < held.length; i++) if (held[i]) look[i].free.push(held[i]);
+        if (looks.size > 80) wipe();
+        const n = units.length; look = units.map(lookFor); held = new Array(n).fill(null); pick = [];
+        lx = Float32Array.from(units, (f) => f.x); lz = Float32Array.from(units, (f) => f.z); walk = Float32Array.from(units, (f, i) => (i * 2.4) % WALK); pace = new Float32Array(n); dist = new Float32Array(n);
+        for (const l of new Set(look)) if (!l.pose.idle) bake(l, 'idle');
+        if (!n) for (const e of entries.values()) if (e.mesh) { e.n = 0; e.mesh.count = 0; e.mesh.visible = false; }
       },
-      get models() { return models; },
-      /* dt=0 のときは位置だけを即座に合わせる */
-      update(units, dt, time, snap) { units.forEach((f, i) => { if (snap) models[i].snap(); models[i].update(f, dt, time); }); },
-      draw(units, levels) {
-        for (const e of meshes.values()) e.mesh.count = 0;
-        for (let i = 0; i < units.length; i++) {
-          const f = units[i];
-          for (const [node, , mat, pair, detail] of models[i].nodes) {
-            if (!node.visible || detail && levels[i]) continue;
-            const e = pair[levels[i]], at = e.mesh.count++;
-            e.mesh.setMatrixAt(at, node.matrixWorld);
-            if (e.mesh.instanceColor) e.mesh.setColorAt(at, mat === 'cloth' ? colors.cloth[f.team] : colors.crest[f.rank]);
+      get models() { return held.filter(Boolean); },
+      /* 近い full 体は1体ずつ動かし（さらに近い fine 体は細かい形で）、残りは焼いた形で描く */
+      draw(units, dt, time, camera, { full = 150, fine = 28 } = {}) {
+        const cp = camera.position, n = units.length; pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pv);
+        for (const e of entries.values()) e.n = 0;
+        const near = [];
+        for (let i = 0; i < n; i++) {
+          const f = units[i], mx = f.x - lx[i], mz = f.z - lz[i], moved = Math.hypot(mx, mz); lx[i] = f.x; lz[i] = f.z;
+          if (dt > 0) { pace[i] += (moved / dt - pace[i]) * Math.min(1, dt * 10); walk[i] += moved * (f.mount || f.veh ? 2.6 : 4.2) * WALK / (Math.PI * 2) * (mx * Math.sin(f.yaw) + mz * Math.cos(f.yaw) < 0 ? -1 : 1); }
+          ball.center.set(f.x, 1.2, f.z); ball.radius = 2 + f.radius * 2;
+          dist[i] = frustum.intersectsSphere(ball) ? Math.hypot(cp.x - f.x, cp.y - 1, cp.z - f.z) : -1;
+          if (dist[i] >= 0 && (dist[i] < 95 || n <= full)) near.push(i);
+        }
+        near.sort((a, b) => dist[a] - dist[b]); if (near.length > full) near.length = full;
+        const want = new Uint8Array(n); near.forEach((i, k) => { want[i] = k < fine && dist[i] < 70 ? 2 : 1; });
+        for (const i of pick) if (!want[i] && held[i]) { look[i].free.push(held[i]); held[i] = null; }
+        let make = n <= full ? 1e9 : 14, baked = 5; pick = near;
+        for (let i = 0; i < n; i++) {
+          if (dist[i] < 0) continue; const f = units[i], l = look[i];
+          if (want[i] && !held[i] && (l.free.length || make-- > 0)) { held[i] = l.free.pop() || unit(l.f); held[i].snap(); }
+          if (held[i]) {
+            const m = held[i], lv = want[i] === 2 ? 0 : 1; m.update(f, dt || 0.016, time);
+            for (const nd of m.nodes) {
+              const [node, shape, mat, , detail] = nd; if (!node.visible || detail && lv) continue; if (lv && !mats[mat]) continue;
+              const pair = nd[3] || (nd[3] = []), e = pair[lv] || (pair[lv] = entry(shape + '|' + mat + '|' + lv, geos[lv][shape], lv ? mats[mat] : near0[mat], mat === 'cloth' || mat === 'crest', !lv && !!mats[mat]));
+              put(e, node.matrixWorld, e.tinted ? (mat === 'cloth' ? colors.cloth[f.team] : colors.crest[f.rank]) : null);
+            }
+            continue;
           }
+          const name = poseOf(f, walk[i], pace[i]); let p = l.pose[name]; if (!p) p = baked-- > 0 ? bake(l, name) : l.pose.idle;
+          const s = Math.sin(f.yaw), c = Math.cos(f.yaw), a = M.elements; a[0] = c; a[1] = 0; a[2] = -s; a[3] = 0; a[4] = 0; a[5] = 1; a[6] = 0; a[7] = 0; a[8] = s; a[9] = 0; a[10] = c; a[11] = 0; a[12] = f.x; a[13] = 0; a[14] = f.z; a[15] = 1;
+          put(p[dist[i] > 60 ? 1 : 0], M, null);
         }
-        for (const e of meshes.values()) {
-          e.mesh.visible = e.mesh.count > 0; e.mesh.instanceMatrix.needsUpdate = true;
-          if (e.mesh.instanceColor) e.mesh.instanceColor.needsUpdate = true;
+        for (const e of entries.values()) {
+          const m = e.mesh; if (!m) continue; m.count = e.n; m.visible = e.n > 0; if (!e.n) continue;
+          m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, e.n * 16); m.instanceMatrix.needsUpdate = true;
+          if (e.tinted) { m.instanceColor.clearUpdateRanges(); m.instanceColor.addUpdateRange(0, e.n * 3); m.instanceColor.needsUpdate = true; }
         }
       },
+      stats() { let calls = 0, tris = 0; for (const e of entries.values()) if (e.n) { calls++; tris += e.n * (e.geo.index ? e.geo.index.count : e.geo.attributes.position.count) / 3; } return { calls, tris: Math.round(tris), looks: looks.size, full: held.filter(Boolean).length }; },
     };
   }
   root.Models = { createArmy, unit };

@@ -2,7 +2,7 @@
    命令系の関数は、成功なら null、失敗なら理由の文字列を返す */
 (function (G) {
   const E = G.E, clamp = (v, a, b) => v < a ? a : v > b ? b : v, sum = u => u.inf + u.rng + u.cav + u.sie, none = () => ({ inf: 0, rng: 0, cav: 0, sie: 0 });
-  const r1 = v => Math.round(v * 10) / 10; // 兵は0.1（=1名）単位
+  const r1 = v => Math.round(v * 10) / 10; // 品や補充は0.1単位。兵の損害は1名単位
   const REL_WORD = v => v >= 60 ? '盟友' : v >= 25 ? '友好的' : v > -25 ? '中立' : v > -60 ? '険悪' : '敵意';
 
   class World {
@@ -117,7 +117,7 @@
     lack(i, c) { const n = this.s.nat[i]; return Object.keys(c).filter(k => n.stock[k] < c[k]).map(k => E.GOOD[k].name).join('・') + 'が足りません'; }
     unitCost(i, role) { const c = E.ROLE[role].cost[Math.max(E.ROLE[role].era || 0, this.gen(i, role))], o = {}; for (const k in c) o[k] = Math.round(c[k] * this.m(i, 'recruit')); return this.mix(i, o); }
     recruit(i, r, role) {
-      const g = this.s.reg[r], n = this.s.nat[i]; if (g.own !== i || g.occ >= 0) return 'ここでは徴兵できません'; if (this.besieged(r)) return '包囲されているので徴兵できません'; if (!this.count(r, 'camp')) return '兵営が必要です'; if (this.gen(i, role) < 0) return `「${E.STUDY.NODE[{ cav: 'cav11', sie: 'sie10' }[role]].name}」の研究が必要です`; if (g.rq.length >= 6) return '訓練待ちがいっぱいです'; if (this.army(i) >= this.cap(i)) return `兵力上限です（${this.cap(i) * E.MEN * E.SCALE}名）。兵営か領土を増やしましょう`; if (g.pop < 2) return '人口が足りません';
+      const g = this.s.reg[r], n = this.s.nat[i]; if (g.own !== i || g.occ >= 0) return 'ここでは徴兵できません'; if (this.besieged(r)) return '包囲されているので徴兵できません'; if (!this.count(r, 'camp')) return '兵営が必要です'; if (this.gen(i, role) < 0) return `「${E.STUDY.NODE[{ cav: 'cav11', sie: 'sie10' }[role]].name}」の研究が必要です`; if (g.rq.length >= 6) return '訓練待ちがいっぱいです'; if (this.army(i) >= this.cap(i)) return `兵力上限です（${this.cap(i) * E.MEN}名）。兵営か領土を増やしましょう`; if (g.pop < 2) return '人口が足りません';
       const c = this.unitCost(i, role); if (!this.pay(i, c, 'train')) return this.lack(i, c); g.pop -= this.draftPop(r); this.fitPop(r); this.enqueue(r, role, c); return null;
     }
     settleCost(i, r) { const k = this.regsOf[i].length - 1 + this.s.reg.filter(g => g.set && g.set.by === i).length, f = (1 + .3 * k) * (1 + .12 * this.s.reg[r].wild); return { food: Math.round(42 * f), wood: Math.round(32 * f), gold: Math.round(11 * f) }; }
@@ -269,7 +269,7 @@
         }
         const best = E.ROLES.reduce((a,k) => x.u[a] >= x.u[k] ? a : k);
         const left = sum(x.u);
-        for (const k of E.ROLES) x.u[k] = r1(x.u[k] * (sd === win ? 1 : .85));
+        for (const k of E.ROLES) x.u[k] = Math.round(x.u[k] * (sd === win ? 1 : .85) * E.MEN) / E.MEN;
         if (sd === win && !sum(x.u) && left > 0) x.u[best] = .1;
         this.trimGear(x);
         if (!sum(x.u)) { this.drop(x); continue; }
@@ -302,10 +302,10 @@
         sie += Math.max(0, s0 - (gone ? 0 : x.u.sie)) * .3;
       }
       const list = [];
-      for (const k in got) { const v = round(got[k]); if (v > 0) { n.depot[k] = (n.depot[k] || 0) + v; list.push(`${E.GEAR[k].name}${v * E.MEN * E.SCALE}人分`); } }
+      for (const k in got) { const v = round(got[k]); if (v > 0) { n.depot[k] = (n.depot[k] || 0) + v; list.push(`${E.GEAR[k].name}${v * E.MEN}人分`); } }
       const to = winners.filter(a => !a.gar && this.s.arm.includes(a)).sort((a, c) => sum(c.u) - sum(a.u))[0];
       const num = n.era >= 1 && to ? round(sie) : 0;
-      if (num > 0) { to.u.sie = r1(to.u.sie + num); to.pk ??= { ...to.u }; to.pk.sie = Math.max(to.pk.sie || 0, to.u.sie); list.push(`攻城兵器${num * E.MEN * E.SCALE}名分`); }
+      if (num > 0) { to.u.sie = r1(to.u.sie + num); to.pk ??= { ...to.u }; to.pk.sie = Math.max(to.pk.sie || 0, to.u.sie); list.push(`攻城兵器${num * E.MEN}名分`); }
       this.lastSalvage = list.length ? { i: wo, list } : null;
       if (list.length && wo === this.s.me) this.note(`鹵獲しました：${list.join('、')}`, { good: 1, r: b.r });
       return { gear: got, sie: num };

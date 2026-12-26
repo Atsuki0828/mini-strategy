@@ -13,7 +13,7 @@ test('当たった弾は、必ずその瞬間に相手の体の位置にある�
   for (const [era, mine, foe] of [[1, { rng: 8 }, { cav: 8 }], [2, { rng: 8 }, { cav: 6, inf: 4 }], [3, { rng: 6, inf: 4 }, { inf: 8 }]]) {
     const w = new G.World({ seed: 11, size: 's' }), r = w.s.nat[0].cap; w.s.arm = []; w.s.war.push({ id: 900, a: [1], d: [0], t: 0, sc: 0 }); w.grant(0, era); w.grant(1, era); w.recalc(); w.addArmy(0, r, mine); w.engage(w.addArmy(1, r, foe));
     const b = new G.Battle(w, w.s.bat[0], 0); let n = 0, miss = 0;
-    for (let k = 0; k < 4000 && !b.over; k++) { b.tick(); for (const e of b.sim.events) { if (e.type === 'ground') miss++; if (!e.shot) continue; const o = b.sim.f[e.to]; n++; ok.ok(Math.hypot(o.x - e.x, o.z - e.z) < o.radius + 0.6, `${Math.hypot(o.x - e.x, o.z - e.z)}`); ok.ok(e.y >= 0 && e.y < 9); } }
+    for (let k = 0; k < 4000 && !b.over; k++) { b.tick(); for (const e of b.sim.events) { if (e.type === 'ground') miss++; if (!e.shot) continue; const o = b.sim.f[e.to]; n++; ok.ok(Math.hypot(e.ox - e.x, e.oz - e.z) < o.radius + 0.6, `${Math.hypot(e.ox - e.x, e.oz - e.z)}`); ok.ok(e.y >= 0 && e.y < 9); } }
     ok.ok(n > 40 && miss > 40, `${n} ${miss}`);
   }
 });
