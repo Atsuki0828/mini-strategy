@@ -91,3 +91,13 @@
 .ledsub{padding:0 0 6px 12px}.empire .ledsub button{display:flex;justify-content:space-between;width:100%;min-height:32px;padding:3px 10px;margin:2px 0;font-size:12.5px}
 .ledsum{display:flex;justify-content:space-between;border-top:1px solid #a18554;margin-top:6px;padding:7px 0}.ledwarn{border-left:3px solid #d0674f;padding:4px 10px;margin:6px 0}
 .empire #modal .ledger2 details{border:0;background:none;margin:0;padding:0}.empire #modal .ledger2 summary.ledrow{display:grid;font:inherit;font-size:13.5px;color:inherit;padding:0}.empire #modal .ledger2 summary.ledrow::after{display:none}.ledger2 summary .lt::after{content:" ›";color:#e0b866}.ledger2 details[open] summary .lt::after{content:" ⌄"}.empire #modal .ledger2 details>div{padding:0 0 6px 12px}.ledrow.two{grid-template-columns:1fr auto}
+
+/* 国政：税と予算・人口 */
+.govtab{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:4px 0 10px}.govtab button{min-height:44px;padding:4px;font-size:13px}
+.fisc{display:grid;grid-template-columns:1fr auto 5.6em;gap:4px 10px;align-items:center;padding:8px 0;border-bottom:1px solid #a1855440}.fisc>div:first-child b{font-size:14.5px}.fisc small{display:block;color:#a9b4c4;font-size:12px;line-height:1.5}.fisc .rate{color:#e0b866;font-variant-numeric:tabular-nums}
+.fisc .amt{text-align:right;font-variant-numeric:tabular-nums}.fisc .amt b{font-size:14px}.stepper{display:flex;align-items:center;gap:4px}.stepper b{min-width:3em;text-align:center;font-size:13px}.empire .stepper button{width:44px;height:44px;padding:0;font-size:18px}
+.fisc .seg.mini{display:flex;gap:4px;grid-column:2/-1}.fisc .seg.mini button{min-height:44px;padding:4px 14px;font-size:13px}
+@media (max-width:560px){.fisc:has(.stepper){grid-template-columns:1fr auto}.fisc:has(.stepper)>div:first-child{grid-column:1/-1}.fisc .amt{display:flex;gap:8px;align-items:baseline;justify-content:flex-end}}
+.splitbar{display:flex;gap:2px;height:16px;margin:8px 0 4px}.splitbar i{display:block;min-width:1px}.splitkey{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:12.5px;margin:0 0 6px}.splitkey i{display:inline-block;width:10px;height:10px;margin-right:5px}
+.s0{background:#7fae5b}.s1{background:#e0b866}.s2{background:#5aa7c7}.s3{background:#a98fc9}.s4{background:#d0674f}.empire .linkish{background:none;border:0;box-shadow:none;padding:6px 0;min-height:36px;text-decoration:underline;color:inherit;font:inherit;text-align:left}
+@media (max-width:560px){.empire .kpi.four{display:grid;grid-template-columns:1.2fr 1fr;gap:8px 12px}.kpi.four b{font-size:18px}.kpi.four b small{display:block;font-weight:400;font-size:12px}}

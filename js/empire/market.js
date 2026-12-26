@@ -51,8 +51,8 @@
 
     /* 1年の収入と支出の内訳（毎刻の値）。画面に使う */
     books(i) {
-      const n = this.s.nat[i], b = this.armyBill(i), f = n.infl, mk = n.mk?.gold || 0; let land = 0, treaty = 0, trib = 0; for (const r of this.regsOf[i]) land += this.output(r).gold || 0; const tax = land; const toll = this.tollGold(i), post = this.postIn(i); treaty = Math.max(0, (n.rev || 0) - land - toll - post); for (const v of this.vassals(i)) trib += .2 * Math.max(0, this.regsOf[v].reduce((x, r) => x + (this.output(r).gold || 0), 0)); const pay = n.lord >= 0 ? .2 * land : 0, spill = Math.max(0, n.stock.gold - F.HOARD[0] * (1 + n.era) * f) * F.HOARD[1], occ = this.occOut(i).gold || 0;
-      const o = { in: [['税と市場・金山', tax + (n.rev || 0) * (f - 1) * .6], ['通商条約', treaty], ['通行料', toll, '他国どうしの交易路が、自国の土地か沿岸を通ると入ります'], ['商館', post], ['占領地', occ], ['属国の貢ぎ物', trib], ['商人の貿易と関税', Math.max(0, mk)]], out: [['軍の俸給と装備', -b.gold * f], ['役人と警備', -this.adminCost(i) * f, '人口が多く、時代が進むほど増えます'], ['施設の維持', -this.facUpkeep(i)], ['借金の利息', -this.interest(i)], ['宗主国への納付', -pay], ['ためすぎた金の目減り', -spill, '金庫が膨らむほど、汚職で漏れていきます'], ['商人の貿易と関税', Math.min(0, mk)]] };
+      const n = this.s.nat[i], b = this.armyBill(i), f = n.infl, mk = n.mk?.gold || 0; let land = 0, treaty = 0, trib = 0; for (const r of this.regsOf[i]) land += this.output(r).gold || 0; const X = this.taxes(i), S = this.spend(i), T = E.FISCAL; let mine = land; for (const k in X) mine -= X[k]; const toll = this.tollGold(i), post = this.postIn(i); treaty = Math.max(0, (n.rev || 0) - land - toll - post); for (const v of this.vassals(i)) trib += .2 * Math.max(0, this.regsOf[v].reduce((x, r) => x + (this.output(r).gold || 0), 0)); const pay = n.lord >= 0 ? .2 * land : 0, spill = Math.max(0, n.stock.gold - F.HOARD[0] * (1 + n.era) * f) * F.HOARD[1], occ = this.occOut(i).gold || 0;
+      const o = { in: [...Object.keys(T.TAX).map(k => [n.era === 0 && T.TAX[k].old || T.TAX[k].name, X[k] || 0, T.TAX[k].desc]), ['金山', Math.max(0, mine)], ['物価上昇による増収', (n.rev || 0) * (f - 1) * .6], ['通商条約', treaty], ['通行料', toll, '他国どうしの交易路が、自国の土地か沿岸を通ると入ります'], ['商館', post], ['占領地', occ], ['属国の貢ぎ物', trib], ['商人の貿易と関税', Math.max(0, mk)]], out: [['軍の俸給と装備', -b.gold * f], ...Object.keys(T.BUDGET).filter(k => k !== 'army').map(k => [T.BUDGET[k].name, -(S[k] || 0) * f, T.BUDGET[k].desc]), ['施設の維持', -this.facUpkeep(i)], ['借金の利息', -this.interest(i)], ['宗主国への納付', -pay], ['ためすぎた金の目減り', -spill, '金庫が膨らむほど、汚職で漏れていきます'], ['商人の貿易と関税', Math.min(0, mk)]] };
       o.sum = [...o.in, ...o.out].reduce((a, x) => a + x[1], 0); return o;
     },
 
@@ -84,8 +84,6 @@
     /* 借りられる上限と利率（毎刻）。信用が低いほど借りにくく高くつく */
     debtLimit(i) { const n = this.s.nat[i], L = F.LIMIT[n.era]; return L && !(n.def > 0) ? Math.round(L * Math.max(1, n.rev || 0) * (.3 + n.cred / 100)) : 0; },
     rate(i) { const n = this.s.nat[i]; return F.RATE[n.era] * (1.7 - n.cred / 100); },
-    /* 役人・裁判・警備・道の費用 */
-    adminCost(i) { const n = this.s.nat[i]; let p = 0; for (const r of this.regsOf[i]) if (this.s.reg[r].occ < 0) p += this.s.reg[r].pop; return p * (F.ADMIN[0] + F.ADMIN[1] * n.era) * (n.era ? 1 : 0); },
     interest(i) { return this.s.nat[i].debt * this.rate(i); },
     /* 出回る通貨の目安。これに比べて多く刷るほど値下がりする */
     money(i) { const n = this.s.nat[i]; return 120 * (1 + n.era) + 50 * Math.max(0, n.rev || 0); },

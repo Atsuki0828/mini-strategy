@@ -1,7 +1,7 @@
 /* 「国家と時代」モードの数値。バランス調整はここだけで完結する。時間の単位は 1刻（1倍速で1秒） */
 (function (G) {
   const E = G.E = {
-    VERSION: 15, OLDEST: 11, // OLDEST 以降のセーブは、足りない項目を補って読み込む
+    VERSION: 16, OLDEST: 11, // OLDEST 以降のセーブは、足りない項目を補って読み込む
     // 装具は兵1につき武器・防具を各1点。費用は経済1刻あたり。
     GEAR: {
       spear: { name:'石槍', role:'inf', slot:0, era:0, cost:{wood:7,stone:4}, time:4, fee:.025, atk:.18, guard:.06 },
@@ -20,7 +20,7 @@
     SUPPLY: { queue:12, maxXP:6, veteran:.083, unpaid:.3, extraCamp:.25, speedCap:2,
       wage:.135, ration:.17, march:.4, excess:.25, wageEra:.3, rationEra:.12 },
     /* 戦略の兵1は兵士10名。経済の数値は兵1単位のまま、画面と戦場は名数で扱う */
-    MEN: 10,
+    MEN: 10, SCALE: 10, // 兵1単位は戦場で10人。戦場の1人は、実際の10人を表す
     /* 兵器1つを動かす人数（3Dの戦場で兵1体が表す人数） */
     CREW: { gun: 4, tank: 6, cannon: 4 },
     /* 指揮する戦闘で同時に動かす兵の上限（片側）。超える分は兵1体が数名分になる */
@@ -63,6 +63,37 @@
        ADMIN: 人口1あたりの行政費（基本・時代ごとの伸び）  HOARD: 金庫がこれ（×時代）を超えると、超えた分のうち毎刻この割合が汚職で漏れる
        MAX: 通貨の値下がりの限度  ARREARS: 未払いがこれだけ積もると破産  TIME: 破産の影響が続く刻 */
     FINANCE: { LIMIT: [0, 0, 50, 130, 220], RATE: [0, 0, .0042, .002, .0011], PRINT: .3, CALM: .003, MAX: 4, ADMIN: [.012, .022], HOARD: [350, .014], ARREARS: 18, TIME: 260 },
+    /* 人口とGDP。数字は史実の推計に寄せた目安。
+       PER: 働き手1単位が表す人（万人・時代ごと）  WORK: 働く世代の標準の割合  GROW: 土地が空いているときの自然増（1年）  STEP: 技術の進歩で増える人口の上限（1年）
+       DEATH: 死亡率（千人あたり。衛生のない時代と、近代医学の時代）  HEAL: 衛生に効く研究と技術  MOVE: 国内で移り住む割合（1年）
+       RICH: 1人あたりGDP（1990年国際ドル）  PACE: 豊かさが動く速さ（1年）  UNIT: 働き手1単位の付加価値の標準（金・毎刻）  VALUE: 産出から付加価値への換算  URBAN / READ: 都市化と識字の係数 */
+    PEOPLE: { PER: [.15, 1, 2, 4, 7], WORK: .585, GROW: .02, STEP: .009, DEATH: [38, 12], HEAL: { soc31: .2, soc40: .3, medicine: .3, prod13: .06 }, MOVE: .008,
+      RICH: [400, 560, 720, 1150, 3000], PACE: .02, UNIT: [.7, 1.1, 1.4, 1.75, 2.1], VALUE: { make: 3, com: 10, home: .3 }, URBAN: [.1, .35, .35, .5, .95], READ: [.005, .06, .1, .35, .92] },
+    /* 税と予算。どれも倍率1が、その時代の史実の目安（GDP比で税はおよそ4〜13%）。
+       rate: 標準の税率（0はその時代にない）  hurt: 不満への響き方（貧しい人に重い税ほど大きい）  chill: 税が重いと産業が縮む割合
+       share: 民政費のうちの割合  gain: 積み重ねの効果  calm: 不満への効果（倍率+1あたり）
+       LOAD: 税収に占めるおよその重み  COLLECT: 国庫まで届く割合  OFFICE: 人口1万人あたりの役人  SLOW: 効果が動く速さ（毎刻の下限・1年あたり） */
+    FISCAL: {
+      STEP: [0, .5, 1, 1.5, 2, 2.5], LEVEL: [0, .5, 1, 1.5, 2], DODGE: .16, STOCK: ['edu', 'works', 'health'], SLOW: [.0005, .04], COLLECT: [.5, .5, .5, .62, .82], OFFICE: [1, 22, 18, 35, 130],
+      TAX: {
+        land:   { name: '地税', old: '貢ぎ物', rate: [.14, .1, .09, .07, .025], hurt: 1, chill: .06, on: '畑・森・鉱山の実り', desc: '収穫の約1割をとる税。どの文明でも国庫の柱でした' },
+        head:   { name: '人頭税', rate: [0, .012, .01, .006, 0], hurt: 1.7, chill: 0, on: 'すべての人の稼ぎ', desc: '1人いくらでとる税。貧しい人ほど重く、反乱のもとになりました' },
+        trade:  { name: '商税', rate: [.1, .1, .09, .075, .06], hurt: .5, chill: .1, on: '市場の商い', desc: '市場や道でとる税。重いと商いが細ります' },
+        excise: { name: '物品税・専売', rate: [0, .025, .05, .07, .035], hurt: 1.3, chill: 0, on: '塩・酒・布などの買い物', desc: '塩や鉄の専売、酒やたばこの税。火薬時代には税収の中心になりました' },
+        income: { name: '所得税', rate: [0, 0, 0, 0, .035], hurt: .4, chill: .06, on: '豊かな人と会社の稼ぎ', desc: '産業時代に戦費のため始まり、やがて主な税になりました' },
+      },
+      LOAD: { land: [.85, .33, .24, .2, .12], head: [0, .09, .05, .04, 0], trade: [.15, .5, .6, .57, .6], excise: [0, .08, .11, .19, .18], income: [0, 0, 0, 0, .1] },
+      BUDGET: {
+        army:    { name: '軍の俸給', share: [0, 0, 0, 0, 0], desc: '兵の給料と待遇。士気の戻りと戦う力、訓練の速さに効きます' },
+        admin:   { name: '行政と裁判', share: [0, .45, .45, .45, .36], gain: [0, .35, .35, .35, .35], calm: 0, desc: '役人・裁判・警備。行政力と、税が国庫に届く割合に効きます' },
+        court:   { name: '宮廷と祭り', share: [0, .25, .25, .13, 0], gain: [0, 0, 0, 0, 0], calm: -7, desc: '儀式や祭り、神殿と宮殿。人々の不満を和らげます' },
+        works:   { name: '公共事業', share: [0, .2, .15, .22, .32], gain: [0, .05, .05, .06, .07], calm: 0, desc: '道・水路・港・鉄道。すべての産出と、養える人口が増えます' },
+        edu:     { name: '教育と学問', share: [0, .02, .08, .08, .33], gain: [0, .03, .09, .1, .22], calm: 0, desc: '神殿の学校から義務教育まで。知識・識字率・税の集まりに効きます' },
+        health:  { name: '医療と衛生', share: [0, 0, 0, .05, .13], gain: [0, 0, 0, .05, .1], calm: 0, desc: '病院・下水・種痘。死亡率が下がり、養える人口が増えます' },
+        welfare: { name: '救貧と福祉', share: [0, .08, .07, .15, .22], gain: [0, 0, 0, 0, 0], calm: -8, desc: '穀物の配給から救貧法、社会保険まで。不満を抑えます' },
+      },
+      AUTO: { TAX: .5, OUT: .85, LOAD: .45, CALM: 14, BACK: 12, WAIT: 150 },
+    },
     /* 娯楽品。住民が人口に応じて毎刻消費する（時代ごとの1人あたり）。足りないと不満が増え、人口が伸びない */
     LUX: ['ale', 'spice', 'sugar', 'tea'], LUX_NEED: [.003, .006, .01, .014, .018],
     GOOD: {
@@ -120,15 +151,15 @@
       writing:  { era: 1, pair: 0, tag: 'know', name: '文字', eff: [['know', 1.22]], desc: '知識 +22%' },
       phalanx:  { era: 1, pair: 1, tag: 'war', name: '密集陣形', eff: [['inf', 1.22]], desc: '歩兵の戦力 +22%' },
       coin:     { era: 1, pair: 1, tag: 'gold', name: '貨幣', eff: [['gold', 1.2], ['trade', 1.15]], desc: '金 +20%・交易 +15%' },
-      feudal:   { era: 2, pair: 0, tag: 'war', name: '封建制', eff: [['army', 1.2], ['adm', 1.15]], desc: '兵力上限 +20%・統治力 +15%' },
+      feudal:   { era: 2, pair: 0, tag: 'war', name: '封建制', eff: [['army', 1.2], ['adm', 1.15]], desc: '兵力上限 +20%・行政力 +15%' },
       guild:    { era: 2, pair: 0, tag: 'gold', name: '商人組合', eff: [['gold', 1.2], ['trade', 1.3]], desc: '金 +20%・交易 +30%' },
       castle:   { era: 2, pair: 1, tag: 'know', name: '石造城郭', eff: [['fort', 1.5], ['calm', .75]], desc: '砦の守り +50%・不満 -25%' },
       mill:     { era: 2, pair: 1, tag: 'grow', name: '水車', eff: [['good', 1.25]], desc: '特産品 +25%' },
       drill:    { era: 3, pair: 0, tag: 'war', name: '常備軍', eff: [['inf', 1.15], ['rng', 1.15], ['upkeep', .75]], desc: '歩兵と射手 +15%・維持費 -25%' },
       print:    { era: 3, pair: 0, tag: 'know', name: '活版印刷', eff: [['know', 1.3]], desc: '知識 +30%' },
       bank:     { era: 3, pair: 1, tag: 'gold', name: '銀行', eff: [['gold', 1.3]], desc: '金 +30%' },
-      code:     { era: 3, pair: 1, tag: 'grow', name: '法典', eff: [['adm', 1.25], ['calm', .75]], desc: '統治力 +25%・不満 -25%' },
-      rail:     { era: 4, pair: 0, tag: 'war', name: '鉄道', eff: [['move', 1.8], ['adm', 1.1]], desc: '行軍 +80%・統治力 +10%' },
+      code:     { era: 3, pair: 1, tag: 'grow', name: '法典', eff: [['adm', 1.25], ['calm', .75]], desc: '行政力 +25%・不満 -25%' },
+      rail:     { era: 4, pair: 0, tag: 'war', name: '鉄道', eff: [['move', 1.8], ['adm', 1.1]], desc: '行軍 +80%・行政力 +10%' },
       steam:    { era: 4, pair: 0, tag: 'grow', name: '蒸気機関', eff: [['good', 1.35]], desc: '特産品 +35%' },
       medicine: { era: 4, pair: 1, tag: 'know', name: '近代医学', eff: [['cap', 1.3]], desc: '人口上限 +30%' },
       press:    { era: 4, pair: 1, tag: 'gold', name: '新聞', eff: [['dip', 2], ['calm', .8]], desc: '各国との友好が深まる・不満 -20%' },
@@ -137,10 +168,10 @@
       { k: 'river', name: '大河の民', eff: [['food', 1.2], ['cap', 1.15]], desc: '食料 +20%・人口上限 +15%' },
       { k: 'sea', name: '海の商人', eff: [['gold', 1.25], ['trade', 1.4], ['dip', 1.5]], desc: '金 +25%・交易 +40%・友好が深まる' },
       { k: 'steppe', name: '草原の騎手', eff: [['cav', 1.35], ['move', 1.2]], desc: '騎兵 +35%・行軍 +20%' },
-      { k: 'legion', name: '城塞の軍団', eff: [['inf', 1.2], ['fort', 1.3], ['adm', 1.15]], desc: '歩兵 +20%・砦 +30%・統治力 +15%' },
+      { k: 'legion', name: '城塞の軍団', eff: [['inf', 1.2], ['fort', 1.3], ['adm', 1.15]], desc: '歩兵 +20%・砦 +30%・行政力 +15%' },
     ], [
-      { k: 'crown', name: '絶対王政', eff: [['army', 1.2], ['adm', 1.2]], desc: '兵力上限 +20%・統治力 +20%' },
-      { k: 'parl', name: '議会政治', eff: [['know', 1.2], ['dip', 1.5]], desc: '知識 +20%・友好が深まる' },
+      { k: 'crown', name: '絶対王政', eff: [['army', 1.2], ['adm', 1.2], ['tax', 1.06]], desc: '兵力上限 +20%・行政力 +20%・税の取りこぼしが減る' },
+      { k: 'parl', name: '議会政治', eff: [['know', 1.2], ['dip', 1.5], ['taxcalm', .6]], desc: '知識 +20%・友好が深まる・重い税への不満 -40%' },
       { k: 'craft', name: '工房国家', eff: [['good', 1.25], ['build', .8]], desc: '特産品 +25%・建設費 -20%' },
       { k: 'levee', name: '国民皆兵', eff: [['recruit', .7], ['inf', 1.15]], desc: '徴兵費 -30%・歩兵 +15%' },
     ]],
@@ -196,8 +227,8 @@
     /* 国の気質。war: 好戦性 gold: 商売 know: 学問 grow: 内政。cult: 好む文化 */
     TYPE: {
       settle: { name: '開拓の国', trait: '人口上限 +3%', eff: [['cap', 1.03]], war: .8, gold: 1, know: 1, grow: 1.4, cult: [['river'], ['craft', 'crown']] },
-      war:    { name: '征服の国', trait: '兵の強さ +50%・維持費 -45%・軍事研究が3割安い・知識 +20%・金 +25%・統治力 +10%', eff: [['mil', .7], ['know', 1.2], ['gold', 1.25], ['adm', 1.1], ['inf', 1.5], ['rng', 1.5], ['cav', 1.5], ['sie', 1.5], ['upkeep', .55]], war: 1.8, gold: 1.1, know: 1.15, grow: 1.1, cult: [['steppe', 'legion'], ['crown', 'levee']] },
-      trade:  { name: '交易の国', trait: '交易 +35%・知識 +15%・統治力 +10%', eff: [['trade', 1.35], ['know', 1.15], ['adm', 1.1]], war: .7, gold: 1.5, know: 1, grow: 1, cult: [['sea'], ['parl', 'craft']] },
+      war:    { name: '征服の国', trait: '兵の強さ +50%・維持費 -45%・軍事研究が3割安い・知識 +20%・金 +25%・行政力 +10%', eff: [['mil', .7], ['know', 1.2], ['gold', 1.25], ['adm', 1.1], ['inf', 1.5], ['rng', 1.5], ['cav', 1.5], ['sie', 1.5], ['upkeep', .55]], war: 1.8, gold: 1.1, know: 1.15, grow: 1.1, cult: [['steppe', 'legion'], ['crown', 'levee']] },
+      trade:  { name: '交易の国', trait: '交易 +35%・知識 +15%・行政力 +10%', eff: [['trade', 1.35], ['know', 1.15], ['adm', 1.1]], war: .7, gold: 1.5, know: 1, grow: 1, cult: [['sea'], ['parl', 'craft']] },
       sage:   { name: '学問の国', trait: '知識 +4%・不満 -10%', eff: [['know', 1.04], ['calm', .9]], war: .65, gold: 1, know: 1.4, grow: 1.05, cult: [['river', 'sea'], ['parl']] },
     },
     /* 地形と兵種。森や沼では馬と車両が、山では大砲が動けない。[馬, 戦車, 射手, 攻城, 歩兵] */
@@ -211,8 +242,9 @@
        LOOT: 占領したときの略奪の上限（know は進んだ敵から学ぶ研究1項目ぶんの割合）  REIN: 補充（何刻ごと・費用の割合）  ATTR: 敵地で1刻に兵が倒れる割合（兵数の平方根あたり） */
     WAR: { SIEGE: { inf: 1, rng: .8, cav: .7, sie: 3 }, GAR: { base: 3, pop: .35, fort: 3.5, era: .25, cap: 1.5, regen: .03, occ: .4 }, DMG: .022, SLOW: 14, MIN: .35, FORT: .4, SIE_FORT: .25, BITE: .0024, OCC_OUT: .3, OCC_UN: .04,
       LOOT: { gold: 110, food: 120, know: .05 }, REIN: { every: 4, cost: .7 }, ATTR: .0013 },
-    /* 統治力。地域の数がこれを超えると、全土の統治が下がり不満が増える */
-    ADM: { base: 5, era: 3.2, fresh: .6, vassal: 1.2, ctl: .04, unrest: 8 },
+    /* 行政力。地域を治める手間の合計がこれを超えると、全土の統治が下がり不満が増える。
+       手間は 1地域につき fix＋人口（avg がその時代の平均）＋首都からの隔たり。平均的な地域でおよそ1 */
+    ADM: { fix: .45, pop: .37, hop: .075, avg: [9, 17, 22, 29, 34], base: 5, era: 3.2, fresh: .6, vassal: 1.2, ctl: .04, unrest: 8 },
     REBEL: { at: 40, max: 2, time: 110, rest: 500 },
 
     /* ランダム地図の国。地図の大きさに応じて前から使う */

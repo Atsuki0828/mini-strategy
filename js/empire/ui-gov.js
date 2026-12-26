@@ -1,0 +1,46 @@
+/* 国政の画面：人口とGDP・税と予算・行政。計算は people.js と fiscal.js */
+(function (G) {
+  const E = G.E, F = E.FISCAL;
+  /* 万人の数を読みやすく。100人の位まで */
+  G.pplText = v => { const a = Math.abs(v), s = v < 0 ? '−' : ''; return s + (a >= 1e4 ? (a / 1e4).toFixed(2) + '億人' : a >= 1000 ? Math.round(a / 10) * 10 + '万人' : a >= 10 ? Math.round(a) + '万人' : a >= 1 ? a.toFixed(1) + '万人' : Math.round(a * 100) * 100 + '人'); };
+  G.govParts = c => {
+    const { net, fmt } = c, ppl = G.pplText, W = () => c.w(), pc = (v, d = 1) => (v * 100).toFixed(d) + '%', sg = (v, d = 2) => (Math.abs(v) < 5e-5 ? '±' : v < 0 ? '−' : '+') + Math.abs(v * 100).toFixed(d) + '%', yr = v => net(Math.abs(v)).replace('+', ''); let tab = 'sum';
+    const money = v => v >= 1e4 ? (v / 1e4).toFixed(2) + '兆ドル' : v >= 100 ? Math.round(v) + '億ドル' : v >= 1 ? v.toFixed(1) + '億ドル' : Math.round(v * 1e4) + '万ドル';
+    const tabs = () => `<div class="seg govtab" role="group" aria-label="国政の表示">${[['sum', '概要'], ['ppl', '人口とGDP'], ['tax', '税と予算'], ['adm', '行政']].map(([k, t]) => `<button data-act="govtab" data-k="${k}" class="${k === tab ? 'on' : ''}" aria-pressed="${k === tab}">${t}</button>`).join('')}</div>`;
+    const split = l => { const t = l.reduce((a, x) => a + x[1], 0) || 1; return `<div class="splitbar" role="img" aria-label="${l.map(x => x[0] + Math.round(100 * x[1] / t) + '%').join('、')}">${l.map((x, k) => `<i style="flex:${Math.max(.001, x[1] / t)}" class="s${k}"></i>`).join('')}</div><p class="splitkey">${l.map((x, k) => `<span><i class="s${k}"></i>${x[0]} ${Math.round(100 * x[1] / t)}%</span>`).join('')}</p>`; };
+    /* 概要の上に出す4つの数字 */
+    function kpi() { const w = W(), i = w.s.me, e = w.eco(i), g = w.growth(i), P = w.people(i), t = Object.values(w.taxes(i)).reduce((a, v) => a + v, 0); return `<div class="kpi four"><span>人口<b>${ppl(P)}<small>（年${sg(g.ppl)}）</small></b></span><span>GDP<b>${money(e.real)}<small>（年${sg(g.gdp)}）</small></b></span><span>1人あたり<b>${Math.round(e.real / P * 1e4)}ドル</b></span><span>税の負担<b>${pc(t / e.tot)}<small>（GDP比）</small></b></span></div>`; }
+    function people() {
+      const w = W(), i = w.s.me, n = w.s.nat[i], e = w.eco(i), H = w.s.hist, h = H?.nat[i], R = [...w.regsOf[i]].sort((a, b) => w.peopleAt(b) - w.peopleAt(a)), gr = w.growth(i);
+      const val = R.map(r => { const x = w.worth(r); return x.agr + x.ind + x.com + x.home; }), at = c.at || (v => { const y = Math.round(w.yearAt(v)); return y < 0 ? '前' + -y : '' + y; });
+      return `${kpi()}<h3>人々</h3><dl><dt>出生と死亡</dt><dd>千人あたり 生まれる ${n.br?.toFixed(0) ?? '—'}・亡くなる ${n.dr?.toFixed(0) ?? '—'}（1年）</dd><dt>平均寿命</dt><dd>約${Math.round(w.life(i))}歳</dd><dt>都市に住む人</dt><dd>${pc(w.urban(i), 0)}</dd><dt>読み書きできる人</dt><dd>${pc(w.literacy(i), 0)}</dd></dl>${split([['子ども', n.yo], ['働く世代', 1 - n.yo - n.el], ['高齢者', n.el]])}
+        <h3>産業の割合</h3>${split([['農林鉱業', e.agr], ['工業', e.ind], ['商い', e.com], ['暮らし', e.home], ['行政と軍', e.gov]])}<p class="market-note">GDPは、1年に国内で新しく生まれた価値の合計です。工業は原料の分を引いています。ドルは1990年の値打ちにそろえた目安です。</p>
+        ${H && h?.ppl && H.e.length > 1 ? G.chart({ label: '人口（万人）', x: H.e, at, h: 150, zero: true, unit: '万人', series: [{ name: '人口', color: '#6fc3b4', data: h.ppl }] }) + G.chart({ label: 'GDP（億ドル）', x: H.e, at, h: 150, zero: true, unit: '億ドル', series: [{ name: 'GDP', color: '#e0b866', data: h.gdp }] }) : ''}
+        <h3>地域ごと</h3><div class="tablewrap"><table class="nations"><tr><th>地域</th><th>人口</th><th>混み具合</th><th>移り住む人</th><th>GDPの割合</th></tr>${R.map((r, k) => { const g = w.s.reg[r], x = g.pop / w.popCap(r); return `<tr><th><button class="linkish" data-act="regopen" data-r="${r}">${w.rname(r)}</button></th><td>${ppl(w.peopleAt(r))}</td><td class="${x > .97 ? 'ng' : ''}">${pc(x, 0)}</td><td>${Math.abs(g.mv || 0) * 1e4 < 50 ? '—' : (g.mv > 0 ? '+' : '') + ppl(g.mv)}</td><td>${pc(val[k] / Math.max(1e-9, val.reduce((a, v) => a + v, 0)), 0)}</td></tr>`; }).join('')}</table></div><p class="market-note">人は混み合った地域から、土地や仕事に余裕のある地域へ移ります。</p>`;
+    }
+    const step = (act, k, l, cur, o = {}) => { const j = l.indexOf(cur), b = (v, t, a) => `<button data-act="${act}" data-k="${k}" data-v="${v}" aria-label="${a}" ${v === undefined || v < (o.min || 0) ? 'disabled' : ''}>${t}</button>`; return `<span class="stepper">${b(l[j - 1], '−', o.name + 'を下げる')}<b>${cur === 1 ? '標準' : cur === 0 ? 'なし' : '×' + cur}</b>${b(l[j + 1], '＋', o.name + 'を上げる')}</span>`; };
+    function fisc() {
+      const w = W(), i = w.s.me, n = w.s.nat[i], e = w.eco(i), T = w.taxes(i), S = w.spend(i), tax = Object.values(T).reduce((a, v) => a + v, 0), g = w.flow(i).gold || 0, pain = w.taxPain(i), left = g < 0 ? n.stock.gold / -g : Infinity, G0 = v => pc(v / e.tot);
+      const tr = Object.keys(F.TAX).filter(k => w.taxOpen(i, k)).map(k => { const D = F.TAX[k], nm = n.era === 0 && D.old || D.name; return `<div class="fisc"><div><b>${nm}　<span class="rate">${pc(w.taxRate(i, k))}</span></b><small>${D.on}にかける。${D.desc}</small></div>${step('taxset', k, F.STEP, n.tax[k], { name: nm })}<div class="amt"><b class="ok">+${yr(T[k] || 0)}</b><small>${G0(T[k] || 0)}</small></div></div>`; }).join('');
+      const br = Object.keys(F.BUDGET).filter(k => w.budOpen(i, k)).map(k => { const D = F.BUDGET[k], iv = n.inv[k]; return `<div class="fisc"><div><b>${D.name}</b><small>${D.desc}${iv !== undefined && Math.abs(iv - 1) > .02 ? `<br>積み重ね：標準の${Math.round(iv * 100)}%` : ''}</small></div>${step('budset', k, F.LEVEL, n.bud[k], { name: D.name, min: k === 'army' ? .5 : 0 })}<div class="amt"><b class="ng">−${yr((S[k] || 0) * n.infl)}</b><small>${G0(S[k] || 0)}</small></div></div>`; }).join('');
+      return `<div class="kpi"><span>国庫<b>${fmt(n.stock.gold)}</b></span><span>1年の収支<b class="${g < 0 ? 'ng' : 'ok'}">${net(g)}</b></span><span>税の負担<b>${pc(tax / e.tot)}<small>（GDP比）</small></b></span>${n.debt > 1 ? `<span>借金<b class="ng">${pc(n.debt / (e.tot * n.infl / w.perStep()), 0)}<small>（GDP比）</small></b></span>` : ''}</div>${left < 400 ? `<p class="ledwarn">このままだと約${w.yrs(left)}で金が尽きます。</p>` : ''}
+        <div class="seg" role="group" aria-label="財政の決め方"><button data-act="fiscauto" data-k="1" class="${n.fman ? '' : 'on'}" aria-pressed="${!n.fman}">財務の役人に任せる</button><button data-act="fiscauto" data-k="0" class="${n.fman ? 'on' : ''}" aria-pressed="${!!n.fman}">自分で決める</button></div><p class="market-note">${n.fman ? '税率と予算は、変えるまでそのままです。' : '金が足りなければ締め、余れば教育や道に回します。下の＋−を押すと「自分で決める」に変わります。'}</p>
+        <h3>税　<small>1年の収入とGDP比</small></h3>${tr}<p class="market-note">決めた税のうち国庫に届くのは${pc(w.collect(i), 0)}です。役人を増やすと上がります。${pain > .02 ? `<span class="ng">税が標準より重く、全土の不満が${Math.round(pain * 24)}増えています。</span>` : pain < -.02 ? `税が軽く、全土の不満が${Math.round(-pain * 10)}減っています。` : ''}</p>
+        <h3>予算　<small>1年の支出とGDP比</small></h3>${br}<p class="market-note">利子と施設の維持費は自動で払います。関税は「市場」で決めます。</p><div class="stack"><button data-act="good" data-k="gold">金の収支の内訳を見る</button></div>`;
+    }
+    function admin() {
+      const w = W(), i = w.s.me, n = w.s.nat[i], L = w.admLoad(i), C = w.admCap(i), v = w.vassals(i).length, R = [...w.regsOf[i]].filter(r => w.s.reg[r].occ < 0).sort((a, b) => w.regLoad(b) - w.regLoad(a));
+      return `<div class="kpi"><span>治める手間 / 行政力<b class="${L > C ? 'ng' : ''}">${L.toFixed(1)} / ${C.toFixed(1)}</b></span>${n.era ? `<span>役人<b>${ppl(w.officials(i))}</b></span>` : ''}<span>税が届く割合<b>${pc(w.collect(i), 0)}</b></span></div><div class="bar"><i style="width:${Math.min(100, 100 * L / C)}%${L > C ? ';background:#d0674f' : ''}"></i></div><p class="market-note">人口が多く、首都から遠い地域ほど手間がかかります。手間が行政力を超えると、全土の統治が下がり不満が増えます。行政力は、時代・行政の予算・教育・公共事業で増えます。${v ? `属国${v}つにも手間がかかっています。` : ''}</p>
+        <h3>直轄と自治</h3><p class="market-note">自治にした地域は、手間が${Math.round((1 - F.AUTO.LOAD) * 100)}%、不満が${F.AUTO.CALM}減ります。代わりに税は半分、産出は${Math.round((1 - F.AUTO.OUT) * 100)}%減ります。一度決めると${w.yrs(F.AUTO.WAIT)}ほど変えられません。</p>
+        ${R.map(r => { const g = w.s.reg[r], er = w.autoError(i, r); return `<div class="fisc"><div><b>${w.rname(r)}</b><small>${ppl(w.peopleAt(r))}・首都から${w.hop(r)}地域・手間 ${w.regLoad(r).toFixed(1)}・<span class="${g.un > E.REBEL.at ? 'ng' : ''}">不満 ${Math.round(g.un)}</span></small></div>${n.cap === r ? '<small>首都</small>' : `<div class="seg mini"><button data-act="autoset" data-r="${r}" data-k="0" class="${g.auto ? '' : 'on'}" aria-pressed="${!g.auto}" ${g.auto && er ? 'disabled' : ''}>直轄</button><button data-act="autoset" data-r="${r}" data-k="1" class="${g.auto ? 'on' : ''}" aria-pressed="${!!g.auto}" ${!g.auto && er ? 'disabled' : ''}>自治</button></div>`}</div>`; }).join('')}`;
+    }
+    const wrap = (title, sum) => tab === 'sum' ? title + tabs() + kpi() + sum : title + tabs() + (tab === 'ppl' ? people() : tab === 'tax' ? fisc() : admin());
+    const ACT = {
+      govtab(d) { tab = d.k; c.draw(); const b = document.querySelector('#modal .box'); if (b) b.scrollTop = 0; }, govopen(d) { tab = d.k; c.open('nation'); },
+      taxset(d) { c.say(W().setTax(W().s.me, d.k, +d.v), ''); c.draw(); }, budset(d) { c.say(W().setBudget(W().s.me, d.k, +d.v), ''); c.draw(); },
+      fiscauto(d) { W().setAutoFisc(W().s.me, d.k === '1'); c.draw(); },
+      autoset(d) { const w = W(), on = d.k === '1'; c.say(w.setAutonomy(w.s.me, +d.r, on), `${w.rname(+d.r)}を${on ? '自治' : '直轄'}にしました`); c.draw(); },
+    };
+    return { wrap, ACT };
+  };
+})(globalThis.MS);

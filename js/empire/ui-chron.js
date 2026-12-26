@@ -3,7 +3,7 @@
 (function (G) {
   const E = G.E, HOLD = 1.6;
   const rgb = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)), light = h => '#' + rgb(h).map(v => Math.round(v + (255 - v) * .32).toString(16).padStart(2, '0')).join('');
-  const NAME = { food: '食料の産出', wood: '木材の産出', stone: '石の産出', gold: '税と金の収入', good: '特産品と産業品の産出', know: '知識', cap: '人口の上限', adm: '統治力', calm: '不満', trade: '交易の利益', upkeep: '軍の維持費', recruit: '徴兵の費用', build: '建設の費用', fort: '守りの固さ', move: '行軍の速さ', inf: '歩兵の強さ', rng: '射手の強さ', cav: '騎兵の強さ', sie: '攻城兵器の強さ' };
+  const NAME = { food: '食料の産出', wood: '木材の産出', stone: '石の産出', gold: '税と金の収入', good: '特産品と産業品の産出', know: '知識', cap: '人口の上限', adm: '行政力', calm: '不満', trade: '交易の利益', upkeep: '軍の維持費', recruit: '徴兵の費用', build: '建設の費用', fort: '守りの固さ', move: '行軍の速さ', inf: '歩兵の強さ', rng: '射手の強さ', cav: '騎兵の強さ', sie: '攻城兵器の強さ' };
   G.chronSheets = c => {
     const { back, fmt, esc } = c, W = () => c.w(), at = e => { const y = Math.round(W().yearAt(e)); return y < 0 ? `前${-y}` : `${y}`; }, year = e => { const y = Math.round(W().yearAt(e)); return y < 0 ? `紀元前${-y}年` : `西暦${y}年`; };
     let tab = 'map', metric = 'reg', who = 'all', pos = 0, play = false, len = 30, key = '', off = null, last = 0, flash = [], cap = null, capT = 0, lastOwn = '', done = false;
@@ -16,7 +16,7 @@
       const w = W(), i = w.s.me, q = w.evScale(i), o = [], cost = w.eventCost(i, f), foe = ev.n >= 0 ? w.s.nat[ev.n].name : '', L = (t, good) => o.push(`<span class="${good ? 'ok' : 'ng'}">${t}</span>`);
       for (const g in cost) L(`${E.GOOD[g].name} −${cost[g]}`, false);
       for (const x in f) { const v = f[x];
-        if (E.GOOD[x]) { if (v > 0) L(`${E.GOOD[x].name} +${Math.round(v * q)}`, true); } else if (x === 'pop') L(`${w.rname(ev.r !== undefined && w.s.reg[ev.r].own === i ? ev.r : w.s.nat[i].cap)}の人口 ${sg(v)}`, v > 0); else if (x === 'popPct') L(`全土の人口 ${pct(v)}`, v > 0); else if (x === 'ctl') L(`全土の統治 ${pct(v)}`, v > 0); else if (x === 'un') L(`不満 ${sg(v)}`, v < 0);
+        if (E.GOOD[x]) { if (v > 0) L(`${E.GOOD[x].name} +${Math.round(v * q)}`, true); } else if (x === 'pop') L(`${w.rname(ev.r !== undefined && w.s.reg[ev.r].own === i ? ev.r : w.s.nat[i].cap)}の人口 ${v < 0 ? '−' : '+'}${G.pplText(Math.abs(v) * (w.s.reg[ev.r !== undefined && w.s.reg[ev.r].own === i ? ev.r : w.s.nat[i].cap].per || 1))}`, v > 0); else if (x === 'popPct') L(`全土の人口 ${pct(v)}`, v > 0); else if (x === 'ctl') L(`全土の統治 ${pct(v)}`, v > 0); else if (x === 'un') L(`不満 ${sg(v)}`, v < 0);
         else if (x === 'trust') L(`信用 ${sg(v)}`, v > 0); else if (x === 'rel') L(`全ての国との友好 ${sg(v)}`, v > 0); else if (x === 'rn') L(`${foe}との友好 ${sg(v)}`, v > 0); else if (x === 'know') L(`研究 約${Math.round(v * 200)}%ぶん進む`, true); else if (x === 'units') L(`首都に歩兵 +${c.men(v)}名`, true); else if (x === 'mor') L(`全軍の士気 ${pct(v)}`, v > 0);
         else if (x === 'cred') L(`貸し手の信用 ${sg(v)}`, v > 0); else if (x === 'infl') L(v > 0 ? '通貨が値下がり' : '通貨の値打ちが戻る', v < 0); else if (x === 'ww') L(`戦争疲れ ${sg(v)}`, v < 0); else if (x === 'pr') L(`${E.GOOD[v[0]].name}の値段が${v[1] > 1 ? '上がる' : '下がる'}`, v[1] < 1);
         else if (x === 'b') for (const [k, m] of v) L(`${c.dur(w.evTime(f.t))}のあいだ ${NAME[k]} ${pct(m - 1)}`, ['calm', 'upkeep', 'recruit', 'build'].includes(k) ? m < 1 : m > 1); }
@@ -26,7 +26,7 @@
 
     // ---- 画面 ----------------------------------------------------------
     const tabs = () => seg('ctab', [['map', '領土の変化'], ['stat', '諸国の統計'], ['list', '出来事']], tab, '表示の切り替え');
-    const MET = { reg: ['領土', '地域'], pop: ['人口', '万'], army: ['兵力', '名'], gold: ['国庫の金', ''], prod: ['1年の産出（金に換算）', ''], know: ['1年の知識', ''] };
+    const MET = { reg: ['領土', '地域'], ppl: ['人口', '万人'], gdp: ['GDP', '億ドル'], army: ['兵力', '名'], gold: ['国庫の金', ''], prod: ['1年の産出（金に換算）', ''], know: ['1年の知識', ''] };
     const series = (k, i) => { const h = H(), d = h.nat[i][k]; return k === 'army' ? d.map(v => c.men(v)) : k === 'prod' || k === 'know' ? d.map((v, x) => +(v / W().perStep(h.e[x])).toFixed(2)) : d; };
     function mapTab() {
       return `<div class="tl"><b id="tly"></b><canvas id="tl" role="img" aria-label="領土の移り変わり"></canvas><p id="tlc" aria-live="off"></p></div>

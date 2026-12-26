@@ -431,7 +431,7 @@
         const live = b.alive(q.id);
         if (!live.length) { if (this.flag[q.id]) this.flag[q.id].visible = false; continue; }
         const c = b.center(q.id), broken = live.filter((u) => u.broken).length > live.length / 2;
-        const s = this.banner(q, [`${q.team === 0 ? q.number + ' ' : ''}${q.unit}`, `${Math.round(live.length * q.weight)}名${broken ? '　潰走' : ''}`], selected.has(q.id));
+        const s = this.banner(q, [`${q.team === 0 ? q.number + ' ' : ''}${q.unit}`, `${Math.round(live.length * q.weight) * MS.E.SCALE}名${broken ? '　潰走' : ''}`], selected.has(q.id));
         s.visible = true; s.position.set(c.x, 4 + this.cam.dist * 0.012, c.z);
       }
       for (const u of f) {

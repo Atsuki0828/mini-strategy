@@ -7,14 +7,14 @@
   add({
     get histStep() { return Math.max(10, Math.round(this.END / HIST)); },
     record() {
-      const s = this.s, me = s.me; s.hist ??= { e: [], own: [], nat: s.nat.map(() => ({ reg: [], pop: [], army: [], gold: [], know: [], prod: [] })), stock: {}, price: {}, mark: [], wars: [] };
+      const s = this.s, me = s.me; s.hist ??= { e: [], own: [], nat: s.nat.map(() => ({ reg: [], pop: [], army: [], gold: [], know: [], prod: [], ppl: [], gdp: [] })), stock: {}, price: {}, mark: [], wars: [] };
       if (me >= 0 && s.e % REC_STEP === 0) { const n = s.nat[me], R = s.rec ??= { e: [], stock: {}, net: {}, price: {} }, f = this.flow(me); R.e.push(s.e); for (const g of E.GOODS) { (R.stock[g] ??= []).push(Math.round(n.stock[g])); (R.net[g] ??= []).push(+(f[g] || 0).toFixed(3)); if (g !== 'gold') { (R.price[g] ??= []).push(+(s.price[g] * n.infl).toFixed(2)); ((R.dom ??= {})[g] ??= []).push(+n.price[g].toFixed(2)); ((R.trade ??= {})[g] ??= []).push(+(n.mk?.[g] || 0).toFixed(3)); } } { const f = R.fin ??= {}; for (const [k, v] of [['gold', n.stock.gold], ['cpi', n.cpi], ['debt', n.debt]]) (f[k] ??= []).push(+v.toFixed(2)); } (R.net.know ??= []).push(+(f.know || 0).toFixed(3)); if (R.e.length > REC) { R.e.shift(); for (const k of ['stock', 'net', 'price', 'dom', 'trade', 'fin']) for (const g in R[k]) R[k][g].shift(); } }
       if (s.e % this.histStep === 1) this.sample();
     },
     /* 全期間の記録を1こま足す。対戦の終わりにも呼ぶ */
     sample() {
       const s = this.s, me = s.me, H = s.hist; if (!H || H.e.at(-1) === s.e) return; H.e.push(s.e); H.own.push(s.reg.map(g => g.own < 0 ? '-' : g.own.toString(36)).join(''));
-      s.nat.forEach((n, i) => { const h = H.nat[i], o = n.net || {}; h.reg.push(this.regsOf[i].length); h.pop.push(Math.round(this.popOf(i))); h.army.push(Math.round(this.army(i))); h.gold.push(Math.round(n.stock.gold)); h.know.push(r1(o.know || 0)); h.prod.push(r1(E.GOODS.reduce((a, g) => a + Math.max(0, (o[g] || 0)) * E.GOOD[g].price, 0))); });
+      s.nat.forEach((n, i) => { const h = H.nat[i], o = n.net || {}; h.reg.push(this.regsOf[i].length); h.pop.push(Math.round(this.popOf(i))); h.ppl.push(+this.people(i).toPrecision(4)); h.gdp.push(n.dead ? 0 : +this.eco(i).real.toPrecision(4)); h.army.push(Math.round(this.army(i))); h.gold.push(Math.round(n.stock.gold)); h.know.push(r1(o.know || 0)); h.prod.push(r1(E.GOODS.reduce((a, g) => a + Math.max(0, (o[g] || 0)) * E.GOOD[g].price, 0))); });
       if (me >= 0) for (const g of E.GOODS) { (H.stock[g] ??= []).push(Math.round(s.nat[me].stock[g])); if (g !== 'gold') { (H.price[g] ??= []).push(+(s.price[g] * s.nat[me].infl).toFixed(2)); ((H.dom ??= {})[g] ??= []).push(+s.nat[me].price[g].toFixed(2)); } }
     },
     /* 年表に残す出来事 */

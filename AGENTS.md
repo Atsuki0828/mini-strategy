@@ -21,3 +21,6 @@
 - 資源を払うときは `pay(国, 費用, 区分)` に区分（`E.LEDGER`）を渡す。収支の内訳と実績は `js/empire/ledger.js`。
 - 3Dの兵の表面の絵は `assets/empire/model/`（画像担当）。無い絵は無地のまま動く。
 - 国家モードの兵は「編制」（`js/empire/muster.js`）で決まる。能力は `E.CORPS` を直接引かず、必ず `w.C(部隊の corps)` で引く。編制は一度登録した版を書き換えず、直すたびに新しい版を作る（部隊は更新するまで古い版のまま）。画面は `js/empire/ui-muster.js`。
+- 国家モードの人口は `js/empire/people.js`。`g.pop` は働き手の単位（施設・上限の計算用）、`g.hd` が住んでいる人（万人）。直接 `g.pop` を増減してよく、差は `syncPeople` が人の数に移す。画面には `G.pplText(w.peopleAt(r))` を出す。
+- 税・予算・行政力・自治は `js/empire/fiscal.js`、数値は `E.PEOPLE` と `E.FISCAL`、画面は `js/empire/ui-gov.js`。倍率1がその時代の史実の目安で、標準のときの効果はちょうど1になるようにする。
+- 兵の人数の表示は、戦略の兵1 = 戦場の `E.MEN`（10）人 = 実際の `E.MEN * E.SCALE`（100）名。戦場に並べる数を変えるときだけ `E.MEN` を触る。

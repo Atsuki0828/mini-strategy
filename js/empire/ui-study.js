@@ -1,7 +1,7 @@
 /* 研究・時代の告知・資源の推移・戦争の統計の画面。ui.js から部品（c）を受け取って組み立てる */
 (function (G) {
   const E = G.E, S = E.STUDY, N = S.NODE, F = Object.keys(S.FIELD);
-  const EFF = { food: '食料', wood: '木', stone: '石', gold: '金', good: '特産品', know: '知識', cap: '人口上限', adm: '統治力', calm: '不満', dip: '友好', trade: '交易', army: '兵力上限', upkeep: '維持費', recruit: '徴兵費', build: '建設費', fort: '砦', move: '行軍', inf: '歩兵', rng: '射手', cav: '騎兵', sie: '攻城' };
+  const EFF = { food: '食料', wood: '木', stone: '石', gold: '金', good: '特産品', know: '知識', cap: '人口上限', adm: '行政力', calm: '不満', dip: '友好', trade: '交易', army: '兵力上限', upkeep: '維持費', recruit: '徴兵費', build: '建設費', fort: '砦', move: '行軍', inf: '歩兵', rng: '射手', cav: '騎兵', sie: '攻城' };
   const effText = l => l.map(([k, v]) => `${EFF[k] || k} ${v >= 1 ? '+' : '−'}${Math.round(Math.abs(v - 1) * 100)}%`).join('・');
   const yr = y => y < 0 ? `前${-y}年` : `${y}年`, BLUE = '#3987e5', ORANGE = '#d95926';
   G.studySheets = c => {

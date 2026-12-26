@@ -27,7 +27,7 @@
       if (err) return err;
       const g=this.s.reg[r];
       const cost=this.specialistCost(i,key);
-      this.pay(i,cost,'train'); g.pop-=.25;
+      this.pay(i,cost,'train'); g.pop-=this.draftPop(r);
       this.fitPop(r); this.enqueue(r,key,cost);
       return null;
     },
