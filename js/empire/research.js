@@ -79,33 +79,46 @@
     // ---- 標準装備と自動支給 ------------------------------------------
     gearOpen(i, k) { return !!this.s.nat[i].sd[E.GEAR[k].node]; },
     /* その兵がその装備を使えるか（車両に馬具、古い兵に銃などは合わない） */
-    fits(corps, era, role, k) {
-      const g = E.GEAR[k]; if (g.role !== role || g.era > era) return false; const c = this.C(corps); if (c?.tpl && !c.tpl.body) return !this.partError(c.tpl, g.slot, k) && (g.slot > 0 || c.g[0] === k); const T = c?.type, veh = role === 'cav' && era === 4 && (!c || ['armor', 'tankhunter', 'scout'].includes(T));
+    /* 武器の持ち方と兵の種類。枠の決まり（E.slotError）に渡す。w: 主武器の品 */
+    ctx(corps, era, role, w) {
+      const c = this.C(corps), t = c?.type, kind = role === 'sie' || c?.kind === 'gun' ? 'gun' : role === 'cav' ? (era === 4 && (!c || c.kind === 'car' || ['armor', 'tankhunter'].includes(t)) ? 'car' : c && /象/.test(c.name) ? 'beast' : 'horse') : 'foot';
+      return { kind, arm: E.armOf(w || E.GEAR[c?.g?.[0]]) || E.armOfShape(G.Battle.shapeOf(this.bodyOf(corps), role, era)) };
+    },
+    /* w: 主武器の品（わかっているとき）。枠を省くと、その品の本来の枠 */
+    fits(corps, era, role, k, slot = E.GEAR[k].slot, w) {
+      const g = E.GEAR[k]; if (g.era > era) return false; const c = this.C(corps); if (slot) return !E.slotError(this.ctx(corps, era, role, w), slot, k); if (g.role !== role && !(c?.tpl && !c.tpl.body)) return false; if (c?.tpl && !c.tpl.body) return c.g[0] === k; const T = c?.type, veh = role === 'cav' && era === 4 && (!c || ['armor', 'tankhunter', 'scout'].includes(T));
       if (role === 'cav') { const vg = g.cat === 'vehicle' || /戦車/.test(g.name); if (veh !== vg) return false; }
-      if (g.slot === 0 && (role === 'inf' && /投槍/.test(g.name) && T !== 'skirmish' || role === 'cav' && g.name === '騎兵銃' && !['mounted', 'scout'].includes(T))) return false; // 白兵の兵に飛び道具を自動では配らない
-      if (g.slot === 0) { if (role === 'inf') { const gun = g.cat === 'rifle' || !!g.firearm, sh = era >= 3 || T === 'shot'; if (gun !== sh) return false; if (/火炎|対戦車|手榴弾/.test(g.name) && !['flame', 'anti'].includes(T)) return false; if (T === 'flame' && !/火炎/.test(g.name) || T === 'anti' && !/対戦車/.test(g.name)) return false; if (T === 'spear' && era < 3 && g.cat !== 'pole') return false; if (T === 'shock' && era < 3 && g.cat === 'pole') return false; }
-        if (role === 'rng') { if (['cross', 'rapid'].includes(T) ? g.cat !== 'cross' : ['bow', 'long'].includes(T) && g.cat !== 'bow') return false; if (era >= 3 && g.cat === 'bow') return false; } }
+      if (role === 'inf' && /投槍/.test(g.name) && T !== 'skirmish' || role === 'cav' && g.name === '騎兵銃' && !['mounted', 'scout'].includes(T)) return false; // 白兵の兵に飛び道具を自動では配らない
+      if (role === 'inf') { const gun = g.cat === 'rifle' || !!g.firearm, sh = era >= 3 || T === 'shot'; if (gun !== sh) return false; if (/火炎|対戦車|手榴弾/.test(g.name) && !['flame', 'anti'].includes(T)) return false; if (T === 'flame' && !/火炎/.test(g.name) || T === 'anti' && !/対戦車/.test(g.name)) return false; if (T === 'spear' && era < 3 && g.cat !== 'pole') return false; if (T === 'shock' && era < 3 && g.cat === 'pole') return false; }
+      if (role === 'rng') { if (['cross', 'rapid'].includes(T) ? g.cat !== 'cross' : ['bow', 'long'].includes(T) && g.cat !== 'bow') return false; if (era >= 3 && g.cat === 'bow') return false; }
       return true;
     },
-    /* 兵科ごとの標準装備。研究ずみの中で最も新しく性能の高いもの */
+    /* 兵科ごとの標準装備。研究ずみの中で最も新しく性能の高いもの。まず武器を決め、それに合う品をほかの枠に選ぶ */
     stdKit(i, a, role) {
-      const n = this.s.nat[i], era = this.unitEra(a, role), key = `${i}|${a.corps || ''}|${role}|${era}`; this.kits ??= {}; if (this.kits[key]) return this.kits[key]; const o = [null, null, null], v = [0, 0, 0];
-      for (const k in E.GEAR) { const g = E.GEAR[k]; if (g.era < era - 1 || !this.gearOpen(i, k) || !this.fits(a.corps, era, role, k)) continue; const q = g.era * 2 + N[g.node].stage * .5 + (g.atk || 0) + (g.hp || 0) + (g.guard || 0) + (g.siege || 0) + (g.shock || 0) * .5 + (g.range || 0) / 200 + (g.ammo || 0) / 100 + (g.speed || 0) * .5; if (q > v[g.slot]) { v[g.slot] = q; o[g.slot] = k; } }
+      const n = this.s.nat[i], era = this.unitEra(a, role), hand = a.std?.[role + 0], key = `${i}|${a.corps || ''}|${role}|${era}|${hand || ''}`; this.kits ??= {}; if (this.kits[key]) return this.kits[key]; const o = E.SLOTS.map(() => null);
+      const pick = (slot, w) => { let v = 0; for (const k in E.GEAR) { const g = E.GEAR[k]; if (g.slot !== slot && !(slot === 7 && E.SIDE[k] && k !== w) || g.era < era - 1 || !this.gearOpen(i, k) || !this.fits(a.corps, era, role, k, slot, E.GEAR[w])) continue; const q = g.era * 2 + N[g.node].stage * .5 + (g.atk || 0) + (g.hp || 0) + (g.guard || 0) + (g.siege || 0) + (g.shock || 0) * .5 + (g.range || 0) / 200 + (g.ammo || 0) / 100 + (g.speed || 0) * .5 + (slot === 7 && g.name === '銃剣' ? 3 : 0); if (q > v) { v = q; o[slot] = k; } } };
+      pick(0); const w = hand && hand !== '-' ? hand : this.C(a.corps)?.g?.[0] || o[0]; for (const s of E.slotsFor(this.ctx(a.corps, era, role, E.GEAR[w]))) if (s) pick(s, w);
       return this.kits[key] = o;
     },
     /* 分隊が持つべき装備。手で決めたもの（a.std）が優先 */
-    wants(i, a, role, slot) { const m = a.std?.[role + slot]; if (m) return m === '-' ? null : m; if (this.s.nat[i].autoKit === false) return null; const c = this.C(a.corps), t = c?.g && c.role === role ? c.g[slot] : null; return t === '-' ? null : t ||  this.stdKit(i, a, role)[slot]; },
-    setStd(i, id, k) { const a = this.arm(id); if (!a || a.own !== i || a.gar) return '自軍の分隊を選んでください'; const g = E.GEAR[k]; const role = g && this.gr(a, k); if (!g || !a.u[role]) return '対象の兵がいません'; (a.std ??= {})[role + g.slot] = k; return null; },
+    wants(i, a, role, slot) { const m = a.std?.[role + slot]; if (m) return m === '-' ? null : m; if (this.s.nat[i].autoKit === false) return null; const c = this.C(a.corps), t = c?.g && c.role === role ? c.g[slot] : null; return t === '-' ? null : t && !(slot && a.std?.[role + 0]) ? t : this.stdKit(i, a, role)[slot]; },
+    /* その分隊のその兵種が持てる枠（画面用） */
+    slotsOf(i, a, role) { return E.slotsFor(this.ctx(a.corps, this.unitEra(a, role), role, E.GEAR[this.wants(i, a, role, 0)])); },
+    setStd(i, id, k, slot) {
+      const a = this.arm(id); if (!a || a.own !== i || a.gar) return '自軍の分隊を選んでください'; const g = E.GEAR[k], role = g && this.gr(a, k); if (!g || !a.u[role]) return '対象の兵がいません'; slot ??= g.slot;
+      if (slot) { const e = E.slotError(this.ctx(a.corps, this.unitEra(a, role), role, E.GEAR[this.wants(i, a, role, 0)]), slot, k); if (e) return e; }
+      if (this.sl(a, k) !== slot && a.kit?.[k]) { const n = this.s.nat[i]; n.depot[k] = (n.depot[k] || 0) + a.kit[k]; delete a.kit[k]; this.asSide(a, k, false); } (a.std ??= {})[role + slot] = k; return null;
+    },
     clearStd(i, id) { const a = this.arm(id); if (!a || a.own !== i) return '自軍の分隊を選んでください'; delete a.std; return null; },
     /* 数刻ごとに、自領で待機中の分隊へ装備を配る。足りなければ工房に発注する。金に余裕がないときは作らない */
     autoKit(i) {
       if ((this.s.e + i) % 4) return; const n = this.s.nat[i], floor = 60 + 60 * n.era, rich = n.stock.gold > floor && ((n.net.gold || 0) > 0 || n.stock.gold > floor * 4), used = new Set(); n.kitHold = !rich;
       for (const a of this.s.arm) { if (a.own !== i || a.gar) continue; const ready = !this.readyError(i, a);
-        for (const role of E.ROLES) if (a.u[role] >= 1) for (let slot = 0; slot < 3; slot++) {
-          const k = this.wants(i, a, role, slot); if (!k) continue; used.add(k); if (!ready) continue; const need = Math.floor(a.u[role] - (a.kit?.[k] || 0) + 1e-6); if (need < 1) continue; const have = Math.floor(n.depot[k] || 0);
-          if (have > 0) { let q = Math.min(need, have), room = this.vacant(a, k); if (room < q) for (const o in { ...a.kit }) { if (room >= q) break; const g = E.GEAR[o]; if (o === k || this.gr(a, o) !== role || g.slot !== slot) continue; const c = Math.min(a.kit[o], Math.ceil(q - room)); a.kit[o] -= c; n.depot[o] = (n.depot[o] || 0) + c; if (a.kit[o] < .05) delete a.kit[o]; room = this.vacant(a, k); } q = Math.min(q, room); if (q > 0) this.issue(i, a.id, k, q); }
+        for (const role of E.ROLES) if (a.u[role] >= 1) { if (ready && a.kit) { const ok = this.slotsOf(i, a, role); for (const o in { ...a.kit }) if (this.gr(a, o) === role && !ok.includes(this.sl(a, o))) { n.depot[o] = (n.depot[o] || 0) + a.kit[o]; delete a.kit[o]; this.asSide(a, o, false); } } for (const slot of E.SLOT_ORDER) {
+          const k = this.wants(i, a, role, slot); if (!k) continue; used.add(k); if (!ready) continue; if (a.kit?.[k] && this.sl(a, k) !== slot) continue; const need = Math.floor(a.u[role] - (a.kit?.[k] || 0) + 1e-6); if (need < 1) continue; const have = Math.floor(n.depot[k] || 0);
+          if (have > 0) { let q = Math.min(need, have), room = this.vacant(a, k, slot); if (room < q) for (const o in { ...a.kit }) { if (room >= q) break; const g = E.GEAR[o]; if (o === k || this.gr(a, o) !== role || this.sl(a, o) !== slot) continue; const c = Math.min(a.kit[o], Math.ceil(q - room)); a.kit[o] -= c; n.depot[o] = (n.depot[o] || 0) + c; if (a.kit[o] < .05) delete a.kit[o]; room = this.vacant(a, k, slot); } q = Math.min(q, room); if (q > 0) this.issue(i, a.id, k, q, slot); }
           else if (rich && this.gearOpen(i, k) && n.forge.length < 6 && !n.forge.some(q => q.k === k)) { const q = Math.min(need, 3), c = this.gearCost(i, k); if (Object.keys(c).every(x => n.stock[x] - c[x] * q >= (x === 'gold' ? floor * .6 : 25))) this.produce(i, k, q); }
-        } }
+        } } }
       // 型落ちで誰も使わない在庫は、材料の一部に戻す
       if ((this.s.e + i) % 40 === 0 && n.autoKit !== false) for (const k in n.depot) if (!used.has(k) && n.depot[k] >= 1 && E.GEAR[k].era < n.era) { { const c = this.gearCost(i, k); for (const x in c) n.stock[x] += c[x] * .35 * n.depot[k]; } delete n.depot[k]; }
     },

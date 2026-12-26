@@ -21,7 +21,7 @@
       for (const n of this.s.nat) { n.depot ??= {}; n.forge ??= []; for (const k of ['emb', 'made', 'flo', 'rs']) n[k] ??= {}; } this.s.con ??= []; this.s.div ??= []; this.s.tpl ??= [];
       // 指揮中に閉じた場合は、保存された開戦直前の状態から再開する。
       for (const b of this.s.bat) if (b.hold) b.hold = false;
-      this.recalc(); if (v && v.state.v < 14) this.adopt(); if (!v) { if (this.s.me >= 0) for (const x of this.reco(this.s.me).slice(0, 4)) this.ensureTpl(this.s.me, x.t); this.s.nat.forEach((n, i) => { n.net = this.income(i); for (const f in E.STUDY.FIELD) n.st[f] = this.pickStudy(i, f); }); this.record(); }
+      this.recalc(); if (v && v.state.v < 14) this.adopt(); if (v && v.state.v < 15) this.adoptSlots(); if (!v) { if (this.s.me >= 0) for (const x of this.reco(this.s.me).slice(0, 4)) this.ensureTpl(this.s.me, x.t); this.s.nat.forEach((n, i) => { n.net = this.income(i); for (const f in E.STUDY.FIELD) n.st[f] = this.pickStudy(i, f); }); this.record(); }
     }
     /* 首都の最初の施設：畑2・伐採所・採石場・醸造所・兵営 */
     starter(r, i) { const g = this.s.reg[r]; for (const k of ['farm', 'farm', 'lumber', 'quarry', 'brewery', 'camp']) { const p = this.bestSpot(r, k); if (p) { g.f.push({ k, x: p.x, y: p.y, w: 0, b: 0 }); this.refit(r); } } if (i !== this.s.me) g.gov = this.focus(i); this.govern(r); }
@@ -191,7 +191,7 @@
         }
         for (const [k,v] of Object.entries(b.kit || {})) {
           a.kit ??= {};
-          a.kit[k] = (a.kit[k] || 0) + v;
+          a.kit[k] = (a.kit[k] || 0) + v; if (b.side?.[k]) this.asSide(a, k, true);
         }
         if (b.green > (a.green || 0)) a.green = b.green;
         this.drop(b);

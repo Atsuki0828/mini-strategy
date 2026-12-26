@@ -27,13 +27,21 @@
   };
   const lookup = (map, u, v) => (typeof v === 'string' ? D.find(map, u.era, v) : v || null);
 
+  /* 持ち物が複数あるときは、効果を合わせて1つにまとめる */
+  function bundle(u, v) {
+    if (!Array.isArray(v)) return lookup(D.gear, u, v) || {}; const l = v.map((n) => lookup(D.gear, u, n)).filter(Boolean); if (l.length < 2) return l[0] || {};
+    const o = { name: l.map((g) => g.name).join('・'), look: l[0].look, looks: l.map((g) => g.look), aura: Object.assign({}, ...l.map((g) => g.aura)) };
+    for (const g of l) for (const k in g) if (typeof g[k] === 'number') o[k] = k === 'ammo' || k === 'pen' ? (o[k] || 1) * g[k] : (o[k] || 0) + g[k];
+    return o;
+  }
+
   /* ユニット定義と装備の指定から、戦闘に使う値を作る */
   function resolve(spec) {
     const u = D.units[spec.key];
     if (!u) throw new Error('unknown unit ' + spec.key);
     const pick = (k) => (spec[k] !== undefined && spec[k] !== '' ? (spec[k] === '-' ? null : spec[k]) : u[k]);
     const arm = (k) => { const v = pick(k); if (!v) return null; return lookup(D.armors, u, v) || { name: v, J: LOOKS[v] || 0, weight: 0, look: v }; };
-    const gear = lookup(D.gear, u, pick('gear')) || {};
+    const gear = bundle(u, pick('gear'));
     const weapon = lookup(D.weapons, u, pick('w'));
     const veh = u.veh ? VEH[u.veh] : null;
     const bodyA = arm('body'), head = arm('head'), limb = arm('limb'), shield = arm('sh'), barding = arm('barding');

@@ -1,7 +1,7 @@
 /* 編制：組み合わせの決まり、名前、費用、解禁、訓練の始まり、持ち替え、更新、昔の兵科の引き継ぎ */
 const { test } = require('node:test'), ok = require('node:assert'), G = require('./load.js'), E = G.E, sum = G.World.sum, T = E.MUSTER;
 const gear = n => { const k = Object.keys(E.GEAR).find(k => E.GEAR[k].name === n); ok.ok(k, n); return k; };
-const tp = (kind, tr, w, b = null, p = null, body) => ({ kind, tr, body, g: [w, b, p].map(n => n && n !== '-' ? gear(n) : n) });
+const tp = (kind, tr, w, b = null, p = null, body) => ({ kind, tr, body, g: E.fitG([w, b, p].map(n => n && n !== "-" ? gear(n) : n)) });
 const mk = (era = 2, o = {}) => { const w = new G.World({ seed: 5, size: 's', ...o }); w.s.nat.forEach((n, i) => { w.grant(i, era); for (const g of E.GOODS) n.stock[g] = 5000; }); const c = w.s.nat[0].cap; w.s.reg[c].pop = 20; return { w, n: w.s.nat[0], c }; };
 const run = (w, k) => { for (let j = 0; j < k; j++) { w.s.t++; w.s.e++; w.tickTpl(0); } };
 

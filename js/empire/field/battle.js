@@ -34,9 +34,10 @@
     if (!hand || !now || now.name === w.name || !beats(w, now)) return false;
     spec.w = w.name; return true;
   }
-  function equip(spec, key, hand, ok = true) {
+  function equip(spec, key, hand, ok = true, at = 0) {
     const g = E.GEAR[key], u = D.units[spec.key], name = bare(g.name), era = g.era + 1, base = Sim.resolve(Object.assign({}, spec, { mod: {} }));
     const w = D.find(D.weapons, era, name), a = D.find(D.armors, era, name), o = D.find(D.gear, era, name);
+    if (at === 7) { if (w && w.kind === 'melee' && base.shot && !base.veh && w.J >= (base.melee?.J || 0)) { spec.side = w.name; return true; } return false; } // 副武器：射手は寄られたときに使う
     const tries = [];
     if (w && (w.kind !== 'ranged' || base.shot || hand || ok) && rearm(spec, base, w, hand)) return true;
     if (w && !base.veh && w.kind === (base.shot ? 'ranged' : 'melee')) tries.push(['w', w.name]);
@@ -49,7 +50,7 @@
       const before = measure(base), after = measure(Sim.resolve(Object.assign({}, spec, { mod: {}, [slot]: value })));
       if (after.some((v, i) => v > before[i] + 1e-6) && after[0] >= before[0] && after[2] >= before[2] && after[3] >= before[3]) { spec[slot] = value; return true; }
     }
-    if (o && !u.aura && !spec.gear) { spec.gear = o.name; return true; }
+    if (o && !u.aura) { (spec.gear ??= []).push(o.name); return true; }
     return false;
   }
 
@@ -122,12 +123,12 @@
     }
 
     /* 自分で選んだ品か、兵科に合う品か。どちらでもない飛び道具は、近接の兵には持ち替えさせない */
-    picked(a, k) { const g = E.GEAR[k]; return a.std?.[this.world.gr(a, k) + g.slot] === k || this.world.C(a.corps)?.g?.[g.slot] === k; }
+    picked(a, k) { const s = this.world.sl(a, k); return a.std?.[this.world.gr(a, k) + s] === k || this.world.C(a.corps)?.g?.[s] === k; }
     suits(a, k) { const g = E.GEAR[k]; return a.own >= 0 && this.world.fits(a.corps, this.world.unitEra(a, this.world.gr(a, k)), this.world.gr(a, k), k); }
     /* 支給品も含めて、この分隊の3割以上が持つ飛び道具。なければ null */
     armsOf(a, role, key) {
       let best = Sim.resolve({ key }).shot;
-      for (const k in a.kit || {}) { if (this.world.gr(a, k) !== role || a.kit[k] < a.u[role] * 0.3) continue; const u = { key }; if (equip(u, k, this.picked(a, k), this.suits(a, k)) && u.w) best = Sim.resolve(u).shot || best; }
+      for (const k in a.kit || {}) { if (this.world.gr(a, k) !== role || this.world.sl(a, k) === 7 || a.kit[k] < a.u[role] * 0.3) continue; const u = { key }; if (equip(u, k, this.picked(a, k), this.suits(a, k)) && u.w) best = Sim.resolve(u).shot || best; }
       return best;
     }
 
@@ -187,17 +188,18 @@
         for (const key in kit) {
           const g = E.GEAR[key];
           if (this.world.gr(a, key) !== k) continue;
-          const share = Math.min(1, kit[key] / Math.max(a.u[k], 0.1)), from = used[g.slot] || 0;
-          used[g.slot] = from + share;
-          items.push({ key, from, to: from + share, hand: this.picked(a, key), ok: this.suits(a, key) });
+          const share = Math.min(1, kit[key] / Math.max(a.u[k], 0.1)), slot = this.world.sl(a, key), from = used[slot] || 0;
+          used[slot] = from + share;
+          items.push({ key, from, to: from + share, slot, hand: this.picked(a, key), ok: this.suits(a, key) });
         }
+        items.sort((x, y) => (x.slot === 7) - (y.slot === 7) || x.slot - y.slot);
         slots(q.key, q.n, q.form, q.yaw).forEach((p, i) => {
           const u = { key: q.key, team: q.team, rank: q.rank, aim: q.aim, squad: q.id, x: q.x + p.x, z: q.z + p.z, yaw: q.yaw, weight: q.weight, morale: q.morale, mod: Object.assign({}, mod) };
           const at = (i + 0.5) / q.n;
           for (const it of items) {
-            if (at < it.from || at >= it.to || equip(u, it.key, it.hand, it.ok)) continue;
-            const g = E.GEAR[it.key];
-            for (const [from, to] of [['atk', 'power'], ['hp', 'hp'], ['speed', 'speed'], ['guard', 'guard']]) if (g[from]) u.mod[to] = (u.mod[to] || 0) + g[from];
+            if (at < it.from || at >= it.to || equip(u, it.key, it.hand, it.ok, it.slot)) continue;
+            const g = E.GEAR[it.key], part = it.slot === 7 ? E.SIDE_WEIGHT : 1;
+            for (const [from, to] of [['atk', 'power'], ['hp', 'hp'], ['speed', 'speed'], ['guard', 'guard']]) if (g[from]) u.mod[to] = (u.mod[to] || 0) + g[from] * part;
             if (g.range) u.mod.range = (u.mod.range || 0) + g.range / 4;
           }
           list.push(u);

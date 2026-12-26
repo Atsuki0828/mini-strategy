@@ -112,20 +112,20 @@
       return null;
     },
     // 同じ部位の装備は兵数まで。異なる武器の混在と一部配備に対応。
-    vacant(a,k) {
-      const g = gear[k];
+    vacant(a,k,slot=this.sl(a,k)) {
       const role = this.gr(a,k);
       let n = a.u[role];
-      for (const v in a.kit) if (this.gr(a,v) === role && gear[v].slot === g.slot) n -= a.kit[v];
+      for (const v in a.kit) if (this.gr(a,v) === role && this.sl(a,v) === slot) n -= a.kit[v];
       return Math.max(0,Math.floor(n + 1e-6));
     },
-    issue(i,id,k,qty) {
+    issue(i,id,k,qty,slot) {
       const a = this.arm(id), err = this.readyError(i,a);
       if (err) return err;
       if (!valid(k) || !Number.isInteger(qty) || !qty) return '装備を確認してください';
       const n = this.s.nat[i], count = a.kit?.[k] || 0;
       if (qty > 0) {
         // 鹵獲した装備は、自国の時代より新しくても使える
+        slot ??= this.sl(a,k); if (!(a.kit?.[k] > 0) || slot === 7) this.asSide(a,k,slot === 7);
         if (qty > this.vacant(a,k)) return '対象の兵種に空きがありません';
         if ((n.depot[k] || 0) < qty) return '在庫が足りません';
       } else if (count + qty < 0) {
@@ -135,23 +135,26 @@
       n.depot[k] = (n.depot[k] || 0) - qty;
       a.kit ??= {};
       a.kit[k] = count + qty;
-      if (!a.kit[k]) delete a.kit[k];
+      if (!a.kit[k]) { delete a.kit[k]; this.asSide(a,k,false); }
       return null;
     },
     returnKit(a) {
       const n = this.s.nat[a.own];
       for (const k in a.kit) n.depot[k] = (n.depot[k] || 0) + a.kit[k];
-      delete a.kit;
+      delete a.kit; delete a.side;
     },
+    /* その部隊が品を入れている枠。短剣や拳銃は、副武器として配ったら 7 */
+    sl(a,k) { return a.side?.[k] ? 7 : gear[k].slot; },
+    asSide(a,k,on) { if (on) (a.side ??= {})[k] = 1; else if (a.side) { delete a.side[k]; if (!Object.keys(a.side).length) delete a.side; } },
     // 戦死者の装備は失う。分割の場合は受け取り側へそのまま渡す。
     trimGear(a,to) {
       if (!a.kit) return;
       const left = {};
       for (const k of Object.keys(a.kit)) {
-        const role = this.gr(a,k), slot = role + gear[k].slot;
+        const role = this.gr(a,k), slot = role + this.sl(a,k);
         left[slot] ??= Math.max(0,Math.round(a.u[role]*10)/10);
         const move = Math.max(0,a.kit[k] - left[slot]);
-        if (to && move) { to.kit ??= {}; to.kit[k] = (to.kit[k]||0) + move; }
+        if (to && move) { to.kit ??= {}; to.kit[k] = (to.kit[k]||0) + move; if (a.side?.[k]) this.asSide(to,k,true); }
         a.kit[k] = Math.round((a.kit[k] - move)*10)/10;
         left[slot] = Math.round((left[slot] - a.kit[k])*10)/10;
         if (!a.kit[k]) delete a.kit[k];
@@ -190,12 +193,12 @@
       if (!a.u[k] || !a.kit) return stat;
       const pay = 1 - (1 - R.unpaid) * Math.min(1, (this.s.nat[a.own].unpaid || 0) * 1.5);
       // 自動戦闘中の兵数は小数。装備の効果が損耗で増幅しないよう部位別に上限を設ける。
-      const strength=Math.max(1,a.u[k]), occupied=[0,0,0];
-      for (const key in a.kit) if (this.gr(a,key) === k) occupied[gear[key].slot]+=a.kit[key];
+      const strength=Math.max(1,a.u[k]), occupied=E.SLOTS.map(()=>0);
+      for (const key in a.kit) if (this.gr(a,key) === k) occupied[this.sl(a,key)]+=a.kit[key];
       for (const key in a.kit) {
         const g = gear[key];
         if (this.gr(a,key) !== k) continue;
-        const share = pay * a.kit[key] / Math.max(occupied[g.slot],strength);
+        const slot = this.sl(a,key), share = pay * (slot === 7 ? E.SIDE_WEIGHT : 1) * a.kit[key] / Math.max(occupied[slot],strength);
         if (g.firearm) stat.firearm+=share;
         for (const attr of bonus) if (g[attr]) stat[attr] += share * g[attr];
       }
@@ -207,7 +210,7 @@
     },
     kitFee(a) {
       let fee = 0;
-      for (const k in a.kit) fee += a.kit[k]*gear[k].fee;
+      for (const k in a.kit) fee += a.kit[k]*gear[k].fee*(a.side?.[k] ? .5 : 1);
       return fee;
     },
     armyBill(i,one) {
