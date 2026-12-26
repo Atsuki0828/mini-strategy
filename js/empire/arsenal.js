@@ -27,7 +27,7 @@
       if (err) return err;
       const g=this.s.reg[r];
       const cost=this.specialistCost(i,key);
-      this.pay(i,cost); g.pop-=.25;
+      this.pay(i,cost,'train'); g.pop-=.25;
       this.fitPop(r); this.enqueue(r,key,cost);
       return null;
     },
@@ -68,7 +68,7 @@
       const error = this.forgeError(i,k,qty);
       if (error) return error;
       const n = this.s.nat[i], g = gear[k];
-      const c = this.gearCost(i,k); this.give(i,c,-qty);
+      const c = this.gearCost(i,k); this.give(i,c,-qty); this.booking(i,c,-qty,'gear');
       for (let j=0;j<qty;j++) n.forge.push({k,left:g.time,c});
       return null;
     },
@@ -76,7 +76,7 @@
       const n = this.s.nat[i];
       if (!Number.isInteger(index) || !n.forge[index]) return '生産予定がありません';
       const [job] = n.forge.splice(index,1);
-      this.give(i,job.c);
+      this.give(i,job.c); this.booking(i,job.c,1,'gear');
       return null;
     },
     tickForge(i) {

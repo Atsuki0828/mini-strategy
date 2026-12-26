@@ -3,7 +3,7 @@
   const E = G.E, M = E.MARKET, GOLD = '#d9a441', BLUE = '#3987e5', ORANGE = '#d95926', GROUPS = Object.keys(E.GROUP);
   const inGroup = k => E.GOODS.filter(g => g !== 'gold' && E.GOOD[g].group === k);
   G.marketSheets = c => {
-    const { back, ico, fmt, net } = c, W = () => c.w(), me = () => W().s.nat[W().s.me]; let tab = 'goods', lot = 20, range = 'rec', good = 'food';
+    const { back, ico, fmt, net } = c, LD = () => c.ledger, W = () => c.w(), me = () => W().s.nat[W().s.me]; let tab = 'goods', lot = 20, range = 'rec', good = 'food';
     const pc = v => Math.round(v * 100) + '%', at = e => { const y = Math.round(W().yearAt(e)); return y < 0 ? '前' + -y : '' + y; }, p2 = v => v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(1) : v.toFixed(2);
     const seg = (act, list, cur, label) => `<div class="seg" role="group" aria-label="${label}">${list.map(([k, t]) => `<button data-act="${act}" data-k="${k}" class="${String(k) === String(cur) ? 'on' : ''}" aria-pressed="${String(k) === String(cur)}">${t}</button>`).join('')}</div>`;
     const tabs = () => seg('mtab', [['goods', '市場'], ['route', '交易路'], ['money', '財政']], tab, '画面の切り替え');
@@ -11,18 +11,18 @@
     const level = g => { const n = me(), v = n.price[g] / E.GOOD[g].price; return v > 1.7 ? ['高騰', 'ng'] : v > 1.2 ? ['高い', 'ng'] : v < .7 ? ['安い', 'ok'] : ['', '']; };
     function row(g) {
       const w = W(), i = w.s.me, n = me(), name = E.GOOD[g].name, q = w.flow(i)[g] || 0, S = w.quote(i, g, -(lot || Infinity)), B = w.quote(i, g, lot || Infinity), t = n.mk?.[g] || 0, [lv, cl] = level(g), pol = w.policy(i, g), keep = n.keep[g];
-      const tag = [Math.abs(t) > .03 ? `${t > 0 ? '輸入' : '輸出'} ${net(Math.abs(t)).replace('+', '')}/年` : '', keep ? `${keep}を維持${n.kf?.[g] ? '（金か倉が足りない）' : ''}` : '', pol !== 'auto' ? M.POLICY[pol] : '', w.tight(i, g) > .05 ? `世界の${Math.round(w.tight(i, g) * 100)}%が売ってくれない` : '', w.sellers(i, g).length ? `${w.sellers(i, g).slice(0, 2).map(j => w.s.nat[j].name).join('・')}から安く買える` : '', w.barred(i, g) ? '旧大陸と接触するまで輸入不可' : ''].filter(Boolean).join('・');
+      const tag = [Math.abs(t) > .03 ? `${t > 0 ? '輸入' : '輸出'} ${net(Math.abs(t)).replace('+', '')}/年` : '', keep ? `${keep}を維持${n.kf?.[g] ? '（金か倉が足りない）' : ''}` : '', pol !== 'auto' ? M.POLICY[pol] : '', w.tight(i, g) > .05 ? `世界の${Math.round(w.tight(i, g) * 100)}%が売ってくれない` : '', w.sellers(i, g).length ? `${w.sellers(i, g).slice(0, 2).map(j => w.s.nat[j].name).join('・')}から安く買える` : '', LD().over(i, g) ? `約${LD().over(i, g)}で尽きる（主に${LD().cause(i, g)}）` : '', w.barred(i, g) ? '旧大陸と接触するまで輸入不可' : ''].filter(Boolean).join('・');
       return `<div class="quote">
         <button class="commodity" data-act="good" data-k="${g}" data-tip="res:${g}" aria-label="${name}の詳細">${ico('good|' + g)}<b>${name}</b></button>
         <div class="quantity">${fmt(n.stock[g])}<small class="${q < 0 ? 'ng' : 'ok'}">${net(q)}</small></div>
         <div class="quantity" data-tip="price:${g}">${p2(n.price[g])}${lv ? `<i class="lv ${cl}">${lv}</i>` : ''}<small>世界 ${p2(w.s.price[g] * n.infl)}</small></div>
         <button data-act="deal" data-k="${g}" data-q="-1" ${!S.n || lot && S.n < lot ? 'disabled' : ''} aria-label="${name}を${S.n}売る　金+${S.gold.toFixed(0)}">+${S.gold.toFixed(0)}</button>
         <button data-act="deal" data-k="${g}" data-q="1" ${!B.n || lot && B.n < lot ? 'disabled' : ''} aria-label="${name}を${B.n}買う　金−${B.gold.toFixed(0)}">−${B.gold.toFixed(0)}</button>
-        ${tag ? `<small class="${n.kf?.[g] ? 'ng' : ''}">${tag}</small>` : ''}</div>`;
+        ${tag ? `<small class="${n.kf?.[g] || LD().over(i, g) ? 'ng' : ''}">${tag}</small>` : ''}</div>`;
     }
     function goodsTab() {
       const w = W(), i = w.s.me, n = me(), later = E.GOODS.filter(g => g !== 'gold' && !w.unlocked(i, g));
-      return `<p class="market-note">在庫が減ると商人が輸入し、余ると輸出します（おまかせ）。品目を押すと、推移のグラフと品目ごとの方針が出ます。</p>
+      return `<p class="market-note">在庫が減ると商人が輸入し、余ると輸出します（おまかせ）。品目を押すと、どこで作られ何に使われたかの内訳、推移、方針が出ます。</p>
         <div class="marketbar">${seg('lot', [[20, '20ずつ'], [100, '100ずつ'], [0, '最大']], lot, '1回に売り買いする量')}<small data-tip="txt:通商相手が増えるほど手数料が下がり、商人が運べる量も増えます">手数料 約${pc(w.margin(i))}・商人の運ぶ量 1年${net(w.cargo(i) / 5).replace('+', '')}</small></div>
         ${GROUPS.map(k => { const l = inGroup(k).filter(g => w.unlocked(i, g)); return l.length ? `<section class="mgroup"><header><h3>${E.GROUP[k]}</h3><label data-tip="tariff">関税 <select data-tariff="${k}" aria-label="${E.GROUP[k]}の関税">${M.RATES.map(v => `<option value="${v}" ${n.tar[k] === v ? 'selected' : ''}>${v ? pc(v) : 'なし'}</option>`).join('')}</select></label></header>
           <div class="quote headings"><span>品目</span><span>在庫・年間</span><span>国内の値段</span><span>売る</span><span>買う</span></div>${l.map(row).join('')}</section>` : ''; }).join('')}
@@ -48,10 +48,11 @@
         const many = (label, l, o = {}) => { l = l.filter(s => s.data?.length > 1); if (!l.length) return ''; const m = Math.min(...l.map(s => s.data.length)); return G.chart({ label, x: x.slice(-m), at, series: l.map(s => ({ ...s, data: s.data.slice(-m) })), ...o }); }, one = (label, data, o = {}) => many(label, [{ name: label, color: o.color || GOLD, data }], o), per = R?.e.map(e => w.perStep(e)) || [], yr = l => l?.map((v, k) => v / per[k + per.length - l.length]);
         const trade = g !== 'know' && g !== 'gold';
         const ch = g === 'know' ? one('1年に得る知識', long ? H?.nat[i].know.map((v, k) => v / w.perStep(H.e[k])) : yr(R?.net.know), { zero: true }) : one('在庫', long ? H?.stock[g] : R?.stock[g], { zero: true }) + (long ? '' : one('1年の増減', yr(R?.net[g]), { zero: true, color: BLUE })) + (trade ? many('値段（1個あたりの金）', [{ name: '国内', color: ORANGE, data: long ? H?.dom?.[g] : R?.dom?.[g] }, { name: '世界', color: BLUE, data: long ? H?.price[g] : R?.price[g] }]) + (long ? '' : one('1年の貿易（上が輸入、下が輸出）', yr(R?.trade?.[g]), { zero: true, color: BLUE })) : '');
-        const use = trade && n.use[g] ? `<span>消費<b>${net(-n.use[g])}</b></span>` : '', fill = trade && n.fill[g] !== undefined && !['wood', 'stone'].includes(g) ? `<span>行き渡り<b class="${n.fill[g] < .8 ? 'ng' : 'ok'}">${pc(n.fill[g])}</b></span>` : '';
+        const fill = trade && n.fill[g] !== undefined && !['wood', 'stone'].includes(g) ? `<span>行き渡り<b class="${n.fill[g] < .8 ? 'ng' : 'ok'}">${pc(n.fill[g])}</b></span>` : '';
         const mill = Object.values(E.FAC).find(f => f.out === g && f.mill), from = Object.values(E.FAC).filter(f => f.use?.[g]).map(f => f.name), why = [mill ? `${mill.name}で、${Object.keys(mill.use).map(k => E.GOOD[k].name).join('と')}から作ります。` : '', from.length ? `${from.join('・')}の材料になります。` : ''].join('');
         return `${back(g === 'know' ? '知識の推移' : G0.name, '閉じる')}<div class="goodtabs">${keys.map(k => `<button data-act="goodpick" data-k="${k}" class="${k === g ? 'on' : ''}" aria-pressed="${k === g}" aria-label="${k === 'know' ? '知識' : E.GOOD[k].name}">${ico('good|' + k, 48)}<small>${k === 'know' ? '知識' : E.GOOD[k].name}</small></button>`).join('')}</div>
-          <div class="kpi">${g === 'know' ? '' : `<span>在庫<b>${fmt(n.stock[g])}</b></span>`}<span>1年の増減<b class="${q < 0 ? 'ng' : 'ok'}">${net(q)}</b></span>${trade ? `<span>国内の値段<b>${p2(n.price[g])}</b></span><span>世界の値段<b>${p2(w.s.price[g] * n.infl)}</b></span>` : ''}${use}${fill}</div>${why ? `<p class="market-note">${why}</p>` : ''}
+          <div class="kpi">${g === 'know' ? '' : `<span>在庫<b>${fmt(n.stock[g])}</b></span>`}<span>1年の増減<b class="${q < 0 ? 'ng' : 'ok'}">${net(q)}</b></span>${trade ? `<span>国内の値段<b>${p2(n.price[g])}</b></span><span>世界の値段<b>${p2(w.s.price[g] * n.infl)}</b></span>` : ''}${fill}</div>${why ? `<p class="market-note">${why}</p>` : ''}
+          ${LD().panel(g)}
           ${trade ? `<h3>貿易の方針</h3>${seg('mpol', Object.entries(M.POLICY), w.policy(i, g), '貿易の方針')}<div class="keepbar"><span data-tip="txt:決めた量を保つよう自動で売り買いします。決めると、おまかせより優先されます">在庫を保つ</span>${seg('keep', [[0, 'なし'], [60, '60'], [150, '150'], [300, '300'], [600, '600'], [1200, '1200']], n.keep[g] || 0, '保つ量')}</div>` : ''}
           <h3>推移</h3>${seg('goodrange', [['rec', '最近'], ['all', '全期間']], range, '期間')}${ch || '<p class="chart-empty">記録が増えるとグラフが出ます。</p>'}<div class="stack"><button data-act="sheet" data-k="${g === 'know' ? 'era' : 'market'}">${g === 'know' ? '研究を開く' : '市場を開く'}</button></div>`;
       },

@@ -80,7 +80,7 @@
     enqueue(r, key, cost) { const g = this.s.reg[r]; g.rc = (g.rc || []).slice(0, g.rq.length); while (g.rc.length < g.rq.length) g.rc.push(null); g.rq.push(key); g.rc.push(cost); }
     cancelTrain(i, r, j) {
       const g = this.s.reg[r], key = g?.rq[j]; if (!g || g.own !== i || g.occ >= 0) return '自国の地域を選んでください'; if (key === undefined) return 'この訓練は終わりました';
-      const c = g.rc?.[j] || (this.C(key) ? this.specialistCost(i, key) : this.unitCost(i, key)), n = this.s.nat[i]; for (const k in c) n.stock[k] += c[k]; g.pop += .25; g.rq.splice(j, 1); g.rc?.splice(j, 1); if (!j) g.rp = 0; return null;
+      const c = g.rc?.[j] || (this.C(key) ? this.specialistCost(i, key) : this.unitCost(i, key)), n = this.s.nat[i]; for (const k in c) n.stock[k] += c[k]; this.booking(i, c, 1, 'train'); g.pop += .25; g.rq.splice(j, 1); g.rc?.splice(j, 1); if (!j) g.rp = 0; return null;
     }
     /* 熟練度の差（熟練度1→7で約1.5倍の兵に相当） */
     vet(a) { return 1 + (a.xp || 0) * E.SUPPLY.veteran; }
@@ -111,19 +111,19 @@
       return o;
     }
     has(i, c) { const n = this.s.nat[i]; for (const k in c) if (n.stock[k] < c[k]) return false; return true; }
-    pay(i, c) { if (!this.has(i, c)) return false; const n = this.s.nat[i]; for (const k in c) n.stock[k] -= c[k]; return true; }
+    pay(i, c, why) { if (!this.has(i, c)) return false; const n = this.s.nat[i]; for (const k in c) n.stock[k] -= c[k]; this.booking(i, c, -1, why); return true; }
     give(i, c, q = 1) { const n = this.s.nat[i]; for (const k in c) if (k === 'know') this.addKnow(i, c[k] * q); else n.stock[k] += c[k] * q; }
     lack(i, c) { const n = this.s.nat[i]; return Object.keys(c).filter(k => n.stock[k] < c[k]).map(k => E.GOOD[k].name).join('・') + 'が足りません'; }
     unitCost(i, role) { const c = E.ROLE[role].cost[Math.max(E.ROLE[role].era || 0, this.gen(i, role))], o = {}; for (const k in c) o[k] = Math.round(c[k] * this.m(i, 'recruit')); return this.mix(i, o); }
     recruit(i, r, role) {
       const g = this.s.reg[r], n = this.s.nat[i]; if (g.own !== i || g.occ >= 0) return 'ここでは徴兵できません'; if (this.besieged(r)) return '包囲されているので徴兵できません'; if (!this.count(r, 'camp')) return '兵営が必要です'; if (this.gen(i, role) < 0) return `「${E.STUDY.NODE[{ cav: 'cav11', sie: 'sie10' }[role]].name}」の研究が必要です`; if (g.rq.length >= 6) return '訓練待ちがいっぱいです'; if (this.army(i) >= this.cap(i)) return `兵力上限です（${this.cap(i) * E.MEN}名）。兵営か領土を増やしましょう`; if (g.pop < 2) return '人口が足りません';
-      const c = this.unitCost(i, role); if (!this.pay(i, c)) return this.lack(i, c); g.pop -= .25; this.fitPop(r); this.enqueue(r, role, c); return null;
+      const c = this.unitCost(i, role); if (!this.pay(i, c, 'train')) return this.lack(i, c); g.pop -= .25; this.fitPop(r); this.enqueue(r, role, c); return null;
     }
     settleCost(i, r) { const k = this.regsOf[i].length - 1 + this.s.reg.filter(g => g.set && g.set.by === i).length, f = (1 + .3 * k) * (1 + .12 * this.s.reg[r].wild); return { food: Math.round(42 * f), wood: Math.round(32 * f), gold: Math.round(11 * f) }; }
     settle(i, r) {
       const g = this.s.reg[r]; if (g.own >= 0) return '他国の土地です'; if (g.set) return g.set.by === i ? '入植中です' : `${this.s.nat[g.set.by].name}が入植中です`; const b = this.map.regs[r].adj.find(a => this.s.reg[a.id].own === i && this.s.reg[a.id].occ < 0 && !this.besieged(a.id) && this.cross(i, a)); if (!b) { const x = this.map.regs[r].adj.find(a => this.s.reg[a.id].own === i); return x ? (x.ocean ? '大洋を渡る入植は火薬時代からできます' : '海を渡る入植は古代からできます') : '自国と隣り合っていません'; }
       if (this.at(r).some(a => a.own >= 0 && !this.friendly(i, a.own))) return '他国の部隊が確保しています'; const src = this.s.reg[b.id]; if (src.pop < 3) return `${this.rname(b.id)}の人口が足りません（3以上）`;
-      const c = this.settleCost(i, r); if (!this.pay(i, c)) return this.lack(i, c); src.pop -= .8; this.fitPop(b.id); g.set = { by: i, left: 40 + g.wild * 6, tot: 40 + g.wild * 6 }; return null;
+      const c = this.settleCost(i, r); if (!this.pay(i, c, 'settle')) return this.lack(i, c); src.pop -= .8; this.fitPop(b.id); g.set = { by: i, left: 40 + g.wild * 6, tot: 40 + g.wild * 6 }; return null;
     }
     take(r, i, ctl, un = 0) { const g = this.s.reg[r]; for (const a of this.at(r)) if (a.own < 0 && !a.bat) this.drop(a); g.own = i; g.un = un; g.ut = 0; g.reb = 0; g.occ = -1; g.ctl = ctl; g.set = null; g.siege = null; g.rq = []; g.rp = 0; g.wild = 0; for (const f of g.f) f.w = 0; g.gov = i === this.s.me ? (this.s.nat[i].cap === r ? null : 'bal') : this.focus(i); this.recalc(); this.refit(r); this.seedFarm(r); this.govern(r); this.ev.push({ type: 'land', r }); }
 
@@ -153,7 +153,7 @@
     quote(i, g, q) { const s = this.s, n = s.nat[i], p = s.price[g], a = n.stock[g], b = n.stock.gold; this.bulk(i, g, q); const o = { n: Math.round(Math.abs(n.stock[g] - a)), gold: Math.abs(n.stock.gold - b) }; s.price[g] = p; n.stock[g] = a; n.stock.gold = b; return o; }
 
     /* 収支（毎刻）：生産と消費に、維持の自動売買の平均を足したもの */
-    flow(i) { const n = this.s.nat[i], o = { ...(n.net || {}) }; for (const k in n.mk || {}) o[k] = (o[k] || 0) + n.mk[k]; return o; }
+    flow(i) { const n = this.s.nat[i], o = { ...(n.net || {}) }; for (const k in n.mk || {}) o[k] = (o[k] || 0) + n.mk[k]; for (const k in n.lx || {}) o[k] = (o[k] || 0) - n.lx[k]; return o; }
     knowPrice(i) { return Math.round(E.KNOW_PRICE * (1 + .7 * this.s.nat[i].era) * this.s.nat[i].infl * (this.s.nat[i].kp || 1) * (1 + this.margin(i))); }
     knowLot(i) { return Math.round(E.KNOW_LOT * Math.pow(1 + this.s.nat[i].era, 1.3)); }
     buyKnow(i) { const c = this.knowPrice(i), n = this.s.nat[i]; if (n.stock.gold < c) return '金が足りません'; n.stock.gold -= c; this.addKnow(i, this.knowLot(i)); n.kp = (n.kp || 1) * E.KNOW_UP; return null; }
@@ -414,8 +414,8 @@
     // ---- 1刻 ----------------------------------------------------------
     tick() {
       const s = this.s; if (s.over) return; this.routes(); s.t++; s.acc = (s.acc || 0) + (this.slow() ? .25 : 1); const econ = s.acc >= 1 - 1e-9; if (econ) { s.acc -= 1; s.e = (s.e || 0) + 1; }
-      if (econ) { for (let i = 0; i < s.nat.length; i++) if (!s.nat[i].dead) { this.tickNation(i); if (s.over) return; }
-        for (let r = 0; r < s.reg.length; r++) this.tickRegion(r); this.tickDeals(); }
+      if (econ) this.mark_('other'); if (econ) { for (let i = 0; i < s.nat.length; i++) if (!s.nat[i].dead) { this.tickNation(i); if (s.over) return; }
+        for (let r = 0; r < s.reg.length; r++) this.tickRegion(r); this.tickDeals(); this.mark_('trade'); }
       for (const a of [...s.arm]) if (a.own >= 0 && s.arm.includes(a)) this.tickArmy(a); if (s.div.length) this.tickDivs(); for (const b of [...s.bat]) if (!b.hold && b.born !== s.t) this.tickBattle(b); for (let r = 0; r < s.reg.length; r++) if (s.war.length) this.tickSiege(r);
       if (econ) for (const g of E.GOODS) s.price[g] += (E.GOOD[g].price - s.price[g]) * E.MARKET.DRIFT;
       s.offer = s.offer.filter(o => { if (o.until > s.t) return true; if (o.type === 'call') { s.offer = s.offer.filter(x => x !== o); this.rel(s.me, o.from, -20); } return false; });
@@ -424,14 +424,14 @@
       if (econ) this.record(); if (s.t % 12 === 0) this.warTick(); if (econ && s.e % 10 === 0) this.checkEnd();
     }
     tickNation(i) {
-      const n = this.s.nat[i], o = n.net = this.income(i, 1), d = i === this.s.me ? 1 : E.DIFF[this.s.diff].ai; this.addKnow(i, o.know * d); if (this.s.over) return; for (const k in o) if (k !== 'know') n.stock[k] = k === 'gold' ? n.stock[k] + (o[k] > 0 ? o[k] * d : o[k]) : Math.max(0, n.stock[k] + (o[k] > 0 ? o[k] * d : o[k]));
-      this.tickMarket(i);
-      this.tickForge(i); this.tickTpl(i); this.autoKit(i); this.luxUse(i); this.reinforce(i); n.hungry = n.stock.food <= 0 && o.food < 0 ? n.hungry + 1 : 0; if (n.hungry === 1 && i === this.s.me) this.note('食料が尽きました。人口と兵が減っていきます', { bad: 1 });
-      const lim = this.storeLimit(i); for (const g of E.GOODS) if (g !== 'gold' && n.stock[g] > lim) n.stock[g] = lim; n.lim = lim;
+      const mine = i === this.s.me; if (mine) this.mark_('trade'); const n = this.s.nat[i], o = n.net = this.income(i, 1), d = i === this.s.me ? 1 : E.DIFF[this.s.diff].ai; this.addKnow(i, o.know * d); if (this.s.over) return; for (const k in o) if (k !== 'know') n.stock[k] = k === 'gold' ? n.stock[k] + (o[k] > 0 ? o[k] * d : o[k]) : Math.max(0, n.stock[k] + (o[k] > 0 ? o[k] * d : o[k]));
+      if (mine) this.mark_('flow'); this.tickMarket(i); if (mine) this.mark_('trade');
+      this.tickForge(i); this.tickTpl(i); this.autoKit(i); if (mine) this.mark_('gear'); this.luxUse(i); if (mine) this.mark_('lux'); this.reinforce(i); n.hungry = n.stock.food <= 0 && o.food < 0 ? n.hungry + 1 : 0; if (n.hungry === 1 && i === this.s.me) this.note('食料が尽きました。人口と兵が減っていきます', { bad: 1 });
+      const lim = this.storeLimit(i); for (const g of E.GOODS) if (g !== 'gold' && n.stock[g] > lim) n.stock[g] = lim; n.lim = lim; if (mine) this.mark_('spill');
       this.tickGoals(i); if (this.s.over) return; n.ww = clamp(n.ww + (this.inWar(i) ? .03 : -.06), 0, 60); for (const j in n.gifts) if ((n.gifts[j] -= .006) <= 0) delete n.gifts[j]; if (this.s.e % 25 === 0) for (const j in n.since) if (!n.trade[j] && !(n.nap[j] > this.s.t) && !n.ally[j]) delete n.since[j]; n.threat = Math.max(0, n.threat - .02); if (n.kp > 1) n.kp = Math.max(1, n.kp - (n.kp - 1) * .004); if (n.trust < 70) n.trust += .012;
       // 「維持」の自動売買。売買量は平均して収支（flow）に入れ、金が足りず買えなかったら印を付ける
       const mk = n.mk || (n.mk = {}), kf = n.kf || (n.kf = {}); for (const k in mk) { mk[k] *= .96; if (Math.abs(mk[k]) < 1e-4) delete mk[k]; }
-      for (const g in n.keep) { const want = n.keep[g]; if (!want) { delete kf[g]; continue; } if (this.s.e % 5 === i % 5 && this.unlocked(i, g)) { const q = n.stock[g], g0 = n.stock.gold; let amt = 0; if (q < want - 5) amt = Math.max(0, Math.min(10, want - q, this.storeLimit(i)-q)); else if (q > want + 15) amt = -Math.min(10, q - want); if (amt) { const e = this.deal(i, g, amt); kf[g] = !!e && amt > 0; if (!e) { mk[g] = (mk[g] || 0) + amt * .04; mk.gold = (mk.gold || 0) + (n.stock.gold - g0) * .04; } } else kf[g] = false; } }
+      for (const g in n.keep) { const want = n.keep[g]; if (!want) { delete kf[g]; continue; } if (this.s.e % 5 === i % 5 && this.unlocked(i, g)) { const q = n.stock[g], g0 = n.stock.gold; let amt = 0; if (q < want - 5) amt = Math.max(0, Math.min(10, want - q, this.storeLimit(i)-q)); else if (q > want + 15) amt = -Math.min(10, q - want); if (amt) { const e = this.deal(i, g, amt); kf[g] = !!e && amt > 0; if (!e) { mk[g] = (mk[g] || 0) + amt * .04; mk.gold = (mk.gold || 0) + (n.stock.gold - g0) * .04; } } else kf[g] = false; } } if (mine) { this.mark_('trade'); this.turnLedger(); }
       if (this.s.e % 25 === 0) n.rel.forEach((v, j) => { if (j > i && !this.s.nat[j].dead) { let t = 0; const b = this.s.nat[j]; if (n.trade[j]) t += 18; if (n.emb[j] || b.emb[i]) t -= n.emb[j]?.all || b.emb[i]?.all ? 20 : 10; if (this.map.regs && (this.s.reg.some(g => g.post === i && g.own === j || g.post === j && g.own === i))) t += 3; t -= Math.max(0, Object.values(n.tar).reduce((a, v) => a + v, 0) + Object.values(b.tar).reduce((a, v) => a + v, 0) - 1.2) * 8; if (this.border(i, j)) t -= 16; t -= (this.type(i).war + this.type(j).war - 1.9) * 7; if (n.since[j] !== undefined) t += Math.min(12, this.bond(i, j) / 70); t += (this.m(i, 'dip') + this.m(j, 'dip') - 2) * 9; if (n.nap[j] > this.s.t) t += 8; if (n.ally[j]) t += 45; if (n.lord === j || b.lord === i) t += 25; t -= Math.min(45, n.threat * .6 + b.threat * .6); if (this.hos[i][j]) t = -90; const mn = Math.max(this.menace(i), this.menace(j)); if (mn > .7 && !this.friendly(i, j)) t -= Math.min(36, (mn - .6) * 60); this.rel(i, j, Math.sign(t - v) * Math.min(1.5, Math.abs(t - v))); } });
     }
     tickRegion(r) {
@@ -446,8 +446,8 @@
     }
     /* 娯楽品の消費。種類があるほど満足しやすい。n.lux は満たされた割合 */
     luxUse(i) {
-      const n = this.s.nat[i], need = this.popOf(i) * E.LUX_NEED[n.era], keep = this.luxKeep(i), ks = E.LUX.filter(k => this.unlocked(i, k) && n.stock[k] > keep[k]); n.luxKinds = ks.length; if (need <= 0) { n.lux = 1; return; }
-      let left = need; for (let pass = 0; pass < 2 && left > 1e-6; pass++) { const l = ks.filter(k => n.stock[k] > keep[k]); if (!l.length) break; const each = left / l.length; for (const k of l) { const t = Math.min(each, n.stock[k] - keep[k]); n.stock[k] -= t; left -= t; } }
+      const n = this.s.nat[i], need = this.popOf(i) * E.LUX_NEED[n.era], keep = this.luxKeep(i), ks = E.LUX.filter(k => this.unlocked(i, k) && n.stock[k] > keep[k]); n.luxKinds = ks.length; n.lx = {}; if (need <= 0) { n.lux = 1; return; }
+      let left = need; for (let pass = 0; pass < 2 && left > 1e-6; pass++) { const l = ks.filter(k => n.stock[k] > keep[k]); if (!l.length) break; const each = left / l.length; for (const k of l) { const t = Math.min(each, n.stock[k] - keep[k]); n.stock[k] -= t; n.lx[k] = (n.lx[k] || 0) + t; left -= t; } }
       n.lux = clamp(1 - left / need, 0, 1); n.luxNeed = need;
     }
     /* 娯楽品のうち、次の時代や博覧会のために取っておく量。これより多い分だけ住民が使う */

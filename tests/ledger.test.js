@@ -1,0 +1,11 @@
+/* 収支の内訳：いまの収支と一致し、実績は在庫の動きと合う */
+const { test } = require('node:test'), ok = require('node:assert'), G = require('./load.js'), E = G.E;
+const play = (seed, n) => { const w = new G.World({ seed, size: 's' }); for (let k = 0; k < n && !w.s.over; k++) { w.tick(); if (k % 6 === 0) G.empireAI(w, w.s.me); } return w; };
+test('内訳の合計は、その品の1年の増減と一致する', () => { for (const [seed, n] of [[3, 300], [5, 3000], [8, 7000]]) { const w = play(seed, n), i = w.s.me, x = w.s.nat[i]; x.net = w.income(i, 1); const f = w.flow(i); for (const g of [...E.GOODS, 'know']) { if (g !== 'know' && !w.unlocked(i, g)) continue; const b = w.breakdown(i, g), q = f[g] || 0; ok.ok(Math.abs(b.sum - q) < Math.max(.02, Math.abs(q) * .02), `${seed} ${g} 内訳${b.sum} 収支${q}`); for (const r of [...b.in, ...b.out]) { ok.ok(r.v > 0); if (r.sub.length) ok.ok(Math.abs(r.sub.reduce((a, s) => a + s[1], 0) - r.v) < 1e-6); } } } });
+test('実績は在庫の動きと合い、建設・訓練・装備が分かれて出る。取り消すと元に戻る', () => {
+  const w = new G.World({ seed: 7, size: 's' }), i = w.s.me, n = w.s.nat[i], r = n.cap; w.tick(); w.grant(i, 2); for (const g of E.GOODS) n.stock[g] = 300; w.tick(); const L = w.s.led; L.b = [{ e: 0, n: 0, c: {} }]; L.at = { ...n.stock }; const s0 = { ...n.stock }; w.s.reg[r].pop = 20;
+  const p = w.bestSpot(r, 'farm'), cost = w.facCost(i, r, 'farm'); ok.equal(w.build(i, r, 'farm', p.x, p.y), null); ok.equal(w.recruit(i, r, 'inf'), null); const k = Object.keys(E.GEAR).find(k => w.gearOpen(i, k) && !w.forgeError(i, k, 1)); ok.equal(w.produce(i, k, 1), null);
+  const c = L.b[0].c; ok.ok(c.build && c.train && c.gear); for (const g in cost) ok.ok(Math.abs(c.build[g] + cost[g]) < 1e-9); w.cancelForge(i, n.forge.length - 1); w.cancelTrain(i, r, w.s.reg[r].rq.length - 1); for (const q of ['gear', 'train']) for (const g in c[q]) ok.ok(Math.abs(c[q][g]) < 1e-9);
+  for (let q = 0; q < 60; q++) w.tick(); w.mark_('other'); for (const g of E.GOODS) { let v = 0; for (const b of L.b) for (const q in b.c) v += b.c[q][g] || 0; ok.ok(Math.abs(v - (n.stock[g] - s0[g])) < .2, `${g} ${v} ${n.stock[g] - s0[g]}`); }
+});
+test('実績はセーブに残り、無いセーブでも読み込める', () => { const w = play(4, 200), v = w.save(); ok.ok(v.state.led); delete v.state.led; const l = new G.World({ save: v }); l.tick(); l.tick(); ok.ok(l.s.led); ok.ok(Number.isFinite(l.actual('food').all)); });

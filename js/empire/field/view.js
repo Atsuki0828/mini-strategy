@@ -16,6 +16,31 @@
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4;
     return t;
   }
+  /* 弾の形。+z が進む向き、中心は重心 */
+  const MAXSTUCK = 260, STICK = { bow: 1, longbow: 1, crossbow: 1, javelin: 1, axe: 1 }, BACK = { arrow: 0.3, bolt: 0.14, javelin: 0.62, axe: 0.1 };
+  function missileOf(p) {
+    const w = p.w, s = w.shape;
+    if (s === 'bow' || s === 'longbow') return 'arrow'; if (s === 'crossbow') return 'bolt'; if (s === 'javelin' || s === 'axe' || s === 'grenade') return s; if (s === 'sling') return 'stone';
+    if (w.type === 'fire') return 'fire'; if (/ロケット|火箭/.test(w.name || '')) return 'rocket'; if (/大矢|バリスタ/.test(w.name || '')) return 'javelin'; if (/石/.test(w.name || '')) return 'stone2';
+    if (w.type === 'bullet' && p.J <= 20000 && !p.lob) return 'bullet'; return w.era >= 5 || w.tnt > 2 ? 'shell' : 'ball';
+  }
+  function missiles(scene, max, only) {
+    const paint = (g, hex) => { g = g.index ? g.toNonIndexed() : g; const c = new T.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3); g.setAttribute('color', new T.BufferAttribute(a, 3)); return g; };
+    const join = (l) => { const o = new T.BufferGeometry(); for (const k of ['position', 'normal', 'color']) { const a = l.map((g) => g.attributes[k].array), v = new Float32Array(a.reduce((x, y) => x + y.length, 0)); let i = 0; for (const x of a) { v.set(x, i); i += x.length; } o.setAttribute(k, new T.BufferAttribute(v, 3)); } return o; };
+    const rod = (r, len, z, hex, r2 = r) => paint(new T.CylinderGeometry(r2, r, len, 6).rotateX(Math.PI / 2).translate(0, 0, z), hex), tip = (r, len, z, hex) => paint(new T.ConeGeometry(r, len, 5).rotateX(Math.PI / 2).translate(0, 0, z), hex);
+    const vane = (len, h, z, hex, n = 3) => Array.from({ length: n }, (_, i) => paint(new T.BoxGeometry(0.004, h, len).translate(0, h / 2, z).rotateZ(i * Math.PI * 2 / n), hex)), ball = (r, hex, d = 1) => paint(new T.IcosahedronGeometry(r, d), hex);
+    const wood = 0x8a6239, iron = 0xb9c0c8, MAKE = {
+      arrow: () => [rod(0.011, 0.72, 0, wood), tip(0.026, 0.09, 0.4, iron), ...vane(0.15, 0.05, -0.28, 0xe9e2d0)], bolt: () => [rod(0.016, 0.36, 0, wood), tip(0.03, 0.08, 0.22, iron), ...vane(0.1, 0.045, -0.13, 0xb98d5a, 2)],
+      javelin: () => [rod(0.02, 1.5, -0.1, wood), tip(0.045, 0.24, 0.76, iron), rod(0.026, 0.14, 0.05, 0x5a3a22)], stone: () => [ball(0.06, 0x9a948a, 0)], stone2: () => [ball(0.32, 0x8c867c, 1)],
+      axe: () => [paint(new T.BoxGeometry(0.03, 0.55, 0.04).translate(0, -0.1, 0), wood), paint(new T.BoxGeometry(0.02, 0.2, 0.2).translate(0, 0.12, 0.08), iron)], grenade: () => [ball(0.075, 0x3d4433, 1), rod(0.018, 0.14, -0.1, wood)],
+      ball: () => [ball(0.14, 0x2b2c30, 2)], shell: () => [rod(0.1, 0.34, -0.08, 0x6d6a4d), tip(0.1, 0.26, 0.22, 0xb08a45), rod(0.104, 0.05, -0.2, 0xb87a3a)], rocket: () => [rod(0.09, 0.8, 0, 0x6a7050), tip(0.09, 0.24, 0.52, 0x9c3a24), ...vane(0.24, 0.16, -0.32, 0x4c5238, 4), tip(0.07, 0.5, -0.65, 0xffb040).rotateZ(0)],
+      bullet: () => [rod(0.018, 1.1, -0.5, 0xffe49a, 0.03)], fire: () => [ball(0.22, 0xff8a2a, 1), tip(0.2, 0.7, -0.3, 0xffc24a)],
+    };
+    const o = {}, lit = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.1 }), glow = new T.MeshBasicMaterial({ vertexColors: true });
+    for (const k of only || Object.keys(MAKE)) { const m = o[k] = new T.InstancedMesh(join(MAKE[k]()), k === 'bullet' || k === 'fire' ? glow : lit, max); m.frustumCulled = false; m.count = 0; scene.add(m); }
+    return o;
+  }
+
   /* assets/empire/battle/ に絵があれば地面と木に使う。list.js に 'battle/名前' がある物だけ読み込む */
   const TEX = {};
   function tex(name, ext = 'jpg') {
@@ -69,8 +94,7 @@
       s.add(this.sun, this.sun.target);
       this.land = new T.Group(); s.add(this.land);
       this.flags = new T.Group(); s.add(this.flags);
-      this.shots = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial(), MAXSHOT);
-      this.shots.frustumCulled = false; this.shots.count = 0; s.add(this.shots);
+      this.shots = missiles(s, MAXSHOT); this.stuck = missiles(s, MAXSTUCK, ['arrow', 'bolt', 'javelin', 'axe']); this.pins = [];
       this.rings = new T.InstancedMesh(new T.RingGeometry(0.62, 0.84, 20).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0.85, depthWrite: false }), MAXRING);
       this.rings.frustumCulled = false; this.rings.count = 0; s.add(this.rings);
       this.mark = new T.Mesh(new T.RingGeometry(0.9, 1.25, 28).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0x55ff99, depthTest: false, transparent: true }));
@@ -106,7 +130,7 @@
     }
     clear() {
       for (const e of this.effects) { this.scene.remove(e.m); if (e.own) e.m.material.dispose(); }
-      this.effects.length = 0; this.shots.count = 0; this.rings.count = 0; this.time = 0;
+      this.effects.length = 0; this.pins.length = 0; for (const l of [this.shots, this.stuck]) for (const k in l) l[k].count = 0; this.rings.count = 0; this.time = 0;
       for (const s of [...this.flags.children]) { this.flags.remove(s); s.material.map.dispose(); s.material.dispose(); }
       this.flag = [];
       for (const m of [...this.land.children]) { this.land.remove(m); m.geometry.dispose(); m.material.dispose(); if (m.dispose) m.dispose(); }
@@ -325,11 +349,12 @@
       m.position.set(x, y, z); m.scale.setScalar(size * 0.3); this.scene.add(m); this.effects.push({ m, own: true, size, life, t: 0, grow });
     }
     spawn(e) {
-      if (e.type === 'boom') { this.puff(e.x, 0.6, e.z, 0xffa030, e.size * 0.45, 0.35); this.puff(e.x, 1, e.z, 0x6a6258, e.size * 0.6, 1.6, 1.2); return; }
+      if (e.type === 'boom') { this.puff(e.x, 0.6 + (e.y || 0), e.z, 0xffa030, e.size * 0.45, 0.35); this.puff(e.x, 1, e.z, 0x6a6258, e.size * 0.6, 1.6, 1.2); return; }
       if (e.type === 'fire') { const f = this.b.sim.f[e.by]; if (f.shot && f.shot.shape !== 'bow' && f.shot.J > 400 && !e.coax) this.puff(e.x + Math.sin(f.aim) * f.radius * 2, 1.5, e.z + Math.cos(f.aim) * f.radius * 2, e.big ? 0xffc060 : 0xd8d2c4, e.big ? 1.4 : 0.35, e.big ? 0.5 : 0.3); return; }
+      if (e.shape) { this.pin(e); if (e.type === 'ground' && !STICK[e.shape] && this.effects.length < 90) this.puff(e.x, 0.12, e.z, 0x8d7c5c, 0.3, 0.45, 0.4); }
       if (this.effects.length > 160 || !this.sparkMat[e.type]) return;
       for (let i = 0; i < 2; i++) {
-        const m = new T.Mesh(this.sparkGeo, this.sparkMat[e.type]); m.position.set(e.x, 1.35, e.z); this.scene.add(m);
+        const m = new T.Mesh(this.sparkGeo, this.sparkMat[e.type]); m.position.set(e.x, e.y ?? 1.35, e.z); this.scene.add(m);
         this.effects.push({ m, spark: true, t: 0, life: 0.45, v: new T.Vector3((Math.random() - 0.5) * 6, Math.random() * 4, (Math.random() - 0.5) * 6) });
       }
     }
@@ -343,25 +368,37 @@
         if (k >= 1) { this.scene.remove(e.m); if (e.own) { e.m.material.dispose(); if (e.ring) e.m.geometry.dispose(); } this.effects.splice(i, 1); }
       }
     }
+    /* 飛んでいる弾。計算と同じ位置と向きで描くので、見た目と当たりがずれない */
     drawShots() {
-      let n = 0;
-      const d = this.dummy;
+      const d = this.dummy, n = {}, at = this.camera.position;
+      for (const k in this.shots) n[k] = 0;
       for (const p of this.b.sim.shots) {
-        if (n >= MAXSHOT) break;
-        const u = p.t / p.dur, len = Math.hypot(p.x - p.x0, p.z - p.z0), arc = p.lob ? len * 0.25 : len * 0.03;
-        const at = (k) => [p.x0 + (p.x - p.x0) * k, 1.4 + Math.sin(Math.PI * k) * arc, p.z0 + (p.z - p.z0) * k];
-        const a = at(u), c = at(Math.min(1, u + 0.02));
-        d.position.set(a[0], a[1], a[2]); d.lookAt(c[0], c[1], c[2]);
-        const heavy = p.lob || p.J > 20000, bullet = p.w.type === 'bullet' && !heavy;
-        if (p.w.type === 'fire') { d.scale.set(0.35, 0.35, 0.9); this.tint.setHex(0xff7a1a); }
-        else if (heavy) { const s = p.J > 1e6 ? 0.55 : 0.3; d.scale.set(s, s, s * 1.3); this.tint.setHex(0x26221e); }
-        else if (bullet) { d.scale.set(0.05, 0.05, 1.6); this.tint.setHex(0xffe79a); }
-        else { d.scale.set(0.05, 0.05, p.w.shape === 'javelin' ? 1.6 : p.w.shape === 'sling' ? 0.12 : 0.85); this.tint.setHex(0x4a3320); }
-        const far = Math.max(1, Math.min(7, this.camera.position.distanceTo(d.position) / 45));
-        d.scale.x *= far; d.scale.y *= far; d.scale.z *= Math.sqrt(far);
-        d.updateMatrix(); this.shots.setMatrixAt(n, d.matrix); this.shots.setColorAt(n, this.tint); n++;
+        const k = missileOf(p), m = this.shots[k]; if (n[k] >= MAXSHOT) continue;
+        d.position.set(p.x, p.y, p.z); d.lookAt(p.x + p.vx, p.y + p.vy, p.z + p.vz);
+        if (k === 'axe' || k === 'grenade') d.rotateX(p.t * 14);
+        const far = Math.max(1, Math.min(3.2, at.distanceTo(d.position) / 45)), size = k === 'ball' || k === 'shell' ? Math.max(0.6, Math.min(2.2, Math.pow(p.J / 60000, 0.2))) : 1;
+        d.scale.set(size * far, size * far, size * Math.sqrt(far)); d.updateMatrix(); m.setMatrixAt(n[k]++, d.matrix);
       }
-      this.shots.count = n; this.shots.instanceMatrix.needsUpdate = true; if (this.shots.instanceColor) this.shots.instanceColor.needsUpdate = true;
+      for (const k in this.shots) { const m = this.shots[k]; m.count = n[k]; if (n[k]) m.instanceMatrix.needsUpdate = true; }
+    }
+    /* 地面や体に刺さった矢・投槍 */
+    pin(e) {
+      const k = missileOf({ w: { shape: e.shape } }); if (!this.stuck[k] || e.type === 'block') return;
+      const l = Math.hypot(e.vx, e.vy, e.vz) || 1, o = e.type === 'hit' ? this.b.sim.f[e.to] : null, p = { k, t: 0, o: o || null, dx: e.vx / l, dy: e.vy / l, dz: e.vz / l, x: e.x, y: e.y, z: e.z };
+      if (o) { // 体に刺さった矢は、その兵と一緒に動く
+        if (o.hp <= 0 || o.veh) return; const c = Math.cos(o.yaw), s = Math.sin(o.yaw), turn = (x, z) => [x * c - z * s, x * s + z * c];
+        const r = Math.hypot(e.x - o.x, e.z - o.z) || 1, in_ = Math.min(1, 0.2 / r); [p.x, p.z] = turn((e.x - o.x) * in_, (e.z - o.z) * in_); [p.dx, p.dz] = turn(p.dx, p.dz);
+      }
+      this.pins.push(p); if (this.pins.length > MAXSTUCK) this.pins.shift();
+    }
+    drawPins(dt) {
+      if (!this.pins.length && !this.pinned) return; const d = this.dummy, n = {}; for (const k in this.stuck) n[k] = 0;
+      this.pins = this.pins.filter((p) => { p.t += dt; return p.o ? p.o.hp > 0 && p.t < 20 : p.t < 90; }); this.pinned = this.pins.length;
+      for (const p of this.pins) {
+        let { x, y, z, dx, dy, dz } = p; if (p.o) { const c = Math.cos(p.o.yaw), s = Math.sin(p.o.yaw), turn = (a, b) => [a * c + b * s, b * c - a * s]; [x, z] = turn(x, z); [dx, dz] = turn(dx, dz); x += p.o.x; z += p.o.z; }
+        const back = BACK[p.k]; d.position.set(x - dx * back, y - dy * back, z - dz * back); d.lookAt(x + dx, y + dy, z + dz); d.scale.set(1, 1, 1); d.updateMatrix(); this.stuck[p.k].setMatrixAt(n[p.k]++, d.matrix);
+      }
+      for (const k in this.stuck) { this.stuck[k].count = n[k]; this.stuck[k].instanceMatrix.needsUpdate = true; }
     }
 
     /* selected: 選んでいる分隊番号の集合。dt: 進んだ戦闘の時間 */
@@ -380,7 +417,7 @@
       this.renderer.shadowMap.enabled = this.sun.castShadow = f.length <= 260;
       for (const e of b.fx.splice(0)) this.spawn(e);
       this.animate(real);
-      this.drawShots();
+      this.drawShots(); this.drawPins(dt);
       let n = 0;
       const d = this.dummy, size = Math.max(1, this.cam.dist / 130);
       for (const u of f) {

@@ -73,9 +73,9 @@
     facCost(i, r, k) { const g = this.s.reg[r], n = this.s.nat[i], c = E.FAC[k].cost, o = {}, q = E.FAC_ERA[n.era] * (1 + E.FAC_MORE * this.count(r, k, false)) * (1 + .02 * this.regsOf[i].length) * this.m(i, 'build'); for (const x in c) o[x] = Math.max(1, Math.round(c[x] * q)); return this.mix(i, o); },
     build(i, r, k, x, y) {
       const e = this.facError(i, r, k) || this.spotError(r, x, y); if (e) return e; if (E.FAC[k].aff && this.aff(r, k, x, y) <= 0) return k === 'spec' ? '鉱脈・農園のマスに建ててください' : 'このマスでは働けません';
-      const c = this.facCost(i, r, k); if (!this.pay(i, c)) return this.lack(i, c); const g = this.s.reg[r]; g.f.push({ k, x, y, w: 0, b: E.FAC[k].time, c }); this.refit(r); return null;
+      const c = this.facCost(i, r, k); if (!this.pay(i, c, 'build')) return this.lack(i, c); const g = this.s.reg[r]; g.f.push({ k, x, y, w: 0, b: E.FAC[k].time, c }); this.refit(r); return null;
     },
-    demolish(i, r, j) { const g = this.s.reg[r]; if (g.own !== i || g.occ >= 0) return '自国の土地ではありません'; const f = g.f[j]; if (!f) return 'ありません'; if (f.b > 0 && f.c) for (const x in f.c) this.s.nat[i].stock[x] += f.c[x]; /* 建設中なら払った分を返す */ g.f.splice(j, 1); this.refit(r); return null; },
+    demolish(i, r, j) { const g = this.s.reg[r]; if (g.own !== i || g.occ >= 0) return '自国の土地ではありません'; const f = g.f[j]; if (!f) return 'ありません'; if (f.b > 0 && f.c) for (const x in f.c) this.s.nat[i].stock[x] += f.c[x], this.booking(i, { [x]: f.c[x] }, 1, 'build'); /* 建設中なら払った分を返す */ g.f.splice(j, 1); this.refit(r); return null; },
     /* 働き手を d 人増やす（減らすなら負） */
     work(i, r, j, d) {
       const g = this.s.reg[r], f = g.f[j]; if (g.own !== i || g.occ >= 0) return '自国の土地ではありません'; if (!f) return 'ありません'; if (f.b) return '建設中です'; const S = E.FAC[f.k].slots;

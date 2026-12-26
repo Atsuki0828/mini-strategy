@@ -49,7 +49,7 @@
       for (const a of this.s.arm) { if (a.own !== i || a.norein || a.bat || a.path.length || this.ctrl(a.r) !== i || this.besieged(a.r) || !a.pk) continue; const g = this.s.reg[a.r]; if (g.pop < 2 || this.army(i) >= this.cap(i)) continue;
         const k = E.ROLES.filter(k => (a.pk[k] || 0) - a.u[k] > .05 && (a.corps || this.gen(i, k) >= 0)).sort((x, y) => (a.pk[y] - a.u[y]) - (a.pk[x] - a.u[x]))[0]; if (!k) continue;
         const add = Math.min(1, Math.round((a.pk[k] - a.u[k])*10)/10); // 1回に最大10名、費用は人数に比例
-        const c = a.corps ? this.specialistCost(i,a.corps) : this.unitCost(i, k); for (const x in c) c[x] = Math.ceil(c[x] * R.cost * add); if (!this.pay(i, c)) continue; const t = sum(a.u); a.u[k] = Math.round((a.u[k] + add)*10)/10; a.xp = ((a.xp || 0) * t + this.startXp(a.corps) * add) / (t + add); a.mor = (a.mor * t + .7*add) / (t + add); g.pop -= .2*add; this.fitPop(a.r); }
+        const c = a.corps ? this.specialistCost(i,a.corps) : this.unitCost(i, k); for (const x in c) c[x] = Math.ceil(c[x] * R.cost * add); if (!this.pay(i, c, 'fill')) continue; const t = sum(a.u); a.u[k] = Math.round((a.u[k] + add)*10)/10; a.xp = ((a.xp || 0) * t + this.startXp(a.corps) * add) / (t + add); a.mor = (a.mor * t + .7*add) / (t + add); g.pop -= .2*add; this.fitPop(a.r); }
     },
     /* 減った兵の数（補充できる数） */
     lost(a) { if (!a.pk) return 0; let x = 0; for (const k of E.ROLES) x += Math.max(0, (a.pk[k] || 0) - a.u[k]); return Math.round(x*10)/10; },

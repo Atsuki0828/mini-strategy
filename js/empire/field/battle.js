@@ -146,8 +146,9 @@
           for (const q of list) { const w = extent(q).w; q.x = dir * (this.gap + back + extent(q).d / 2); q.z = (z + w / 2) * k * -dir; z += w + 4; }
           return width;
         };
-        const front = row(mine.filter((q) => q.role === 'inf'), 0);
-        row(mine.filter((q) => q.role === 'rng'), 14);
+        const gun = (q) => q.role === 'rng' && q.shot && q.shot.type === 'bullet' && !q.shot.splash && !/bow|sling/.test(q.shot.shape); // 銃は味方越しに撃てないので、前の列に並ぶ
+        const front = row(mine.filter((q) => q.role === 'inf' || gun(q)), 0);
+        row(mine.filter((q) => q.role === 'rng' && !gun(q)), 14);
         row(mine.filter((q) => q.role === 'sie'), 34);
         const horse = mine.filter((q) => q.role === 'cav');
         let out = [Math.max(front, 20) / 2 + 8, Math.max(front, 20) / 2 + 8];

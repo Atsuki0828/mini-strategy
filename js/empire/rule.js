@@ -41,7 +41,7 @@
 
     // ---- 勝利への道 ---------------------------------------------------
     project(i) {
-      const n = this.s.nat[i], P = E.PROJECT; if (n.era < 4) return '産業時代に始められます'; if (n.expo.left > 0) return 'この段階を準備中です'; if (n.lord >= 0) return '属国は開催できません'; const nd = E.STUDY.EXPO[n.expo.stage]; if (this.eraShare(i, 4) < nd) return `産業時代の研究を${Math.round(nd * 100)}%まで進める必要があります`; const c = this.expoCost(); if (!this.pay(i, c)) return this.lack(i, c); n.expo.left = this.expoTime(); n.expo.on = 1;
+      const n = this.s.nat[i], P = E.PROJECT; if (n.era < 4) return '産業時代に始められます'; if (n.expo.left > 0) return 'この段階を準備中です'; if (n.lord >= 0) return '属国は開催できません'; const nd = E.STUDY.EXPO[n.expo.stage]; if (this.eraShare(i, 4) < nd) return `産業時代の研究を${Math.round(nd * 100)}%まで進める必要があります`; const c = this.expoCost(); if (!this.pay(i, c, 'project')) return this.lack(i, c); n.expo.left = this.expoTime(); n.expo.on = 1;
       this.note(`${this.nname(i)}が${P.name}「${P.names[n.expo.stage]}」を始めました（${n.expo.stage + 1}/${P.stage}）`, { bad: i !== this.s.me, r: n.cap }); for (let j = 0; j < this.s.nat.length; j++) if (j !== i && !this.s.nat[j].dead && !this.friendly(i, j)) this.rel(i, j, -6); return null;
     },
     expoCost() { const o = {}, q = Math.pow(this.P, .85); for (const k in E.PROJECT.cost) o[k] = Math.round(E.PROJECT.cost[k] * q); return o; },

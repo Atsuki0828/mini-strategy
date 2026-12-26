@@ -92,7 +92,7 @@
         i, key: u.key, team: u.team, rank: u.rank || 0, aimRank: u.aim ?? (u.rank || 0), player: !!u.player, squad: u.squad === undefined ? -1 : u.squad,
         x: u.x, z: u.z, yaw: u.yaw || 0, hp: k.hpMax, st: C.ST, cd: k.shot ? Math.min(k.shot.reload, 1 + (i % 5) * 0.2) : 0, state: 'free', prev: 'free', t: 0,
         skirmish: !!(o.squads && o.squads[u.squad] && o.squads[u.squad].form === 'skirmish') && !k.veh,
-        hit: false, evaded: false, dx: 0, dz: 0, moving: 0, target: -1, retarget: 0, dealt: 0, taken: 0, heavyDealt: 0, blocks: 0, evades: 0, breaks: 0, kills: 0,
+        hit: false, evaded: false, dx: 0, dz: 0, vx: 0, vz: 0, px: u.x, pz: u.z, moving: 0, target: -1, retarget: 0, dealt: 0, taken: 0, heavyDealt: 0, blocks: 0, evades: 0, breaks: 0, kills: 0,
         atk: k.melee ? { light: attack(k.melee, 'light'), heavy: attack(k.melee, 'heavy') } : null, buff: {}, trample: 0, coaxCd: 0, aim: u.yaw || 0,
         morale: u.morale === undefined ? 100 : u.morale, broken: false, hurtAt: -99, safeAt: 0, ox: 0, oz: 0, weight: u.weight || 1,
       });
@@ -195,14 +195,15 @@
     return dmg;
   }
   /* J: エネルギー, type: cut/thrust/blunt/bullet/fire, pen: 貫通mm */
-  function impact(s, by, o, J, type, pen) {
+  /* y: 弾が当たった高さ。白兵は渡さず、部位はくじで決める */
+  function impact(s, by, o, J, type, pen, y) {
     if (o.mm) { // 装甲
       if (pen < o.mm * (0.85 + s.rand() * 0.3)) return 0;
       return harm(s, by, o, 70 * Math.min(2.5, pen / o.mm), type);
     }
     if (o.veh) return harm(s, by, o, Math.min(100, 100 * (1 - Math.exp(-J / 8000)) + J * 0.015), type); // 非装甲の車両・兵器
     if (type === 'fire') return harm(s, by, o, 22 + s.rand() * 10, type);
-    const zone = s.rand();
+    const zone = y === undefined ? s.rand() : o.mount ? (y < tall(o) * 0.5 ? 0.9 : y > tall(o) * 0.9 ? 0.05 : 0.5) : y > 1.56 ? 0.05 : y < 0.62 ? 0.3 : 0.6;
     let a, mult = 1;
     if (o.mount && zone > 0.65) a = o.barding;
     else if (zone < 0.12) { a = o.head; mult = 1.5; }
@@ -218,41 +219,107 @@
   }
 
   /* ---------- 射撃 ---------- */
-  const gauss = (r) => (r() + r() + r() - 1.5) * 1.15;
+  /* 当たりはくじで決めない。熟練度と距離で狙いのばらつきを決め、弾は重力を受けて飛び、
+     飛んだ線が体に触れたときだけ当たる。外れた弾はそのまま飛び、後ろの敵か地面に届く。 */
+  const G9 = 9.8, MUZZLE = 1.4;
+  const gauss = (r) => (r() + r() + r() - 1.5) * 2; // 標準偏差1のばらつき
+  const SPEED = { javelin: 25, axe: 22, grenade: 20, sling: 40, bow: 60, longbow: 60, crossbow: 70 };
+  const MUSCLE = { bow: 1, longbow: 1, sling: 1, javelin: 1, axe: 1 };
+  /* 体の大きさ（当たる円柱の半径と高さ） */
+  const wide = (o) => (o.radius < 0.5 ? 0.38 : o.mount === 'horse' ? 0.6 : o.radius), tall = (o) => (o.structure ? 9 : o.veh ? (o.veh === 'tower' ? 6 : 2.4) : o.mount === 'elephant' ? 4 : o.mount ? 2.5 : 1.8);
+  /* 立っている人に当たる割合 p になる、ばらつき（m）の表 */
+  const cdf = (x) => { const t = 1 / (1 + 0.3275911 * x), y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return y; };
+  const SPREAD = Array.from({ length: 101 }, (_, i) => { const p = Math.max(0.004, Math.min(0.97, i / 100)); let lo = 0.05, hi = 60; for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (cdf(0.4 / m / Math.SQRT2) * cdf(0.9 / m / Math.SQRT2) > p) lo = m; else hi = m; } return lo; });
+
+  /* 隊列では、それた弾も隣や後ろの兵に当たる。そのぶん狙いを散らして、全体の命中を現実的な割合に保つ */
+  const LOOSE = { gun: 2.2, other: 2.7 };
+
+  /* 小火器の射線に、別の隊の味方が立っているか。同じ隊の仲間は、すき間から撃つ */
+  function screened(s, f, o, w, d) {
+    if (w.type !== 'bullet' || w.splash || f.veh || f.structure || MUSCLE[w.shape]) return false;
+    const ux = (o.x - f.x) / d, uz = (o.z - f.z) / d, far = Math.min(d - 1, 28); let hit = false;
+    for (let k = 4; k < far + 4 && !hit; k += 8) near(s, f.x + ux * k, f.z + uz * k, 5, (m) => {
+      if (hit || m.team !== f.team || m === f || m.hp <= 0 || m.squad === f.squad) return;
+      const x = m.x - f.x, z = m.z - f.z, t = x * ux + z * uz;
+      if (t > 1 && t < far && Math.abs(x * uz - z * ux) < wide(m)) hit = true;
+    });
+    return hit;
+  }
+
   function fire(s, f, o, w, isCoax) {
-    const d = Math.hypot(o.x - f.x, o.z - f.z);
     const art = s.skill && !isCoax && s.skill[w.shape]; // 弓や投石紐は、熟練度で命中が大きく変わる
     const acc = f.accMult * (art ? art.acc[0] + (art.acc[1] - art.acc[0]) * Math.min(1, f.aimRank / 6) : body(f, 'acc')) * (1 + (f.buff.acc || 0));
-    const muscle = w.shape === 'bow' || w.shape === 'longbow' || w.shape === 'sling' || w.shape === 'javelin' || w.shape === 'axe';
     const sq = s.squads[f.squad], high = ground(s, f) === 'hill' && ground(s, o) !== 'hill';
-    const J = w.J * f.ammo * (muscle ? body(f, 'power') * f.powerMult : 1 + ((f.powerMult - 1) * 0.5)) * (sq && sq.volleyT > s.time ? 1.25 : 1) * (high ? 1.12 : 1);
-    const lob = w.name && /石|迫撃|臼|榴弾砲|ロケット|火炎弾/.test(w.name) || w.shape === 'grenade';
-    const speed = w.shape === 'javelin' || w.shape === 'axe' || w.shape === 'grenade' ? 25 : w.shape === 'sling' ? 40 : w.shape === 'bow' || w.shape === 'longbow' || w.shape === 'crossbow' ? 60 : lob ? 70 : 320;
-    const shot = { by: f.i, to: o.i, w, J, x0: f.x, z0: f.z, t: 0, dur: Math.max(0.06, d / speed), lob, pen: (w.pen || Math.min(12, J / 450)) * f.penMult };
-    s.lastAct = s.time;
+    const J = w.J * f.ammo * (MUSCLE[w.shape] ? body(f, 'power') * f.powerMult : 1 + ((f.powerMult - 1) * 0.5)) * (sq && sq.volleyT > s.time ? 1.25 : 1) * (high ? 1.12 : 1);
+    const lob = !!(w.name && /石|迫撃|臼|榴弾砲|ロケット|火炎弾/.test(w.name)) && w.shape !== 'sling' || w.shape === 'grenade';
+    const speed = SPEED[w.shape] || (lob ? 70 : 320), y0 = f.veh || f.structure ? 2 : f.mount ? 2.2 : MUZZLE;
+    /* 動く相手の先を狙う。腕がよいほど正しく読む */
+    const read = Math.min(1, 0.5 + 0.08 * f.aimRank);
+    let x = o.x, z = o.z, d = Math.hypot(x - f.x, z - f.z);
+    for (let k = 0; k < 2; k++) { const t = d / speed; x = o.x + o.vx * t * read; z = o.z + o.vz * t * read; d = Math.max(0.5, Math.hypot(x - f.x, z - f.z)); }
+    const ux = (x - f.x) / d, uz = (z - f.z) / d, dug = dugIn(s, o);
+    let y1 = o.mount || o.veh || o.structure ? tall(o) * 0.45 : dug && !lob ? 1.5 : 0.95;
     if (w.splash) {
-      const err = d * (lob ? 0.03 : 0.012) / acc; // 直射砲は弾道が低く、散らばりにくい
-      shot.x = o.x + gauss(s.rand) * err; shot.z = o.z + gauss(s.rand) * err;
+      const err = d * (lob ? 0.0173 : 0.0069) / acc; // 直射砲は弾道が低く、散らばりにくい
+      x += gauss(s.rand) * err; z += gauss(s.rand) * err; y1 = lob ? 0 : 0.6;
     } else {
-      const size = Math.pow(o.radius / 0.45, 0.8);
-      const p = Math.min(0.95, (0.9 * acc * size * (1 - o.hide) * (o.moving > 0.3 ? 0.75 : 1) * (o.skirmish ? 0.65 : 1) * (ground(s, o) === 'forest' ? 0.72 : 1) * (dugIn(s, o) ? 0.3 : 1) * (high ? 1.1 : 1)) / (1 + (d / w.half) ** 2));
-      shot.hit = s.rand() < p;
-      shot.x = o.x + (shot.hit ? 0 : gauss(s.rand) * 2.5); shot.z = o.z + (shot.hit ? 0 : gauss(s.rand) * 2.5);
+      const p = Math.min(0.95, (0.9 * acc * (1 - o.hide) * (o.skirmish ? 0.8 : 1) * (ground(s, o) === 'forest' ? 0.72 : 1) * (high ? 1.1 : 1)) / (1 + (d / w.half) ** 2));
+      const err = SPREAD[Math.round(p * 100)] * (w.type === 'bullet' && !MUSCLE[w.shape] ? LOOSE.gun : LOOSE.other), side = gauss(s.rand) * err;
+      x += uz * side; z -= ux * side; y1 += gauss(s.rand) * err;
     }
-    s.shots.push(shot);
+    const T = Math.max(0.03, d / speed), g = lob ? 2 * d / (T * T) : G9; // 曲射は、距離の1/4まで高く上がる
+    s.shots.push({
+      by: f.i, to: o.i, team: f.team, w, J, lob, pen: (w.pen || Math.min(12, J / 450)) * f.penMult, t: 0, dur: T, g,
+      x: f.x, y: y0, z: f.z, vx: (x - f.x) / T, vy: (y1 - y0) / T + g * T / 2, vz: (z - f.z) / T,
+    });
+    s.lastAct = s.time;
     s.events.push({ type: 'fire', by: f.i, x: f.x, z: f.z, big: w.J > 20000, coax: !!isCoax });
   }
-  function land(s, p) {
-    const by = s.f[p.by], o = s.f[p.to], w = p.w;
+
+  /* 弾を1刻ぶん進める。終わったら true */
+  function fly(s, p, dt) {
+    const x0 = p.x, y0 = p.y, z0 = p.z, dx = p.vx * dt, dz = p.vz * dt;
+    let dy = p.vy * dt - p.g * dt * dt / 2, end = 1, ground0 = false;
+    const timed = p.w.splash && p.t + dt >= p.dur; // 炸裂する弾は、ねらった場所で炸裂する
+    if (timed) end = Math.max(0, Math.min(1, (p.dur - p.t) / dt));
+    if (y0 + dy * end <= 0) { end = Math.min(end, y0 / -dy); ground0 = true; }
+    /* 線分と、立っている体（円柱）の交わり。いちばん手前の敵に当たる */
+    let best = null, bt = end;
+    const L = Math.hypot(dx, dz) || 1e-6;
+    const test = (e) => {
+      if (e.team === p.team || e.hp <= 0 || e.state === 'dodge' && e.t < C.DODGE.inv) return;
+      const r = wide(e), fx = x0 - e.x, fz = z0 - e.z, b = (fx * dx + fz * dz) / (L * L), c = (fx * fx + fz * fz - r * r) / (L * L), q = b * b - c;
+      if (q < 0) return;
+      const w = Math.sqrt(q), a = Math.max(0, -b - w), z = Math.min(bt, -b + w);
+      if (a >= bt || z < a) return;
+      const lo = !p.lob && dugIn(s, e) ? 1.15 : 0, hi = tall(e), ya = y0 + dy * a, yz = y0 + dy * z;
+      if (Math.max(ya, yz) < lo || Math.min(ya, yz) > hi) return;
+      let t = a; // 上から落ちてくる弾は、体の高さに入った所で当たる
+      if (ya > hi) t = a + (z - a) * (ya - hi) / (ya - yz); else if (ya < lo) t = a + (z - a) * (lo - ya) / (yz - ya);
+      if (t < bt) { bt = t; best = e; }
+    };
+    if (Math.min(y0, y0 + dy) < 4.2) {
+      const n = Math.max(1, Math.ceil(L * end / 8));
+      for (let k = 0; k < n && !best; k++) near(s, x0 + dx * end * (k + 0.5) / n, z0 + dz * end * (k + 0.5) / n, L * end / n / 2 + 1.3, test);
+    }
+    for (const e of s.large) test(e);
+    const k = best ? bt : end;
+    p.x = x0 + dx * k; p.y = Math.max(0, y0 + dy * k); p.z = z0 + dz * k; p.t += dt; p.vy -= p.g * dt;
+    if (best || ground0 || timed) { land(s, p, best); return true; }
+    return Math.abs(p.x) > s.X + 60 || Math.abs(p.z) > s.Z + 60;
+  }
+
+  function land(s, p, o) {
+    const by = s.f[p.by], w = p.w;
     if (w.splash) {
-      s.events.push({ type: 'boom', x: p.x, z: p.z, size: w.splash, fire: w.type === 'fire' });
+      s.events.push({ type: 'boom', x: p.x, y: p.y, z: p.z, size: w.splash, fire: w.type === 'fire' });
       const tnt = w.tnt || 0, power = tnt ? Math.min(1.6, 0.6 + Math.cbrt(tnt) / 12) : 1;
       const hits = []; near(s, p.x, p.z, w.splash + 6, (e) => hits.push(e));
       for (const e of hits) {
-        if (e.team === by.team || e.hp <= 0) continue;
+        if (e.team === p.team || e.hp <= 0) continue;
         const r = Math.max(0, Math.hypot(e.x - p.x, e.z - p.z) - e.radius);
         if (r >= w.splash) continue;
-        if (r < 0.4 && e.i === p.to) { // 直撃
+        if (e === o || r < 0.1 && !o) { // 直撃
           impact(s, by, e, p.J, w.type, p.pen);
           if (!tnt) continue;
         }
@@ -263,15 +330,17 @@
       }
       return;
     }
-    if (!p.hit || o.hp <= 0) return;
-    const front = Math.abs(wrap(Math.atan2(p.x0 - o.x, p.z0 - o.z) - o.yaw)) < 1.2;
+    const mark = { by: p.by, x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, shape: w.shape };
+    if (!o) { s.events.push(Object.assign(mark, { type: 'ground' })); return; }
+    p.hit = o.i;
+    const front = Math.abs(wrap(Math.atan2(-p.vx, -p.vz) - o.yaw)) < 1.2; // 弾が来た向き
     let J = p.J;
     if (o.shield && front && s.rand() < (o.state === 'guard' ? 0.8 : 0.3)) {
       J -= o.shield.J;
-      if (J <= 0) { o.blocks++; s.events.push({ type: 'block', by: p.by, to: o.i, x: o.x, z: o.z }); return; }
+      if (J <= 0) { o.blocks++; s.events.push(Object.assign(mark, { type: 'block', to: o.i, shot: true })); return; }
     }
-    const got = impact(s, by, o, J, w.type, p.pen);
-    s.events.push({ type: got ? 'hit' : 'block', by: p.by, to: o.i, x: o.x, z: o.z });
+    const got = impact(s, by, o, J, w.type, p.pen, p.y);
+    s.events.push(Object.assign(mark, { type: got ? 'hit' : 'block', to: o.i, shot: true }));
   }
 
   function control(s, f, c, dt) {
@@ -306,7 +375,9 @@
     }
     const inMelee = o && f.atk && !o.mm && dist < f.atk.heavy.reach + o.radius + 0.3;
     if (c.fire && f.shot && o && f.cd <= 0 && dist <= f.shot.range && dist >= (f.shot.min || 0) && dist > (f.shot.splash > 5 ? f.shot.splash : 0)) {
-      f.cd = f.shot.reload; fire(s, f, o, f.shot); set(f, 'shoot');
+      if (screened(s, f, o, f.shot, dist)) { // 味方の後ろからは撃てない。待機の命令でなければ、前へ出る
+        f.cd = 0.3; f.wait = s.time + 0.6;
+      } else { f.cd = f.shot.reload; fire(s, f, o, f.shot); set(f, 'shoot'); }
     } else if (f.atk && (!f.veh || f.veh === 'ram' || f.veh === 'chariot')) {
       for (const k of ['heavy', 'light']) if (c[k] && f.st >= f.atk[k].cost) { f.st -= f.atk[k].cost; return set(f, k); }
     }
@@ -314,6 +385,7 @@
     else if (f.state === 'guard') set(f, 'free');
     if (f.state === 'shoot') return;
     const sq = s.squads[f.squad];
+    if (f.wait > s.time && o && !f.player && !mx && !mz && dist > 9 && sq && sq.order !== 'hold') { mx = (o.x - f.x) / dist; mz = (o.z - f.z) / dist; }
     const sp = f.speed * body(f, 'speed') * (1 + (f.buff.speed || 0)) * (f.state === 'guard' ? 0.45 : 1) * slow(s, f) * (sq && sq.chargeT > s.time ? 1.45 : 1) * (f.broken ? 1.15 : 1);
     f.x += mx * sp * dt; f.z += mz * sp * dt;
     f.moving = Math.min(1, len);
@@ -448,7 +520,9 @@
     for (const f of s.f) control(s, f, controls[f.i] || {}, dt);
     for (const f of s.f) advance(s, f, dt);
     strikes(s);
-    for (let i = s.shots.length - 1; i >= 0; i--) { const p = s.shots[i]; if ((p.t += dt) >= p.dur) { s.shots.splice(i, 1); land(s, p); } }
+    for (const f of s.f) { f.vx += ((f.x - f.px) / dt - f.vx) * 0.25; f.vz += ((f.z - f.pz) / dt - f.vz) * 0.25; f.px = f.x; f.pz = f.z; }
+    s.large = s.f.filter((f) => f.radius > 1.2 && f.hp > 0);
+    let kept = 0; const shots = s.shots.splice(0); for (const p of shots) if (!fly(s, p, dt)) s.shots[kept++] = p;
     constrain(s);
     morale(s, dt);
     const [a, b] = teams(s);

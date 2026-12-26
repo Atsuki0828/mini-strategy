@@ -84,3 +84,10 @@
 .tplsum>canvas,.tplsum>img{flex:none;width:44px;height:44px}.empire .tplsum .gc canvas{width:18px;height:18px}
 .arsenal .equipment-list.troops{max-height:none}
 @media(max-width:700px){.empire .arsenal .tplcard{grid-template-columns:1fr auto}.trainseg button small{font-size:10px}.tplsum small{font-size:11.5px}}
+/* 収支の内訳 */
+.ledger2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:6px 22px}.ledger2 h4{display:flex;justify-content:space-between;margin:6px 0 4px;border-bottom:1px solid #a1855480;padding-bottom:3px}
+.ledrow{display:grid;grid-template-columns:minmax(7.5em,1fr) minmax(60px,1.2fr) 4.6em;align-items:center;gap:8px;min-height:30px;font-size:13.5px}.ledrow b{text-align:right;font-variant-numeric:tabular-nums}.ledrow>.lt{overflow-wrap:anywhere}#modal summary.ledrow{padding:0;min-height:34px;border:0;background:none}
+.lb{height:9px;background:#0b1522;border:1px solid #5d5238}.lb i{display:block;height:100%;background:#5fae7e}.lb.ng i{background:#d0674f}
+.ledsub{padding:0 0 6px 12px}.empire .ledsub button{display:flex;justify-content:space-between;width:100%;min-height:32px;padding:3px 10px;margin:2px 0;font-size:12.5px}
+.ledsum{display:flex;justify-content:space-between;border-top:1px solid #a18554;margin-top:6px;padding:7px 0}.ledwarn{border-left:3px solid #d0674f;padding:4px 10px;margin:6px 0}
+.empire #modal .ledger2 details{border:0;background:none;margin:0;padding:0}.empire #modal .ledger2 summary.ledrow{display:grid;font:inherit;font-size:13.5px;color:inherit;padding:0}.empire #modal .ledger2 summary.ledrow::after{display:none}.ledger2 summary .lt::after{content:" ›";color:#e0b866}.ledger2 details[open] summary .lt::after{content:" ⌄"}.empire #modal .ledger2 details>div{padding:0 0 6px 12px}.ledrow.two{grid-template-columns:1fr auto}
