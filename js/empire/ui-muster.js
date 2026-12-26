@@ -3,7 +3,7 @@
   const E = G.E, T = E.MUSTER, GEAR = E.GEAR;
   G.musterParts = c => {
     const W = () => c.w(), me = () => W().s.me, { ico, esc, men, cost, dur, gearArt, gearText, annual } = c, KINDS = Object.keys(T.KIND);
-    const blank = () => ({ kind: 'foot', body: '', tr: 1, g: [null, null, null] }), st = { t: blank(), from: null, name: '', old: false, open: null };
+    const blank = () => ({ kind: 'foot', body: '', tr: 1, g: E.fitG([null]) }), st = { t: blank(), from: null, name: '', old: false, open: null };
     const icon = s => ico(`unit|${s.role}|${s.era}|${W().s.nat[me()].color}|${W().lookOf(s)}`, 96), pct = v => Math.round(v * 100) + '%';
     const parts = t => { const n = t.g.map((k, s) => k === '-' ? '' : k ? GEAR[k].name : s || t.body ? '' : ''); const l = n.filter(Boolean); return l.length ? l.join('・') + (t.g.some((k, s) => !k && s) ? '・ほかはおまかせ' : '') : '装備はおまかせ'; };
     const about = s => { const w = W(), i = me(); return `<small>${T.TRAIN[s.tr].name}・熟練度${T.TRAIN[s.tr].xp + 1}から・有利 ${s.beats ? E.ROLE[s.beats].name : 'なし'}${s.trait ? '・' + s.trait : ''}${s.doctrine?.name ? '・' + s.doctrine.name : ''}</small>`; };
@@ -30,7 +30,7 @@
     // ---- 組み立て -----------------------------------------------------
     const SOFT = /両手|撃つ武器と|重すぎ/;
     function choices(slot) {
-      const w = W(), i = me(), t = st.t, n = w.s.nat[i], l = []; for (const k in GEAR) { const g = GEAR[k]; if (g.slot !== slot || !w.gearOpen(i, k)) continue; const e = w.partError(t, slot, k); if (e && !SOFT.test(e)) continue; l.push({ k, g, e }); }
+      const w = W(), i = me(), t = st.t, n = w.s.nat[i], l = []; for (const k in GEAR) { const g = GEAR[k]; if (g.slot !== slot && !(slot === 7 && E.SIDE[k] && k !== t.g[0]) || !w.gearOpen(i, k)) continue; const e = w.partError(t, slot, k); if (e && !SOFT.test(e)) continue; l.push({ k, g, e }); }
       l.sort((a, b) => b.g.era - a.g.era); const fresh = l.filter(x => x.g.era >= n.era - 1 || x.k === t.g[slot]), show = st.old || !fresh.length ? l : fresh, cur = t.g[slot] || '';
       const btn = (k, name, sub, e, art) => `<button data-act="tplpart" data-s="${slot}" data-k="${k}" class="gearpick ${cur === k ? 'on' : ''}" aria-pressed="${cur === k}" ${e ? 'disabled' : ''}>${art || ''}<span>${name}<small>${e || sub}</small></span></button>`;
       return `<div class="gearpicks">${slot || t.body ? btn('', 'おまかせ', slot ? '研究に合わせて一番良い物' : '元からの武器') + (slot ? btn('-', 'なし', '身軽で安い') : '') : ''}${show.map(({ k, g, e }) => btn(k, g.name, gearText(g), e, gearArt(k))).join('')}</div>${show.length < l.length ? `<button data-act="tplold">古い時代の物も出す（ほか${l.length - show.length}）</button>` : ''}`;
@@ -42,7 +42,7 @@
         <h3>兵の種類</h3><div class="seg" role="group">${KINDS.map(k => `<button data-act="tplkind" data-k="${k}" class="${t.kind === k ? 'on' : ''}" aria-pressed="${t.kind === k}" ${w.kindOpen(i, k) ? '' : 'disabled'}>${T.KIND[k].name}</button>`).join('')}</div>
         ${need || B.length ? `<div class="pick">${need ? '' : `<button data-act="tplbody" data-k="" class="${t.body ? '' : 'on'}">${t.kind === 'horse' ? '馬' : '武器で決める'}</button>`}${B.sort((a, b) => b.era - a.era).map(b => `<button data-act="tplbody" data-k="${b.key}" class="${t.body === b.key ? 'on' : ''}" aria-pressed="${t.body === b.key}">${b.name}<small>${b.civ ? b.civ + '固有・' + b.doctrine.name : E.ERA[b.era].name + '・' + b.trait}</small></button>`).join('')}</div>` : ''}
         <h3>訓練</h3><div class="seg trainseg" role="group">${T.TRAIN.map((x, j) => `<button data-act="tpltr" data-k="${j}" class="${t.tr === j ? 'on' : ''}" aria-pressed="${t.tr === j}" ${w.trainOpen(i, j) ? '' : 'disabled'}>${x.name}<small>${w.trainOpen(i, j) ? `熟練度${x.xp + 1}から・${x.desc}` : `「${E.STUDY.NODE[T.ELITE].name}」の研究が必要`}</small></button>`).join('')}</div>
-        <h3>装備</h3>${[0, 1, 2].map(sec).join('')}
+        <h3>装備</h3>${sec(0)}${can ? `<details data-d="tplmore" ${st.open > 0 || t.g.some((k, s) => s && k) ? 'open' : ''}><summary><span>ほかの装備</span><span class="pickd">${(l => l ? l + 'か所を指定' : 'すべておまかせ')(t.g.filter((k, s) => s && k).length)}</span></summary><div>${w.slotsFor(t).slice(1).map(sec).join('')}</div></details>` : ''}
         <h3>名前</h3><div class="naming"><input id="tplName" value="${esc(st.name)}" maxlength="12" aria-label="編制の名前" placeholder="${s ? esc(s.name) : '空欄なら自動'}"></div>${from && w.unitsOf(i, from.k).length ? '<small>今いる部隊は前の版のまま残ります。一覧の「更新」を押すと、順に新しい版へ変わります。</small>' : ''}
         <div class="tplsum">${s ? icon(s) : ''}<div>${s ? `<b>${esc(st.name || s.name)}</b><small>攻撃 ${pct(s.atk)}　耐久 ${pct(s.hp)}　移動 ${pct(s.speed)}　${s.range >= 55 ? '射程' : '間合い'} ${s.range}</small><small>有利 ${s.beats ? E.ROLE[s.beats].name : 'なし'}　俸給 金${annual(s.fee * w.m(i, 'upkeep'))}/年　訓練 ${dur(p.time)}${p.slow ? '（弓・投石は長い）' : ''}</small>${cost(p.cost)}` : ''}${err ? `<small class="ng">${err}</small>` : ''}</div><button class="main" data-act="tplsave" ${err ? 'disabled' : ''}>保存</button></div>`;
     }
@@ -56,13 +56,13 @@
     document.addEventListener('change', e => { if (e.target.id === 'refitTo') { st.to = e.target.value; c.draw(); } });
     const start = (t, from, name = '') => { Object.assign(st, { t: { kind: t.kind, body: t.body || '', tr: t.tr, g: [...t.g] }, from, name, old: false, open: null }); c.open('tpl'); };
     /* 種類や武器を変えて合わなくなった品は、おまかせに戻す */
-    const fix = () => { const w = W(); for (const s of [0, 1, 2]) if (st.t.g[s] && w.partError(st.t, s, st.t.g[s])) st.t.g[s] = null; };
+    const fix = () => { const w = W(); for (const s of E.SLOTS.keys()) if (st.t.g[s] && st.t.g[s] !== '-' && w.partError(st.t, s, st.t.g[s])) st.t.g[s] = null; };
     const go = (k, r) => { const w = W(), n = w.C(k)?.name; if (c.say(w.enlist(me(), r, k), `${n}の訓練を予約しました`)) c.save(); c.refresh(); }, rec = j => W().reco(me())[j]?.t;
     const ACT = {
       tplnew() { start(blank(), null); st.open = 0; c.draw(); }, tpledit(d) { const t = W().newest(d.k); start(t, t.k, t.name || ''); }, tpltweak(d) { const t = rec(+d.k); if (t) start(t, null); },
       tpladd(d) { const t = rec(+d.k); if (!t) return; const r = W().saveTpl(me(), t); c.say(r.err, '編制に加えました'); c.save(); c.draw(); }, tplgo(d) { go(d.k, d.r === undefined ? c.base() : +d.r); }, tplrec(d) { const t = rec(+d.k); if (!t) return; const k = W().ensureTpl(me(), t); if (k) go(k, +d.r); },
       tplup(d) { c.say(W().upgradeTpl(me(), d.k), W().unitsOf(me(), d.k).length ? '部隊を1隊ずつ、金に余裕があるときに更新します' : '編制を更新しました'); c.save(); c.draw(); }, tpldrop(d) { if (!c.sure('tpl' + d.k, 'もう一度押すと、この編制を消します（部隊は残ります）')) return; c.say(W().dropTpl(me(), d.k), '編制を消しました'); c.draw(); },
-      tplkind(d) { if (st.t.kind === d.k) return; const need = !['foot', 'horse'].includes(d.k); st.t = { ...blank(), kind: d.k, tr: st.t.tr }; if (need) st.t.body = W().bodies(me(), d.k).sort((a, b) => b.era - a.era || !!b.civ - !!a.civ)[0]?.key || ''; st.open = need ? null : 0; c.draw(); }, tplbody(d) { st.t.body = d.k; st.t.g = [null, null, null]; st.open = d.k ? null : 0; c.draw(); }, tpltr(d) { st.t.tr = +d.k; c.draw(); },
+      tplkind(d) { if (st.t.kind === d.k) return; const need = !['foot', 'horse'].includes(d.k); st.t = { ...blank(), kind: d.k, tr: st.t.tr }; if (need) st.t.body = W().bodies(me(), d.k).sort((a, b) => b.era - a.era || !!b.civ - !!a.civ)[0]?.key || ''; st.open = need ? null : 0; c.draw(); }, tplbody(d) { st.t.body = d.k; st.t.g = E.fitG([null]); st.open = d.k ? null : 0; c.draw(); }, tpltr(d) { st.t.tr = +d.k; c.draw(); },
       tplpart(d) { st.t.g[+d.s] = d.k || null; fix(); st.open = +d.s; c.draw(); }, tplold() { st.old = true; c.draw(); },
       tplsave() { const r = W().saveTpl(me(), { ...st.t, name: st.name.trim() }, st.from); if (!c.say(r.err, '編制を保存しました')) return; c.save(); c.office('troops'); },
       refitgo(d) { if (c.say(W().refit2(me(), +d.id, d.k), '編制を変える訓練を始めました')) c.save(); c.draw(); }, refitno(d) { c.say(W().cancelRefit(me(), +d.k), 'やめました。資源が戻ります'); c.draw(); },

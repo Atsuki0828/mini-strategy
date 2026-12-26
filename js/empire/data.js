@@ -198,7 +198,7 @@
       settle: { name: '開拓の国', trait: '人口上限 +3%', eff: [['cap', 1.03]], war: .8, gold: 1, know: 1, grow: 1.4, cult: [['river'], ['craft', 'crown']] },
       war:    { name: '征服の国', trait: '兵の強さ +50%・維持費 -45%・軍事研究が3割安い・知識 +20%・金 +25%・統治力 +10%', eff: [['mil', .7], ['know', 1.2], ['gold', 1.25], ['adm', 1.1], ['inf', 1.5], ['rng', 1.5], ['cav', 1.5], ['sie', 1.5], ['upkeep', .55]], war: 1.8, gold: 1.1, know: 1.15, grow: 1.1, cult: [['steppe', 'legion'], ['crown', 'levee']] },
       trade:  { name: '交易の国', trait: '交易 +35%・知識 +15%・統治力 +10%', eff: [['trade', 1.35], ['know', 1.15], ['adm', 1.1]], war: .7, gold: 1.5, know: 1, grow: 1, cult: [['sea'], ['parl', 'craft']] },
-      sage:   { name: '学問の国', trait: '知識 +6%・不満 -10%', eff: [['know', 1.06], ['calm', .9]], war: .65, gold: 1, know: 1.4, grow: 1.05, cult: [['river', 'sea'], ['parl']] },
+      sage:   { name: '学問の国', trait: '知識 +4%・不満 -10%', eff: [['know', 1.04], ['calm', .9]], war: .65, gold: 1, know: 1.4, grow: 1.05, cult: [['river', 'sea'], ['parl']] },
     },
     /* 地形と兵種。森や沼では馬と車両が、山では大砲が動けない。[馬, 戦車, 射手, 攻城, 歩兵] */
     FOOTING: { plain: [1.1, 1.15, 1, 1.05, 1], desert: [1.05, 1.05, 1.05, 1, 1], hill: [.88, .8, 1.1, 1, 1.03], forest: [.7, .55, .9, .75, 1.08], mountain: [.6, .4, 1.1, .65, 1.08], marsh: [.62, .4, .95, .6, 1] },

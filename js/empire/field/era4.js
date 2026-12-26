@@ -10,7 +10,7 @@
   melee('銃剣', 120, 2.5, 4.5, 'thrust', 'bayonet'); melee('サーベル', 110, 2.2, 1, 'cut', 'curved'); melee('レイピア', 70, 2.4, 1.1, 'thrust', 'rapier'); melee('騎兵槍', 350, 3.4, 3, 'thrust', 'lance');
   armor('軍服', 'body', 15, 2, 'coat'); armor('強化軍服', 'body', 30, 3, 'coat'); armor('革製胸当て', 'body', 40, 4, 'leather');
   armor('鋼鉄製胸甲', 'body', 700, 8, 'plate'); armor('胸甲騎兵用鎧', 'body', 900, 12, 'plate');
-  armor('軍帽', 'head', 15, 0.5, 'shako'); armor('鉄製軍帽', 'head', 160, 1.5, 'iron'); armor('軽量馬鎧', 'mount', 60, 12, 'barding'); armor('防護手袋', 'limb', 20, 0.5, 'glove');
+  armor('軍帽', 'head', 15, 0.5, 'shako'); armor('鉄製軍帽', 'head', 160, 1.5, 'morion'); armor('軽量馬鎧', 'mount', 60, 12, 'barding'); armor('防護手袋', 'limb', 20, 0.5, 'glove');
   gear('榴弾箱', 'box', { ammo: 1.15, reload: 0.1 }); gear('黒色火薬', 'pouch', { ammo: 1.0, reload: 0.05 }); gear('鉛弾', 'pouch', { ammo: 1.08 });
   gear('紙製薬莢', 'pouch', { reload: 0.25 }); gear('弾薬箱', 'box', { aura: { reload: 0.2 } }); gear('砲弾', 'box', { ammo: 1.05 });
   gear('榴弾', 'box', { ammo: 1.1 }); gear('散弾', 'box', { acc: 0.3, ammo: 0.8 }); gear('軍用望遠鏡', 'scope', { acc: 0.15 }); gear('測距器', 'scope', { aura: { acc: 0.15 } });

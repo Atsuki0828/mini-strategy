@@ -7,9 +7,9 @@
 
   /* ---------- 部品の形（0=近く 1=遠く） ---------- */
   function shapes(level) {
-    const n = level ? 7 : 18, half = level ? 6 : 12;
+    const n = level ? 6 : 14, half = level ? 4 : 9;
     const V = (p) => new T.Vector2(p[0], p[1]);
-    const lathe = (pts) => new T.LatheGeometry(pts.map(V), n);
+    const lathe = (pts) => new T.LatheGeometry(pts.filter((_, i) => !level || i % 2 === 0 || i === pts.length - 1).map(V), n); // 遠くの兵は輪郭を半分に間引く
     const extrude = (draw) => { const s = new T.Shape(); draw(s); const g = new T.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false, curveSegments: level ? 3 : 10 }); g.translate(0, 0, -0.5); return g; };
     return {
       box: level ? new T.BoxGeometry(1, 1, 1) : new T.RoundedBoxGeometry(1, 1, 1, 2, 0.08),
@@ -17,7 +17,7 @@
       ball: new T.SphereGeometry(0.5, n, Math.max(4, half - 2)),
       cone: new T.ConeGeometry(0.5, 1, n),
       dome: new T.SphereGeometry(0.5, n, half, 0, PI * 2, 0, PI / 2),
-      ring: new T.TorusGeometry(0.5, 0.05, level ? 3 : 6, n),
+      ring: new T.TorusGeometry(0.5, 0.05, level ? 3 : 5, level ? 8 : 18),
       arc: new T.TorusGeometry(0.5, 0.025, level ? 3 : 5, n, PI * 0.8),
       gem: new T.OctahedronGeometry(0.5),
       hips: lathe([[0.001, -0.14], [0.19, -0.12], [0.2, 0.06], [0.001, 0.1]]),
@@ -25,7 +25,25 @@
       waist: lathe([[0.19, -0.02], [0.205, 0.08], [0.23, 0.17]]).scale(1, 1, 0.76),
       torso: lathe([[0.2, 0], [0.245, 0.06], [0.275, 0.18], [0.25, 0.29], [0.16, 0.37], [0.09, 0.4], [0.001, 0.4]]).scale(1, 1, 0.74),
       helm: lathe([[0.135, -0.02], [0.155, 0.04], [0.16, 0.14], [0.15, 0.22], [0.11, 0.29], [0.001, 0.32]]),
-      limb: new T.CapsuleGeometry(0.5, 1, level ? 1 : 3, level ? 6 : 10).scale(1, 0.8, 1),
+      /* 腕と脚。長さ1の下向きで、付け根が原点。筋肉のふくらみを持つ */
+      upper: lathe([[0.001, -1.04], [0.3, -1], [0.37, -0.88], [0.44, -0.6], [0.5, -0.34], [0.5, -0.12], [0.4, 0.04], [0.2, 0.12], [0.001, 0.14]]),
+      fore: lathe([[0.001, -1.04], [0.28, -1.02], [0.3, -0.9], [0.4, -0.6], [0.5, -0.3], [0.48, -0.12], [0.4, 0], [0.24, 0.08], [0.001, 0.1]]),
+      thigh: lathe([[0.001, -1.06], [0.3, -1.02], [0.38, -0.9], [0.44, -0.6], [0.5, -0.3], [0.5, -0.08], [0.42, 0.05], [0.2, 0.12], [0.001, 0.13]]),
+      calf: lathe([[0.001, -1.03], [0.3, -1], [0.32, -0.84], [0.42, -0.58], [0.5, -0.32], [0.47, -0.14], [0.43, 0], [0.26, 0.08], [0.001, 0.1]]),
+      /* 頭。あごが細い卵形。face は前側だけの薄い面で、顔の絵を貼る */
+      skull: lathe([[0.001, -0.5], [0.16, -0.47], [0.3, -0.36], [0.41, -0.16], [0.48, 0.08], [0.48, 0.24], [0.4, 0.4], [0.24, 0.48], [0.001, 0.5]]),
+      face: new T.SphereGeometry(0.5, 12, 10, PI / 2 - 0.95, 1.9, 0.62, 1.9),
+      /* 足。つま先が丸い靴 */
+      boot: (() => { const g = new T.SphereGeometry(0.5, level ? 6 : 14, level ? 4 : 9), p = g.attributes.position; for (let i = 0; i < p.count; i++) { let y = p.getY(i), z = p.getZ(i); if (y < -0.28) y = -0.28; if (z > 0) y *= 1 - z * 0.7; p.setXYZ(i, p.getX(i) * (1 + z * 0.25), y, z); } g.computeVertexNormals(); return g; })(),
+      /* 馬。胴は+zが頭側で長さ1、首と頭は根元が原点で上（先）へ伸びる */
+      barrel: lathe([[0.001, -0.5], [0.2, -0.47], [0.38, -0.38], [0.48, -0.24], [0.47, -0.08], [0.46, 0.08], [0.49, 0.24], [0.44, 0.38], [0.26, 0.47], [0.001, 0.5]]).rotateX(PI / 2),
+      neck: lathe([[0.001, -0.12], [0.42, -0.08], [0.5, 0.06], [0.4, 0.35], [0.3, 0.7], [0.27, 0.95], [0.16, 1.05], [0.001, 1.08]]),
+      muzzle: lathe([[0.001, -0.14], [0.36, -0.1], [0.5, 0.08], [0.46, 0.3], [0.34, 0.55], [0.3, 0.8], [0.33, 0.93], [0.22, 1.02], [0.001, 1.05]]),
+      leg: lathe([[0.001, -1.04], [0.24, -1], [0.26, -0.8], [0.34, -0.5], [0.5, -0.15], [0.46, 0.05], [0.24, 0.16], [0.001, 0.18]]),
+      cannon: lathe([[0.001, -1.02], [0.42, -1], [0.44, -0.9], [0.32, -0.8], [0.3, -0.3], [0.46, -0.06], [0.42, 0.04], [0.001, 0.1]]),
+      drape: (() => { const g = new T.CylinderGeometry(0.5, 0.5, 1, level ? 6 : 14, 1, true, -PI * 0.62, PI * 1.24).rotateX(PI / 2).rotateZ(PI), p = g.attributes.position; let lo = 9, hi = -9; for (let i = 0; i < p.count; i++) { lo = Math.min(lo, p.getY(i)); hi = Math.max(hi, p.getY(i)); } if (Math.abs(lo) > hi) g.rotateZ(PI); g.computeVertexNormals(); return g; })(),
+      collar: lathe([[0.15, 0], [0.13, 0.06], [0.115, 0.1]]),
+      limb: new T.CapsuleGeometry(0.5, 1, level ? 1 : 3, level ? 5 : 9).scale(1, 0.8, 1),
       blade: extrude((s) => { s.moveTo(-0.5, 0); s.lineTo(-0.4, 0.86); s.lineTo(0, 1); s.lineTo(0.4, 0.86); s.lineTo(0.5, 0); }),
       axe: extrude((s) => { s.moveTo(0, -0.18); s.quadraticCurveTo(0.6, -0.5, 1, -0.5); s.quadraticCurveTo(1.2, 0, 1, 0.5); s.quadraticCurveTo(0.6, 0.5, 0, 0.18); }),
       kite: extrude((s) => { s.moveTo(-0.5, 0.35); s.quadraticCurveTo(0, 0.55, 0.5, 0.35); s.quadraticCurveTo(0.45, -0.2, 0, -0.65); s.quadraticCurveTo(-0.45, -0.2, -0.5, 0.35); }),
@@ -54,13 +72,15 @@
       if (rot) g.rotation.set(rot[0], rot[1], rot[2]);
       parent.add(g); nodes.push([g, shape, mat]); return g;
     };
-    return { root: root3, nodes, joint, P };
+    /* 近くの兵にだけ描く細かい部品 */
+    const D = (...a) => { const g = P(...a); nodes[nodes.length - 1][4] = true; return g; };
+    return { root: root3, nodes, joint, P, D };
   }
 
   /* 服装ごとの材質: 胴, 腕と脚, 特徴 */
   const BODY = {
     none: ['skin', 'skin'], fur: ['fur', 'skin'], leather: ['leather', 'leather'], bone: ['bone', 'skin'], bronze: ['bronze', 'leather'], scale: ['scale', 'leather'],
-    mail: ['mail', 'mail'], plate: ['steel', 'steel'], coat: ['cloth', 'cloth'], camo: ['camo', 'camo'], yoroi: ['lacquer', 'lacquer'], robe: ['dark', 'dark'], vest: ['iron', 'cloth'],
+    mail: ['mail', 'mail'], plate: ['steel', 'steel'], coat: ['cloth', 'cloth'], camo: ['camo', 'camo'], yoroi: ['lacquer', 'lacquer'], robe: ['dark', 'dark'], vest: ['cloth', 'cloth'],
   };
 
   /* ---------- 武器（原点=握り、+Z が先端） ---------- */
@@ -115,18 +135,19 @@
     }
   }
 
-  function headgear(b, head, look) {
-    const P = b.P;
-    const face = () => { P(head, 'ball', 'skin', [0, 0.11, 0], [0.24, 0.28, 0.25]); for (const s of [-1, 1]) P(head, 'ball', 'dark', [s * 0.045, 0.14, 0.115], [0.028, 0.02, 0.02]); };
+  function headgear(b, head, look, who = 0) {
+    const P = b.P, D = b.D;
+const face = () => { P(head, 'skull', 'skin', [0, 0.115, 0], [0.235, 0.29, 0.25]); D(head, 'face', 'face' + (1 + who % 4), [0, 0.115, 0.002], [0.232, 0.27, 0.246]); D(head, 'cone', 'skin', [0, 0.115, 0.122], [0.034, 0.07, 0.035], [-0.35, 0, 0]); for (const s of [-1, 1]) D(head, 'ball', 'skin', [s * 0.114, 0.115, -0.01], [0.026, 0.06, 0.045]); };
     const open = !['great', 'iron', 'bascinet', 'plate', 'gas'].includes(look);
     if (open) face();
     switch (look) {
-      case 'hair': P(head, 'dome', 'hair', [0, 0.13, -0.012], [0.27, 0.27, 0.28], [-0.25, 0, 0]); break;
+      case 'hair': P(head, 'dome', 'hair', [0, 0.125, -0.014], [0.262, 0.315, 0.285], [-0.3, 0, 0]); P(head, 'ball', 'hair', [0, 0.09, -0.06], [0.25, 0.24, 0.18]); break;
       case 'hood': P(head, 'dome', 'leather', [0, 0.12, -0.025], [0.3, 0.34, 0.31], [-0.4, 0, 0]); break;
       case 'feather': P(head, 'ring', 'leather', [0, 0.19, 0], [0.26, 0.26, 0.5], [PI / 2, 0, 0]); for (let i = -2; i <= 2; i++) P(head, 'limb', i % 2 ? 'red' : 'white', [i * 0.05, 0.33, -0.08], [0.035, 0.2, 0.012], [-0.3, 0, -i * 0.18]); break;
       case 'cap': P(head, 'dome', 'leather', [0, 0.14, 0], [0.28, 0.28, 0.29]); break;
       case 'bronze': P(head, 'dome', 'bronze', [0, 0.15, 0], [0.29, 0.34, 0.3]); P(head, 'box', 'bronze', [0, 0.12, 0.125], [0.03, 0.11, 0.02]); P(head, 'box', 'crest', [0, 0.34, -0.02], [0.035, 0.1, 0.24]); break;
       case 'crest': P(head, 'dome', 'gold', [0, 0.15, 0], [0.29, 0.32, 0.3]); for (let i = 0; i < 7; i++) { const a = -0.7 + i * 0.27; P(head, 'limb', 'crest', [0, 0.2 + Math.cos(a) * 0.19, -Math.sin(a) * 0.2], [0.05, 0.16, 0.07], [-a - 0.4, 0, 0]); } break;
+      case 'morion': P(head, 'dome', 'iron', [0, 0.16, -0.005], [0.28, 0.32, 0.3]); P(head, 'ball', 'iron', [0, 0.165, 0], [0.4, 0.035, 0.44]); P(head, 'box', 'iron', [0, 0.31, -0.01], [0.022, 0.08, 0.24]); break;
       case 'iron': P(head, 'helm', 'iron', [0, 0, 0]); P(head, 'box', 'dark', [0, 0.15, 0.15], [0.19, 0.03, 0.03]); break;
       case 'great': P(head, 'cyl', 'steel', [0, 0.11, 0], [0.33, 0.3, 0.33]); P(head, 'dome', 'steel', [0, 0.26, 0], [0.33, 0.1, 0.33]); P(head, 'box', 'dark', [0, 0.15, 0.16], [0.2, 0.025, 0.02]); P(head, 'box', 'gold', [0, 0.09, 0.166], [0.025, 0.2, 0.012]); P(head, 'box', 'crest', [0, 0.34, 0], [0.04, 0.12, 0.2]); break;
       case 'bascinet': case 'plate': P(head, 'helm', 'steel', [0, 0, 0]); P(head, 'cone', 'steel', [0, 0.11, 0.14], [0.17, 0.13, 0.14], [PI / 2, 0, 0]); P(head, 'box', 'dark', [0, 0.17, 0.155], [0.18, 0.022, 0.02]); P(head, 'cone', 'crest', [0, 0.38, -0.02], [0.08, 0.14, 0.08]); break;
@@ -147,7 +168,7 @@
       case 'flag': P(chest, 'cyl', 'wood', [0, 0.75, -0.26], [0.035, 2.0, 0.035]); P(chest, 'box', 'cloth', [0.3, 1.5, -0.26], [0.56, 0.42, 0.015]); P(chest, 'box', 'crest', [0.3, 1.5, -0.26], [0.34, 0.08, 0.025]); P(chest, 'gem', 'gold', [0, 1.8, -0.26], [0.1, 0.14, 0.1]); break;
       case 'drum': P(hips, 'cyl', 'cloth', [0, 0.04, 0.34], [0.42, 0.3, 0.42]); P(hips, 'cyl', 'canvas', [0, 0.2, 0.34], [0.4, 0.02, 0.4]); P(hips, 'ring', 'gold', [0, 0.18, 0.34], [0.43, 0.43, 0.3], [PI / 2, 0, 0]); break;
       case 'radio': P(chest, 'box', 'olive', [0, 0.14, -0.29], [0.34, 0.42, 0.18]); P(chest, 'cyl', 'dark', [0.13, 0.65, -0.29], [0.012, 0.7, 0.012]); break;
-      case 'medkit': P(chest, 'box', 'white', [0, 0.1, -0.28], [0.32, 0.3, 0.14]); P(chest, 'box', 'red', [0, 0.1, -0.355], [0.18, 0.055, 0.012]); P(chest, 'box', 'red', [0, 0.1, -0.355], [0.055, 0.18, 0.012]); break;
+      case 'medkit': P(chest, 'box', 'white', [0, 0.1, -0.28], [0.32, 0.3, 0.14]); P(chest, 'cyl', 'cloth', [0, 0.1, -0.352], [0.17, 0.014, 0.17], [PI / 2, 0, 0]); P(chest, 'box', 'leather', [0, 0.26, -0.28], [0.1, 0.03, 0.04]); break;
       case 'box': P(chest, 'box', 'wood', [0, 0.12, -0.3], [0.38, 0.3, 0.2]); P(chest, 'box', 'iron', [0, 0.12, -0.3], [0.4, 0.05, 0.22]); break;
       case 'pack': P(chest, 'box', 'canvas', [0, 0.1, -0.29], [0.36, 0.38, 0.19]); P(chest, 'limb', 'leather', [0, 0.34, -0.29], [0.14, 0.42, 0.14], [0, 0, PI / 2]); break;
       case 'tools': P(chest, 'cyl', 'wood', [0.06, 0.12, -0.27], [0.04, 0.8, 0.04], [0, 0, -0.5]); P(chest, 'box', 'iron', [0.25, 0.46, -0.27], [0.2, 0.09, 0.05], [0, 0, -0.5]); P(chest, 'cyl', 'wood', [-0.06, 0.12, -0.3], [0.04, 0.8, 0.04], [0, 0, 0.5]); P(chest, 'blade', 'iron', [-0.24, 0.42, -0.3], [0.14, 0.2, 0.012], [0, 0, 0.5]); break;
@@ -159,9 +180,13 @@
     }
   }
 
+  /* 背中には大きい物を1つだけ。腰と胸の小物は重ねて持てる */
+  const SMALL = { pouch: 1, scope: 1, horn: 1 };
+  const pickLooks = (l) => { const big = l.find((k) => k && k !== 'none' && !SMALL[k]); return [big, ...l.filter((k) => SMALL[k])].filter(Boolean); };
+
   /* ---------- 人 ---------- */
   function human(b, parent, f, o) {
-    const P = b.P, J = b.joint;
+    const P = b.P, D = b.D, J = b.joint;
     const look = f.body ? f.body.look : 'none';
     const [bm, lm] = BODY[look] || BODY.none;
     const body = J(parent, 0, 0, 0);
@@ -170,30 +195,44 @@
     P(hips, 'hips', bm === 'skin' ? 'leather' : bm);
     P(hips, 'skirt', 'cloth', null, [1, 1, 0.82]);
     P(waist, 'waist', bm); P(chest, 'torso', bm); P(neck, 'cyl', 'skin', [0, 0.02, 0], [0.16, 0.09, 0.16]);
-    P(chest, 'box', 'cloth', [0, 0.1, look === 'coat' ? 0.19 : 0.205], [0.15, 0.34, 0.02]); // 軍の色の前垂れ
+    if (bm !== 'cloth') P(chest, 'kite', 'cloth', [0, 0.18, 0.2], [0.17, 0.22, 0.012], [-0.06, 0, 0]); // 胸の印に軍の色
+    if (bm !== 'cloth' && look !== 'none') for (const x of [-1, 1]) P(chest, 'ball', 'cloth', [x * 0.21, 0.31, 0], [0.16, 0.09, 0.2], [0, 0, -x * 0.4]); // 肩の布
     if (look === 'scale' || look === 'yoroi' || look === 'bone') for (let i = 0; i < 4; i++) P(chest, 'box', look === 'bone' ? 'bone' : look === 'yoroi' ? 'cloth' : 'bronze', [0, -0.02 + i * 0.075, 0], [0.5, 0.018, 0.4]);
     if (look === 'plate') { P(chest, 'box', 'gold', [0, 0.16, 0.2], [0.02, 0.24, 0.02]); P(waist, 'ring', 'gold', [0, 0.01, 0], [0.4, 0.31, 0.4], [PI / 2, 0, 0]); }
-    if (look === 'vest') P(chest, 'box', 'olive', [0, 0.14, 0], [0.5, 0.34, 0.42]);
+    if (look === 'vest') { P(chest, 'torso', 'olive', [0, -0.012, 0], [1.08, 0.95, 1.12]); P(waist, 'waist', 'olive', [0, 0.03, 0], [1.09, 0.9, 1.12]); for (const x of [-1, 0, 1]) D(waist, 'box', 'canvas', [x * 0.115, 0.07, 0.19 - Math.abs(x) * 0.03], [0.095, 0.12, 0.05], [0, x * 0.45, 0]); }
+    /* 帯とえり、服ごとの細工 */
+    D(hips, 'cyl', 'leather', [0, 0.075, 0], [0.425, 0.05, 0.34]); D(hips, 'box', look === 'coat' || look === 'camo' ? 'iron' : 'bronze', [0, 0.075, 0.172], [0.07, 0.055, 0.02]);
+    if (bm === 'steel' || look === 'mail') D(chest, 'collar', bm, [0, 0.34, 0], [1.1, 1, 1.05]); else if (bm !== 'skin') D(chest, 'collar', bm === 'cloth' ? 'cloth' : 'leather', [0, 0.35, 0]);
+    if (bm === 'skin') { for (const x of [-1, 1]) D(chest, 'ball', 'skin', [x * 0.095, 0.2, 0.125], [0.2, 0.17, 0.12]); D(chest, 'box', 'leather', [0, 0.16, 0], [0.05, 0.56, 0.42], [0, 0, 0.75]); }
+    if (['leather', 'bronze', 'scale'].includes(look)) for (let i = 0; i < 9; i++) { const t = (i - 4) * 0.36; D(hips, 'box', 'leather', [Math.sin(t) * 0.235, -0.11, Math.cos(t) * 0.2], [0.062, 0.24, 0.02], [0, t, 0]); }
+    if (look === 'plate') for (const x of [-1, 1]) { D(hips, 'kite', 'steel', [x * 0.12, -0.1, 0.165], [0.2, 0.22, 0.02], [-0.18, x * 0.25, 0]); D(chest, 'box', 'gold', [x * 0.13, 0.3, 0.12], [0.1, 0.012, 0.02], [0, x * 0.5, -x * 0.35]); }
+    if (look === 'mail') D(hips, 'skirt', 'mail', [0, 0.02, 0], [1.03, 1.15, 0.86]);
+    if (look === 'coat' || look === 'camo') { for (let i = 0; i < 4; i++) D(chest, 'ball', 'gold', [0.05, 0.29 - i * 0.085, 0.208 - Math.abs(i - 1.5) * 0.008], [0.024, 0.024, 0.016]); D(chest, 'box', 'leather', [0, 0.14, 0], [0.045, 0.56, 0.43], [0, 0, -0.75]); }
+    if (look === 'bronze') { for (const x of [-1, 1]) D(chest, 'ball', 'bronze', [x * 0.1, 0.2, 0.14], [0.2, 0.17, 0.12]); }
     if (look === 'fur') P(chest, 'ring', 'fur', [0, 0.31, 0], [0.42, 0.34, 1.6], [PI / 2, 0, 0]);
-    headgear(b, head, f.head ? f.head.look : 'hair');
+    headgear(b, head, f.head ? f.head.look : 'hair', f.i || 0);
     const limbArmor = f.limb ? (f.limb.look === 'glove' ? 'leather' : f.limb.J > 100 ? 'steel' : 'bronze') : null;
     const arm = (x) => {
       const clav = J(chest, x * 0.2, 0.29, 0);
       const upper = J(clav, x * 0.11, 0, 0); upper.rotation.order = 'YXZ';
       const fore = J(upper, 0, -0.29, 0), hand = J(fore, 0, -0.28, 0);
       if (bm === 'steel' || bm === 'bronze' || look === 'yoroi' || look === 'scale') P(clav, 'dome', bm, [x * 0.12, -0.01, 0], [0.27, 0.22, 0.27], [0, 0, -x * 0.5]);
-      P(upper, 'limb', lm, [0, -0.145, 0], [0.14, 0.19, 0.14]); P(fore, 'limb', lm, [0, -0.135, 0], [0.12, 0.18, 0.12]);
-      if (limbArmor) P(fore, 'limb', limbArmor, [0, -0.14, 0], [0.15, 0.13, 0.15]);
-      P(hand, 'box', limbArmor === 'leather' ? 'leather' : 'skin', [0, -0.05, 0], [0.085, 0.1, 0.085]);
+      P(upper, 'upper', lm, null, [0.145, 0.3, 0.15]); P(fore, 'fore', lm, null, [0.12, 0.27, 0.125]);
+      if (!['steel', 'bronze'].includes(bm) && look !== 'yoroi' && look !== 'scale') D(clav, 'ball', lm, [x * 0.1, -0.005, 0], [0.17, 0.16, 0.17]);
+      if (limbArmor) P(fore, 'fore', limbArmor, [0, -0.03, 0], [0.145, 0.2, 0.15]); else if (lm === 'skin') D(fore, 'cyl', 'leather', [0, -0.2, 0], [0.09, 0.07, 0.09]); else if (lm === 'cloth') D(fore, 'cyl', 'dark', [0, -0.235, 0], [0.098, 0.04, 0.1]);
+      if (look === 'plate') D(fore, 'ball', 'steel', [0, 0.005, -0.015], [0.15, 0.13, 0.16]);
+      const hm = limbArmor && limbArmor !== 'leather' && look === 'plate' ? 'steel' : limbArmor === 'leather' || look === 'coat' && x > 0 ? 'leather' : 'skin'; // 握った手：甲・指・親指
+      if (!(x > 0 && f.shield)) { P(hand, 'ball', hm, [0, -0.045, 0], [0.085, 0.105, 0.07]); D(hand, 'limb', hm, [0, -0.082, 0.022], [0.042, 0.055, 0.042], [0, 0, PI / 2]); D(hand, 'limb', hm, [-x * 0.032, -0.045, 0.034], [0.03, 0.045, 0.03], [0.9, 0, x * 0.4]); } // 盾を持つ手は盾の裏に隠れる
       return { clav, upper, fore, hand };
     };
     const R = arm(-1), L = arm(1);
     const legs = [-0.13, 0.13].map((x) => {
       const thigh = J(hips, x, -0.04, 0); thigh.rotation.order = 'ZXY';
       const shin = J(thigh, 0, -0.44, 0), foot = J(shin, 0, -0.43, 0);
-      P(thigh, 'limb', lm, [0, -0.22, 0], [0.19, 0.28, 0.19]); P(shin, 'limb', lm, [0, -0.2, 0], [0.15, 0.27, 0.15]);
-      if (limbArmor && limbArmor !== 'leather') P(shin, 'limb', limbArmor, [0, -0.2, 0.012], [0.18, 0.22, 0.18]);
-      P(foot, 'box', look === 'none' || look === 'fur' ? 'fur' : look === 'plate' ? 'steel' : 'leather', [0, -0.04, 0.055], [0.14, 0.09, 0.27]);
+      P(thigh, 'thigh', lm, null, [0.205, 0.44, 0.21]); P(shin, 'calf', look === 'coat' || look === 'camo' ? 'leather' : lm, null, [0.155, 0.4, 0.165]);
+      if (look === 'plate') D(shin, 'ball', 'steel', [0, 0.01, 0.03], [0.17, 0.16, 0.17]); if (lm === 'skin') D(shin, 'cyl', 'leather', [0, -0.33, 0], [0.115, 0.1, 0.12]);
+      if (limbArmor && limbArmor !== 'leather') P(shin, 'calf', limbArmor, [0, -0.04, 0.008], [0.18, 0.3, 0.185]);
+      P(foot, 'boot', look === 'none' || look === 'fur' ? 'fur' : look === 'plate' ? 'steel' : 'leather', [0, -0.02, 0.06], [0.125, 0.2, 0.29]); D(foot, 'box', 'dark', [0, -0.078, 0.06], [0.11, 0.02, 0.25]);
       return { thigh, shin, foot };
     });
     const shape = o.weapon;
@@ -206,8 +245,8 @@
       P(held, 'cyl', 'white', [0, 0, -h * 0.18], [0.008, h * 0.92, 0.008]);
     } else { held = J(R.hand, 0, -0.06, 0.02); held.rotation.x = 0.35; weapon(b, held, shape); blade = held; }
     let sh = null;
-    if (f.shield) { sh = J(L.fore, 0.02, -0.19, 0.13); shield(b, sh, f.shield.look); }
-    kit(b, chest, hips, o.kit);
+    if (f.shield) { sh = J(L.fore, 0.02, -0.2, 0.185); shield(b, sh, f.shield.look); }
+    for (const k of new Set([].concat(o.kit || []))) kit(b, chest, hips, k);
     let cape = null;
     if (o.cape) { cape = J(chest, 0, 0.37, -0.23); P(cape, 'cape', 'cloth'); }
     return { body, hips, waist, chest, neck, head, R, L, legs, shield: sh, cape, held, blade };
@@ -292,19 +331,21 @@
     const coat = ele ? 'elephant' : f.i % 3 ? 'horse' : 'horse2';
     const s = ele ? 2.1 : 1, body = J(parent, 0, 0, 0);
     const trunk = J(body, 0, 1.05 * s, 0);
-    P(trunk, 'limb', coat, [0, 0, 0], [0.62 * s, 0.8 * s, 0.68 * s], [PI / 2, 0, 0]);
-    if (f.barding) { const m = f.barding.J > 80 ? 'steel' : 'leather'; P(trunk, 'box', m, [0, 0.05 * s, 0], [0.68 * s, 0.5 * s, 1.0 * s]); P(trunk, 'box', 'cloth', [0, -0.17 * s, 0], [0.7 * s, 0.16 * s, 1.04 * s]); }
-    else P(trunk, 'box', 'cloth', [0, 0.14 * s, 0], [0.66 * s, 0.34 * s, 0.6 * s]);
+    if (ele) P(trunk, 'limb', coat, [0, 0, 0], [0.62 * s, 0.8 * s, 0.68 * s], [PI / 2, 0, 0]); else P(trunk, 'barrel', coat, [0, 0, 0], [0.6, 0.66, 1.42]);
+    if (f.barding) { const m = f.barding.J > 80 ? 'steel' : 'leather'; if (ele) P(trunk, 'box', m, [0, 0.05 * s, 0], [0.68 * s, 0.5 * s, 1.0 * s]); else { P(trunk, 'barrel', m, [0, 0.03, 0.04], [0.65, 0.68, 1.4]); P(trunk, 'drape', 'cloth', [0, -0.02, 0], [0.72, 0.78, 1.16]); } }
+    else if (ele) P(trunk, 'box', 'cloth', [0, 0.14 * s, 0], [0.66 * s, 0.34 * s, 0.6 * s]); else P(trunk, 'drape', 'cloth', [0, 0.01, -0.02], [0.63, 0.7, 0.62]);
+    if (!ele) { P(trunk, 'boot', 'leather', [0, 0.36, -0.03], [0.32, 0.16, 0.5]); b.D(trunk, 'cyl', 'leather', [0, 0, 0.04], [0.625, 0.07, 0.69], [PI / 2, 0, 0]); for (const x of [-1, 1]) b.D(trunk, 'cyl', 'leather', [x * 0.33, 0.06, 0.04], [0.02, 0.5, 0.03]); }
     const neck = J(trunk, 0, 0.12 * s, 0.6 * s), head = J(neck, 0, ele ? 0.3 : 0.48, ele ? 0.4 : 0.22);
     if (ele) {
       P(head, 'ball', coat, [0, 0, 0], [1.0, 1.1, 0.95]);
       for (const x of [-1, 1]) { P(head, 'ball', coat, [x * 0.62, 0, -0.1], [0.12, 1.1, 0.85], [0, x * 0.5, 0]); P(head, 'cone', 'ivory', [x * 0.26, -0.45, 0.55], [0.13, 0.9, 0.13], [2.2, 0, 0]); }
     } else {
-      P(neck, 'limb', coat, [0, 0.24, 0.11], [0.25, 0.42, 0.34], [0.42, 0, 0]);
-      P(head, 'limb', coat, [0, 0, 0.13], [0.2, 0.3, 0.24], [PI / 2 + 0.55, 0, 0]);
-      for (const x of [-0.07, 0.07]) P(head, 'cone', coat, [x, 0.16, -0.02], [0.07, 0.16, 0.07]);
-      P(neck, 'box', 'hair', [0, 0.3, -0.04], [0.05, 0.6, 0.16], [0.42, 0, 0]);
-      if (f.barding) P(head, 'box', 'steel', [0, 0.06, 0.16], [0.21, 0.08, 0.3], [0.55, 0, 0]);
+      P(neck, 'neck', coat, [0, -0.06, -0.1], [0.34, 0.66, 0.52], [0.5, 0, 0]);
+      P(head, 'muzzle', coat, [0, 0.06, -0.02], [0.21, 0.48, 0.27], [PI / 2 + 0.62, 0, 0]);
+      for (const x of [-1, 1]) { P(head, 'cone', coat, [x * 0.065, 0.2, -0.04], [0.06, 0.15, 0.05], [-0.1, 0, -x * 0.15]); b.D(head, 'ball', 'dark', [x * 0.092, 0.05, 0.09], [0.025, 0.04, 0.045]); b.D(head, 'ball', 'dark', [x * 0.04, -0.2, 0.36], [0.03, 0.03, 0.03]); }
+      for (let i = 0; i < 5; i++) b.D(neck, 'limb', 'hair', [0, 0.1 + i * 0.1, -0.24 + i * 0.075], [0.05, 0.14, 0.13], [0.5, 0, 0]); b.D(head, 'limb', 'hair', [0, 0.14, 0.05], [0.05, 0.13, 0.05], [0.9, 0, 0]);
+      b.D(head, 'cyl', 'leather', [0, -0.1, 0.24], [0.165, 0.025, 0.2], [0.62, 0, 0]); b.D(head, 'cyl', 'leather', [0, 0.02, 0.06], [0.215, 0.025, 0.28], [0.62, 0, 0]);
+      if (f.barding) P(head, 'muzzle', f.barding.J > 80 ? 'steel' : 'leather', [0, 0.075, 0.0], [0.2, 0.36, 0.25], [PI / 2 + 0.62, 0, 0]);
     }
     const parts = [];
     let joint = null;
@@ -313,7 +354,7 @@
     P(tail, 'limb', ele ? coat : 'hair', [0, -0.28 * s, -0.05], [0.09 * s, 0.34 * s, 0.09 * s]);
     const legs = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([x, z]) => {
       const hip = J(trunk, x * 0.2 * s, -0.15 * s, z * 0.46 * s), knee = J(hip, 0, -0.45 * s, 0);
-      P(hip, 'limb', coat, [0, -0.22 * s, 0], [0.17 * s, 0.3 * s, 0.2 * s]); P(knee, 'limb', coat, [0, -0.2 * s, 0], [0.11 * s * (ele ? 1.5 : 1), 0.29 * s, 0.11 * s * (ele ? 1.5 : 1)]);
+      if (ele) { P(hip, 'limb', coat, [0, -0.22 * s, 0], [0.17 * s, 0.3 * s, 0.2 * s]); P(knee, 'limb', coat, [0, -0.2 * s, 0], [0.11 * s * 1.5, 0.29 * s, 0.11 * s * 1.5]); } else { P(hip, 'leg', coat, [0, 0.02, 0], [0.2, 0.5, z < 0 ? 0.34 : 0.26]); P(knee, 'cannon', coat, [0, 0, 0], [0.12, 0.4, 0.13]); }
       P(knee, 'cyl', ele ? coat : 'dark', [0, -0.42 * s, 0.01], [0.14 * s, 0.08 * s, 0.15 * s]);
       return { hip, knee };
     });
@@ -486,7 +527,7 @@
   function unit(f) {
     const b = builder();
     const m = { walk: 0, amount: 0, dirX: 0, dirZ: 1, cur: Object.assign({}, REST), snap: true, fall: 0 };
-    const gearLook = f.def.back || (f.gear && f.gear.look);
+    const gearLook = f.def.back || (f.gear && (f.gear.looks ? pickLooks(f.gear.looks) : f.gear.look));
     const shape = f.shot && !f.veh ? f.shot.shape : f.melee && f.melee.shape ? f.melee.shape : f.shot ? f.shot.shape : f.def.support ? 'none' : 'short';
     const people = []; let steed = null, mach = null, height = 2.1;
     if (f.veh) {
@@ -552,10 +593,51 @@
     };
   }
 
+  /* ---------- 表面の絵 ---------- */
+  /* assets/empire/model/ の白黒の絵を材質に掛ける。値は [絵の名前, 1mに何枚並べるか, 凹凸の深さ(m)] */
+  const SKIN = {
+    steel: ['steel', 2.2, 0.0015], iron: ['iron', 2.6, 0.004], bronze: ['bronze', 2.6, 0.003], mail: ['mail', 3.4, 0.008], scale: ['scale', 3.2, 0.012], leather: ['leather', 2.6, 0.006], fur: ['fur', 2.4, 0.014],
+    cloth: ['cloth', 3.4, 0.002], canvas: ['canvas', 3.2, 0.004], wood: ['wood', 2.2, 0.004], camo: ['camo', 1.5, 0], horse: ['horse', 1.8, 0.003], horse2: ['horse', 1.8, 0.003], elephant: ['elephant', 1, 0.014], olive: ['iron', 1.6, 0.002],
+  };
+  const loaded = {};
+  function picture(name, ext, wrap) {
+    if (loaded[name]) return loaded[name];
+    const c = document.createElement('canvas'); c.width = c.height = 4; const g = c.getContext('2d'); if (wrap) { g.fillStyle = '#cccccc'; g.fillRect(0, 0, 4, 4); }
+    const t = loaded[name] = new T.Texture(c); t.needsUpdate = true; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; if (wrap) t.wrapS = t.wrapT = T.RepeatWrapping;
+    const im = new Image(); im.onload = () => { t.dispose(); t.image = im; t.needsUpdate = true; }; im.src = `assets/empire/model/${name}.${ext}`; // 無ければ無地のまま
+    return t;
+  }
+  /* 部品ごとに大きさが違っても、模様の大きさがそろうように3方向から貼る */
+  function dress(m, key) {
+    const [name, per, deep] = SKIN[key], map = picture(name, 'jpg', true); if (key === 'camo') m.color.set(0xd8d8c8);
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.skinMap = { value: map };
+      sh.vertexShader = 'varying vec3 vSkinP; varying vec3 vSkinN;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vec3 skinS = vec3(1.0);
+        #ifdef USE_INSTANCING
+          skinS = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
+        #endif
+        vSkinP = position * skinS * ${per.toFixed(2)}; vSkinN = normalize(normal / max(skinS, vec3(0.001)));`);
+      sh.fragmentShader = 'uniform sampler2D skinMap; varying vec3 vSkinP; varying vec3 vSkinN;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+        vec3 skinW = pow(abs(normalize(vSkinN)), vec3(6.0)); skinW /= (skinW.x + skinW.y + skinW.z);
+        vec3 skinC = texture2D(skinMap, vSkinP.zy).rgb * skinW.x + texture2D(skinMap, vSkinP.xz).rgb * skinW.y + texture2D(skinMap, vSkinP.xy).rgb * skinW.z;
+        diffuseColor.rgb *= ${key === 'camo' ? 'skinC' : 'min(skinC * 1.62, vec3(1.35))'};`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = clamp(roughnessFactor + (0.6 - skinC.g) * 0.5, 0.12, 1.0);`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        ${deep ? `{ vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1), hx = dFdx(skinC.g) * ${deep.toFixed(4)}, hy = dFdy(skinC.g) * ${deep.toFixed(4)};
+          normal = normalize(abs(det) * normal - sign(det) * (hx * r1 + hy * r2)); }` : ''}`);
+    };
+    m.customProgramCacheKey = () => 'skin' + key; return m;
+  }
+
   /* ---------- まとめて描く ---------- */
   function createArmy(scene, rankColors, teamColors) {
     const mats = {};
     for (const [k, [c, metal, rough]] of Object.entries(MATS)) mats[k] = new T.MeshStandardMaterial({ color: c, metalness: metal, roughness: rough, side: k === 'cloth' ? T.DoubleSide : T.FrontSide });
+    /* 近くの兵だけ、表面の絵と顔を付ける */
+    const near = {}; for (const k in mats) near[k] = SKIN[k] ? dress(mats[k].clone(), k) : mats[k];
+    for (let i = 1; i <= 4; i++) near['face' + i] = new T.MeshStandardMaterial({ map: picture('face' + i, 'png'), transparent: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 });
     const geos = [shapes(0), shapes(1)];
     const colors = { cloth: teamColors.map((c) => new T.Color(c)), crest: rankColors.map((c) => new T.Color(c)) };
     let models = [], meshes = new Map();
@@ -569,8 +651,9 @@
         for (const [key, n] of count) {
           const [shape, mat] = key.split('|');
           geos.forEach((set, level) => {
-            const mesh = new T.InstancedMesh(set[shape], mats[mat], n);
-            mesh.instanceMatrix.setUsage(T.DynamicDrawUsage); mesh.frustumCulled = false; mesh.count = 0; mesh.castShadow = level === 0; mesh.receiveShadow = level === 0;
+            if (level && !mats[mat]) return;
+            const mesh = new T.InstancedMesh(set[shape], level ? mats[mat] : near[mat], n);
+            mesh.instanceMatrix.setUsage(T.DynamicDrawUsage); mesh.frustumCulled = false; mesh.count = 0; mesh.castShadow = level === 0 && !!mats[mat]; mesh.receiveShadow = level === 0;
             if (mat === 'cloth' || mat === 'crest') mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3);
             scene.add(mesh); meshes.set(key + '|' + level, { mesh, mat });
           });
@@ -584,8 +667,8 @@
         for (const e of meshes.values()) e.mesh.count = 0;
         for (let i = 0; i < units.length; i++) {
           const f = units[i];
-          for (const [node, , mat, pair] of models[i].nodes) {
-            if (!node.visible) continue;
+          for (const [node, , mat, pair, detail] of models[i].nodes) {
+            if (!node.visible || detail && levels[i]) continue;
             const e = pair[levels[i]], at = e.mesh.count++;
             e.mesh.setMatrixAt(at, node.matrixWorld);
             if (e.mesh.instanceColor) e.mesh.setColorAt(at, mat === 'cloth' ? colors.cloth[f.team] : colors.crest[f.rank]);

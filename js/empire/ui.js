@@ -217,7 +217,7 @@
     const own='gear/g'+String(Object.keys(E.GEAR).indexOf(k)+1).padStart(3,'0');
     if ((G.EMPIRE_ART||[]).includes(own)) return `<i class="weapon own" aria-hidden="true" style="background-image:url(assets/empire/${own}.png)"></i>`;
     const g=E.GEAR[k], matched=E.GEAR_ART.indexOf(k);
-    const i=matched>=0?matched:g.slot===2?(g.ammo?10:2):g.slot===1?(g.role==='cav'?8:g.era>=2?7:3):
+    const i=matched>=0?matched:g.slot===6?10:[2,8,9].includes(g.slot)?2:g.slot===3?3:g.slot===10?8:[1,4,5].includes(g.slot)?(g.era>=2?7:3):
       g.firearm?9:({inf:0,rng:4,cav:5,sie:6})[g.role];
     return `<i class="weapon" aria-hidden="true" style="background-position:${i%4*100/3}% ${Math.floor(i/4)*50}%"></i>`;
   };
@@ -240,7 +240,7 @@
   const filters=()=>`<div class="filters">
     <input type="search" id="seek" placeholder="装備名・効果で検索" aria-label="検索" value="${esc(desk.seek||'')}">
     <select id="roleFilter" aria-label="兵種"><option value="">全兵種</option>${E.ROLES.map(k=>`<option value="${k}" ${desk.role===k?'selected':''}>${E.ROLE[k].name}</option>`).join('')}</select>
-    <select id="typeFilter" aria-label="表示条件">${['すべて','武器','防具','携行品','在庫あり'].map((v,j)=>`<option value="${j}" ${desk.cat===j?'selected':''}>${v}</option>`).join('')}</select>
+    <select id="typeFilter" aria-label="表示条件">${['すべて','武器','防具','弾薬・道具','馬','在庫あり'].map((v,j)=>`<option value="${j}" ${desk.cat===j?'selected':''}>${v}</option>`).join('')}</select>
     <small id="matches" aria-live="polite"></small></div>`;
   function filterRows(reset=false) {
     if (!$('#seek')) return;
@@ -248,7 +248,7 @@
     const term=desk.seek.trim().toLowerCase(), n=me(), cat=desk.cat;
     let count=0;
     for(const el of document.querySelectorAll('.arsenal [data-entry]')) {
-      const key=el.dataset.entry, g=E.GEAR[key], valid=!cat || (cat===4?n.depot[key]>0:g.slot===cat-1);
+      const key=el.dataset.entry, g=E.GEAR[key], valid=!cat || (cat===5?n.depot[key]>0:[[0,7],[1,3,4,5,10],[6,2],[8,9]][cat-1].includes(g.slot));
       const show=valid&&(!desk.role||desk.role===g.role)&&(!term||el.textContent.toLowerCase().includes(term));
       el.hidden=!show;
       if(show) count++;
@@ -325,22 +325,23 @@
   }
   function equipList(i,a) {
     const n=me(), err=w.readyError(i,a);
-    const keys=Object.keys(E.GEAR).filter(k=>a.u[w.gr(a,k)] && (w.gearOpen(i,k) && E.GEAR[k].era>=n.era-1 || n.depot[k]>0 || a.kit?.[k]))
+    const fitOf=(k,s)=>{const role=w.gr(a,k);return s?!E.slotError(w.ctx(a.corps,w.unitEra(a,role),role,E.GEAR[w.wants(i,a,role,0)]),s,k):true;};
+    const keys=Object.keys(E.GEAR).filter(k=>a.u[w.gr(a,k)] && (a.kit?.[k]||fitOf(k,E.GEAR[k].slot)) && (w.gearOpen(i,k) && E.GEAR[k].era>=n.era-1 || n.depot[k]>0 || a.kit?.[k]))
       .sort((x,y)=>Number(!!(a.kit?.[y]||n.depot[y]))-Number(!!(a.kit?.[x]||n.depot[x])));
     return `<div class="equipment-row"><span>自動支給は${n.autoKit===false?'オフ':'オン'}${n.kitHold&&n.autoKit!==false?'（金に余裕がないため生産を休止中）':''}</span><button data-act="autokit" aria-pressed="${n.autoKit!==false}">自動支給を${n.autoKit===false?'オン':'オフ'}に</button><button data-act="mdept" data-k="forge">兵器工房へ</button></div>
-      <div class="stds">${E.ROLES.filter(k=>a.u[k]>0).map(k=>`<div><b>${E.ROLE[k].name}</b>${[0,1,2].map(s=>{const g=w.wants(i,a,k,s),man=a.std?.[k+s],have=g?Math.floor(a.kit?.[g]||0):0,all=Math.floor(a.u[k]);return `<span>${E.SLOTS[s]}　<strong>${g?E.GEAR[g].name:'—'}</strong>${g?` ${men(Math.min(have,all))}/${men(all)}`:''}${man?'<em>手動</em>':''}</span>`;}).join('')}</div>`).join('')}${a.std?'<button data-act="stdreset">標準装備に戻す</button>':''}</div>
+      <div class="stds">${E.ROLES.filter(k=>a.u[k]>0).map(k=>`<div><b>${E.ROLE[k].name}</b>${w.slotsOf(i,a,k).map(s=>{const g=w.wants(i,a,k,s),man=a.std?.[k+s],have=g?Math.floor(a.kit?.[g]||0):0,all=Math.floor(a.u[k]);return `<span>${E.SLOTS[s]}　<strong>${g?E.GEAR[g].name:'—'}</strong>${g?` ${men(Math.min(have,all))}/${men(all)}`:''}${man?'<em>手動</em>':''}</span>`;}).join('')}</div>`).join('')}${a.std?'<button data-act="stdreset">標準装備に戻す</button>':''}</div>
       <div class="loadout">${E.ROLES.filter(k=>a.u[k]>0).map(k=>{
         const x=w.gearStats(a,k);
         return `<span><b>${E.ROLE[k].name} ${men(a.u[k])}名</b>　攻撃 +${Math.round(x.atk*100)}%　耐久 +${Math.round(x.hp*100)}%${x.ammo?'　弾薬 +'+Math.round(x.ammo):''}${x.range?'　射程 +'+Math.round(x.range):''}</span>`;
       }).join('')}</div>
       ${err?`<p class="ng">${err}</p>`:''}${filters()}<div class="equipment-list">
       ${keys.map(k=>{
-        const g=E.GEAR[k], issued=a.kit?.[k]||0, free=w.vacant(a,k), stored=n.depot[k]||0, qty=Math.min(stored,free);
-        return `<div data-entry="${k}" class="equipment-item">${gearArt(k)}<div><b>${g.name}</b>　<small>${E.ROLE[g.role].name}　${E.SLOTS[g.slot]}</small>
+        const g=E.GEAR[k], issued=a.kit?.[k]||0, at=w.sl(a,k), free=w.vacant(a,k), stored=n.depot[k]||0, qty=Math.min(stored,free);
+        return `<div data-entry="${k}" class="equipment-item">${gearArt(k)}<div><b>${g.name}</b>　<small>${E.SLOTS[at]}</small>
           <small>${gearText(g)}　金 ${annual(g.fee)}/年${(t=>t?`　<b class="${/だけ/.test(t)?"ng":"ok"}">${t}</b>`:"")(G.Battle.useOf(w.bodyOf(a.corps),w.gr(a,k),Math.max(0,w.unitEra(a,w.gr(a,k))),k))}</small>
           <small>在庫 ${men(stored)}人分　支給 ${men(issued)}人分　空き ${men(free)}人分</small></div>
           <button data-act="missue" data-k="${k}" data-q="-1" ${err||!issued?'disabled':''}>返却</button>
-          <button data-act="missue" class="main" data-k="${k}" data-q="1" ${err||!free&&a.std?.[w.gr(a,k)+g.slot]===k||!stored&&!w.gearOpen(i,k)?'disabled':''}>${a.std?.[w.gr(a,k)+g.slot]===k?'支給中':'この装備にする'}</button></div>`;
+          <button data-act="missue" class="main" data-k="${k}" data-q="1" ${err||!free&&a.std?.[w.gr(a,k)+g.slot]===k||!stored&&!w.gearOpen(i,k)?'disabled':''}>${a.std?.[w.gr(a,k)+g.slot]===k?'支給中':g.slot||!E.SIDE[k]?'この装備にする':'主武器にする'}</button>${E.SIDE[k]&&fitOf(k,7)&&w.wants(i,a,w.gr(a,k),0)!==k?`<button data-act="missue" data-k="${k}" data-q="1" data-s="7" ${err||a.std?.[w.gr(a,k)+7]===k||!stored&&!w.gearOpen(i,k)?'disabled':''}>${a.std?.[w.gr(a,k)+7]===k?'副武器に支給中':'副武器にする'}</button>`:''}</div>`;
       }).join('')}</div><small>「この装備にする」を選ぶと、この分隊は以後その装備を自動で補充します。在庫がなければ工房に発注します。鹵獲した装備は時代が新しくても使えます。効果は配備率に応じて兵種ごとに計算します。戦死した兵の装備は失われます。</small>`;
   }
   function foundry(i,n) {
@@ -352,7 +353,7 @@
         ${filters()}<div class="equipment-list">${keys.filter(k=>w.gearOpen(i,k)&&E.GEAR[k].era>=n.era-1).map(k=>{
           const g=E.GEAR[k], err=w.forgeError(i,k,count);
           return `<div data-entry="${k}" class="equipment-item recipe">${gearArt(k)}
-            <div><b>${g.name}</b>　<small>${E.ROLE[g.role].name}　${E.SLOTS[g.slot]}　在庫 ${n.depot[k]||0}点</small>
+            <div><b>${g.name}</b>　<small>${['inf','rng'].includes(g.role)&&g.slot?'歩兵・射手など':E.ROLE[g.role].name}　${E.SLOTS[g.slot]}${E.SIDE[k]?'・副武器':''}　在庫 ${n.depot[k]||0}点</small>
             <small>${gearText(g)}　維持 ${annual(g.fee)}/年</small>
             ${cost(Object.fromEntries(Object.entries(w.gearCost(i,k)).map(([k,v])=>[k,v*count])))} <small>${err?`<em>${err}</em>`:dur(g.time*count/speed)}</small></div>
             <button data-act="mproduce" aria-label="${g.name}を${count}点生産" class="main" data-k="${k}" ${err?'disabled':''}>生産</button></div>`;
@@ -904,9 +905,9 @@
       resetDesk(w.s.arm.at(-1).id,'gear'); draw(); save();
     },
     missue(d) {
-      if (+d.q < 0) { const a = w.arm(desk.id), g = E.GEAR[d.k]; const sl = w.gr(a,d.k)+g.slot; if (a?.std?.[sl] === d.k || w.C(a.corps)?.g?.[g.slot] === d.k) (a.std ??= {})[sl] = '-'; if (say(w.issue(i0(),desk.id,d.k,-Math.max(1,Math.floor(a.kit?.[d.k]||0))),g.name+'を返却しました')) { save(); draw(); } return; }
-      if (!say(w.setStd(i0(),desk.id,d.k))) return;
-      const a = w.arm(desk.id), g = E.GEAR[d.k], q = Math.min(Math.floor(me().depot[d.k]||0), w.vacant(a,d.k)); if (q > 0) w.issue(i0(),desk.id,d.k,q);
+      if (+d.q < 0) { const a = w.arm(desk.id), g = E.GEAR[d.k]; const at = w.sl(a,d.k), sl = w.gr(a,d.k)+at; if (a?.std?.[sl] === d.k || w.C(a.corps)?.g?.[at] === d.k || w.wants(i0(),a,w.gr(a,d.k),at) === d.k) (a.std ??= {})[sl] = '-'; if (say(w.issue(i0(),desk.id,d.k,-Math.max(1,Math.floor(a.kit?.[d.k]||0))),g.name+'を返却しました')) { save(); draw(); } return; }
+      const slot = d.s ? +d.s : E.GEAR[d.k].slot; if (!say(w.setStd(i0(),desk.id,d.k,slot))) return;
+      const a = w.arm(desk.id), g = E.GEAR[d.k], q = Math.min(Math.floor(me().depot[d.k]||0), w.vacant(a,d.k,slot)); if (q > 0) w.issue(i0(),desk.id,d.k,q,slot);
       toast(g.name + (q > 0 ? 'を支給しました。以後も自動で補充します' : 'をこの分隊の装備に決めました。工房で作り次第届きます')); save(); draw();
     },
     stdreset() { say(w.clearStd(i0(),desk.id),'標準装備に戻しました'); draw(); },

@@ -54,10 +54,10 @@ test('工房・分隊名・装備の保存、バージョン6からの再開',()
   const migrated=new G.World({save:old});
   ok.deepEqual(migrated.save(),w.save());
   w.rename(0,a.id,'盾の一隊');w.produce(0,'shield',2);
-  for(let j=0;j<7;j++)w.tickForge(0);
+  for(let j=0;j<3;j++)w.tickForge(0);
   w.issue(0,a.id,'shield',1);
   const copy=new G.World({save:w.save()});
-  ok.deepEqual(copy.save(),w.save());ok.equal(copy.s.nat[0].forge[0].left,3);
+  ok.deepEqual(copy.save(),w.save());ok.equal(copy.s.nat[0].forge[0].left,1);
   for(let j=0;j<5;j++){w.tick();copy.tick()}
   ok.deepEqual(copy.save(),w.save());
 });

@@ -460,3 +460,12 @@
 | `assets/empire/units/wagon1.png` | 補給の荷馬車 | 石器〜火薬 | 馬1頭が引く荷馬車、青緑の幌、袋と木箱 | 済 |
 | `assets/empire/units/truck4.png` | 輸送トラック | 産業 | 青緑の幌をかけた軍用トラック | 済 |
 | `assets/empire/units/signal4.png` | 通信兵 | 産業 | 青緑の軍服、背に無線機と長いアンテナ、受話器を持つ | 済 |
+
+## 3Dの兵の表面の絵
+
+`assets/empire/model/` に置くと、近くの兵に貼られる（`list.js` への追加は不要）。材質は512×512のJPGで、端がつながる明るい白黒（`camo` だけ色つき）。顔は256×256の透過PNGで、目・眉・鼻・口・ひげだけを描く。
+
+| ファイル | 状態 |
+|---|---|
+| `steel` `iron` `bronze` `mail` `scale` `leather` `fur` `cloth` `canvas` `wood` `camo` `horse` `elephant`（.jpg） | 済 |
+| `face1`〜`face4`（.png） | 済 |

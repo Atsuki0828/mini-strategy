@@ -16,4 +16,8 @@
 - 変更後は `node --test tests/*.test.js` を通す。
 - セーブの形を変えたら `D.SAVE_VERSION`（国家モードは `E.VERSION`）を上げる。国家モードは、足りない項目を読み込み時に補えるなら `E.OLDEST` を据え置いて古いセーブも使えるようにする。
 - 交易路（`js/empire/trade.js` の `this.rt`）はセーブに入れず、毎刻の初めに領土・戦争・条約から作り直す。
+- 装備の枠と組み合わせの決まりは `js/empire/slots.js`（`E.slotsFor` `E.slotError`）に集める。品がどの枠に入っているかは `w.sl(部隊, 品)`、誰が持つかは `w.gr(部隊, 品)` で調べる。
+- 指揮する戦闘の弾は `sim.js` の `fly` で実際に飛ばし、体に触れたときだけ当てる。くじで当たりを決めない。
+- 資源を払うときは `pay(国, 費用, 区分)` に区分（`E.LEDGER`）を渡す。収支の内訳と実績は `js/empire/ledger.js`。
+- 3Dの兵の表面の絵は `assets/empire/model/`（画像担当）。無い絵は無地のまま動く。
 - 国家モードの兵は「編制」（`js/empire/muster.js`）で決まる。能力は `E.CORPS` を直接引かず、必ず `w.C(部隊の corps)` で引く。編制は一度登録した版を書き換えず、直すたびに新しい版を作る（部隊は更新するまで古い版のまま）。画面は `js/empire/ui-muster.js`。

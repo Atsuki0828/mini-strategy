@@ -412,7 +412,7 @@
       if (dt > 0) this.army.update(f, dt, this.time);
       const cp = this.camera.position, order = f.map((u, i) => [Math.hypot(cp.x - u.x, cp.z - u.z, cp.y - 1), i]).sort((p, q) => p[0] - q[0]);
       const levels = new Array(f.length).fill(1);
-      for (let i = 0; i < Math.min(32, order.length); i++) if (order[i][0] < 70) levels[order[i][1]] = 0;
+      for (let i = 0; i < Math.min(28, order.length); i++) if (order[i][0] < 70) levels[order[i][1]] = 0;
       this.army.draw(f, levels);
       this.renderer.shadowMap.enabled = this.sun.castShadow = f.length <= 260;
       for (const e of b.fx.splice(0)) this.spawn(e);

@@ -28,7 +28,7 @@
   function chassisOf(role, type, era) { return chassis[role + type + era] ??= (l => (l.filter(c => c.type === type).sort((a, b) => Math.abs(a.era - era) - Math.abs(b.era - era) || a.era - b.era)[0] || l.sort((a, b) => Math.abs(a.era - era) - Math.abs(b.era - era))[0]).key)(Object.values(E.CORPS).filter(c => !c.solid && c.role === role)); }
   function autoName(t) {
     if (t.body) return (t.tr === 1 ? '' : T.TRAIN[t.tr].tag) + E.CORPS[t.body].name; const g = GEAR[t.g[0]], b = GEAR[t.g[1]], n = g.name, heavy = b && (/全身|板金|重/.test(b.name) || b.cat === 'mail' && b.era >= 1), f = family(g);
-    let s; if (t.kind === 'horse') s = f === 'carbine' || gun(g) ? '騎銃兵' : g.cat === 'bow' ? '弓騎兵' : g.cat === 'cross' ? '弩騎兵' : f === 'throw' ? '投槍騎兵' : f === 'sabre' ? '軽騎兵' : b?.cat === 'armor' ? '重装騎兵' : '槍騎兵';
+    let s; if (t.kind === 'horse') s = f === 'carbine' || gun(g) ? '騎銃兵' : g.cat === 'bow' ? '弓騎兵' : g.cat === 'cross' ? '弩騎兵' : f === 'throw' ? '投槍騎兵' : f === 'sabre' ? '軽騎兵' : GEAR[t.g[10]] ? '重装騎兵' : '槍騎兵';
     else s = f === 'throw' ? '投槍兵' : f === 'sling' ? '投石兵' : g.cat === 'bow' ? (/長弓/.test(n) ? '長弓兵' : '弓兵') : /ボルト|半自動/.test(n) ? '小銃兵' : /^自動小銃/.test(n) ? '自動小銃兵' : /ライフル/.test(n) && !/対戦車/.test(n) ? 'ライフル兵' : /対戦車/.test(n) ? '対戦車兵' : /手榴弾/.test(n) ? '擲弾兵' : gun(g) || g.cat === 'cross' ? n.replace(/器$/, '') + '兵' : g.cat === 'pole' ? (/パイク|ハルバード|長槍/.test(n) ? n + '兵' : '槍兵') : g.cat === 'axe' ? (/両手|大剣/.test(n) ? n + '兵' : '斧兵') : '剣兵';
     if (heavy && t.kind === 'foot' && !ranged(g) && !gun(g)) s = '重装' + s; return (T.TRAIN[t.tr].tag + s).slice(0, 12);
   }
@@ -54,7 +54,7 @@
     gr(a, k) {
       const g = GEAR[k], c = this.C(a.corps), share = r => r !== 'sie' && ['inf', 'rng'].includes(g.role) && ([1, 2, 4, 5, 6].includes(g.slot) || E.SIDE[k]); // 兜・鎧・弾・短剣などは、兵種をまたいで使える
       if (c) return c.role === g.role || c.g?.includes(k) || share(c.role) ? c.role : g.role;
-      if (a.u[g.role] > 0) return g.role; const l = E.ROLES.filter(r => a.u[r] > 0); return l.length === 1 && share(l[0]) ? l[0] : g.role;
+      if (a.u[g.role] > 0) return g.role; const l = E.ROLES.filter(r => a.u[r] > 0); return l.length === 1 && share(l[0]) && !E.slotError(this.ctx(undefined, Math.max(0, this.unitEra(a, l[0])), l[0]), g.slot || 7, k) ? l[0] : g.role;
     },
     tpls(i, all) { return this.s.tpl.filter(t => t.own === i && !t.old && (all || !t.hide)); },
     tpl(key) { return this.s.tpl.find(t => t.k === key); },
